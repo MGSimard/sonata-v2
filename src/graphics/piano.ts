@@ -1,5 +1,6 @@
-import { GLSL3, Mesh, MeshStandardMaterial, RawShaderMaterial } from "three"
+import { type CubeTexture, GLSL3, Mesh, MeshStandardMaterial, RawShaderMaterial } from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+import { ATMOSPHERE } from "./atmosphere"
 import type { Quality } from "./protocol"
 
 // The preparation script bakes everything into world space. _surface.x is 0 for the
@@ -43,6 +44,9 @@ const fragmentShader = `
 precision highp float;
 uniform vec3 cameraPosition;
 uniform sampler2D uColor;
+#ifdef TWILIGHT
+${ATMOSPHERE}
+#endif
 uniform float uEnergy;
 in vec3 world, N, finish;
 in vec2 tex;
@@ -65,7 +69,16 @@ vec3 studio(vec3 r, float rough) {
     float softbox = abs(dot(r, normalize(vec3(.18,.94,.24))) + .23);
     light += vec3(.32,.34,.56) * (1. - smoothstep(.005,.06 + edge,softbox));
   #endif
-  return light;
+  #ifdef TWILIGHT
+    // Decode the painting into linear light and restore a localized
+    // above-white contribution for the sunset on the polished case.
+    vec3 sky = toLight(textureLod(environment, r, rough * 7.).rgb);
+    float sunset = max(dot(vec3(r.x,abs(r.y),r.z),SUN),0.);
+    return sky + vec3(24.,15.,10.) * pow(sunset,mix(900.,24.,rough)) / (1.+rough*22.)
+      + vec3(1.6,.85,.7) * pow(sunset,36.);
+  #else
+    return light;
+  #endif
 }
 
 void main() {
@@ -78,9 +91,20 @@ void main() {
   float rim = max(0.,dot(n,normalize(vec3(-.5,.3,-1.))));
   vec3 ray = reflect(-v,n);
   vec3 reflected = studio(ray,rough);
-  vec3 diffuse = base * (.21 + .88 * max(dot(n,l),0.));
+  #ifdef TWILIGHT
+    // Dim blue sky from above, and one low warm sun.
+    // Neighbouring keys and the case keep the sun off the sides of the keys.
+    bool keys = world.y > .70 && world.y < .80 && world.z > 0. && abs(world.x) < .65;
+    vec3 sky = vec3(.22,.25,.36) * (.62 + .38*n.y) + vec3(.40,.39,.44) * (keys ? max(n.y,0.) : 0.);
+    vec3 diffuse = base * (sky + vec3(2.5,1.25,.86) * max(dot(n,SUN),0.) * (keys ? 0. : 1.));
+  #else
+    vec3 diffuse = base * (.21 + .88 * max(dot(n,l),0.));
+  #endif
   float gloss = (1. - rough) * (1. - rough);
   float spec = pow(max(dot(n,normalize(v+l)),0.),mix(15.,140.,gloss));
+  #ifdef TWILIGHT
+    spec *= .25;
+  #endif
   vec3 shine = reflected * (.028 + .051 * coat + .47 * fresnel) + .52 * spec;
   vec3 brass = base * (.13 + .34 * max(dot(n,l),0.) + reflected + spec) * vec3(1.,.81,.61);
   vec3 c = mix(diffuse + gloss * shine, brass, metal);
@@ -103,11 +127,22 @@ void main() {
   if (world.y > .72 && world.y < .785 && world.z > 0. && abs(world.x) < .65) c *= mix(.42,1.,smoothstep(.018,.125,world.z));
   if (world.y < .45 && world.z > .46)
     c *= mix(.3,1.,smoothstep(.095,.28,length(world.xz - vec2(0.,.61))));
+  #ifdef TWILIGHT
+    // Looking into the sun, light skims every edge that turns toward it.
+    float back = smoothstep(-.25,.7,dot(n,SUN));
+    float into = max(dot(-v,SUN),0.);
+    c = c * vec3(.87,.85,1.) + vec3(.008,.007,.020);
+    if (!keys) c += vec3(1.,.47,.38) * fresnel * (.05 + back * (.5 + 3.2 * into*into*into));
+  #endif
   c = mix(c, vec3(.24,.42,1.), highlight * .88);
-  o = vec4(pow(max(c, vec3(0.)),vec3(1./2.2)),1.);
+  c = pow(max(c, vec3(0.)),vec3(1./2.2));
+  #ifdef TWILIGHT
+    c = atmosphere(c, world - cameraPosition);
+  #endif
+  o = vec4(c,1.);
 }`
 
-export async function loadPiano(quality: Quality, presses: Float32Array, clock: { value: number }, energy: { value: number }) {
+export async function loadPiano(quality: Quality, presses: Float32Array, clock: { value: number }, energy: { value: number }, environment?: CubeTexture) {
   const { scene } = await new GLTFLoader().loadAsync(`/piano/${quality}.gltf`)
   const piano = scene.children[0]
   if (!(piano instanceof Mesh) || !(piano.material instanceof MeshStandardMaterial) || !piano.material.map) {
@@ -117,8 +152,8 @@ export async function loadPiano(quality: Quality, presses: Float32Array, clock: 
   piano.material.dispose()
   piano.material = new RawShaderMaterial({
     glslVersion: GLSL3, vertexShader, fragmentShader,
-    defines: { DETAIL: { low: 0, medium: 1, high: 2 }[quality] },
-    uniforms: { uColor: { value: map }, uPress: { value: presses }, uTime: clock, uEnergy: energy },
+    defines: { TWILIGHT: !!environment, DETAIL: { low: 0, medium: 1, high: 2 }[quality] },
+    uniforms: { environment: { value: environment }, uColor: { value: map }, uPress: { value: presses }, uTime: clock, uEnergy: energy },
   })
   return piano
 }

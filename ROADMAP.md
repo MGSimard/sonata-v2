@@ -8,7 +8,8 @@
 | Wooden mannequin | Implemented, hand polish deferred | [Spec #2](https://github.com/MGSimard/sonata-v2/issues/2) |
 | Sheet reader and collections | Accepted locally, merged into master | [Closed spec #3](https://github.com/MGSimard/sonata-v2/issues/3) |
 | Open grand piano | Accepted locally | [Spec #4](https://github.com/MGSimard/sonata-v2/issues/4) |
-| Bright, Mellow and Felt Soundfonts | Implemented locally, awaiting owner review | [Spec #5](https://github.com/MGSimard/sonata-v2/issues/5) |
+| Bright, Mellow and Felt Soundfonts | Accepted locally, merged into master | [Spec #5](https://github.com/MGSimard/sonata-v2/issues/5) |
+| Infinite Horizon Scene | Accepted locally, opens with `?scene=horizon` | [Infinite Horizon](#infinite-horizon) |
 | Selectable Scenes and room sound | Direction agreed, details open | [Remaining work](#remaining-work) |
 | Cloudflare Workers | Deferred by the owner | [Deployment](#deployment) |
 
@@ -95,7 +96,20 @@ On the RX 6600 XT in headless Chrome 158 at fixed 2560x1440 High, the box and op
 
 Offer selectable Scenes and remember the selection locally. Each has its own lighting, atmosphere and Stem treatment. Bake static lighting where possible. Provide independent background sound and light room reverb switches. Mix reverb alongside the direct piano signal so the attack stays immediate. Tune the room effect without overwhelming the chosen Soundfont.
 
-A winter or snow Scene is required. The brainstorm also explores Infinite Horizon, sakura hills, underground spaces, a moon vista, a pavilion, forest, brutalism and a jazz lounge. Choose and prototype each Scene separately. The initial selection and visual designs remain open.
+A winter or snow Scene is required. The brainstorm also explores sakura hills, underground spaces, a moon vista, a pavilion, forest, brutalism and a jazz lounge. Choose and prototype each Scene separately. The other Scenes and their visual designs remain open.
+
+#### Infinite Horizon
+
+A painted twilight sky over still water, with a low sun, a cherry tree and the piano. Open it with `?scene=horizon` until Scenes can be chosen in the app. Dragging up tilts the view past the horizon to the sky overhead.
+
+- **Sky.** Six painted cube faces in `public/horizon/`, made from generated images, with faint wisps drifting over them. To regenerate, put the five source paintings in `assets/infinite-horizon/cube/` as `0.png` to `4.png` and run `node tools/prepare-horizon.mjs` with ffmpeg on PATH. The faces download about 1.14 MB.
+- **Water.** A second camera draws the reflected piano, figure, tree and Stems. Each note sends a faint ring through the reflection, and the water is still otherwise.
+- **Light.** The sun is far brighter than white. `glare.ts` draws the Scene in high dynamic range and spills that light over the edges of whatever stands in front of it, with a ceiling that keeps silhouettes readable. `atmosphere.ts` holds the sun's direction and the haze shared by every object.
+- **Tree.** Built in code as one mesh, about 9 m from the piano. It fades when it would hide the piano.
+
+In headless Chrome on the owner's machine at 2560x1440 with 20 held keys and constant replacements, the slowest 1% of frames in one second took 5.9 ms GPU on High, 5.4 on Medium and 4.2 on Low, with 1.1 to 1.5 ms CPU. The display still reached 165 frames per second and note delay was unchanged. This is above the 3.33 ms that calls for investigation in ADR 0001. The owner deferred optimization.
+
+Still open: optimization, Stem colours washing out to white in the glow, and grainy blossoms up close.
 
 ### Deployment
 

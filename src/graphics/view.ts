@@ -3,6 +3,10 @@ import {
   InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending,
   OneFactor, PerspectiveCamera, RawShaderMaterial, RepeatWrapping, Scene, WebGLRenderer,
 } from "three"
+import { addAtmosphere, SUN } from "./atmosphere"
+import { cherryTree } from "./cherry-tree"
+import { Glare } from "./glare"
+import { Horizon } from "./horizon"
 import { seatedMannequin } from "./mannequin"
 import { loadPiano } from "./piano"
 import type { Quality } from "./protocol"
@@ -14,6 +18,8 @@ export type Point = [number, number, number]
 export class View {
   readonly gl: WebGL2RenderingContext
   readonly ready: Promise<void>
+  #horizon?: Horizon
+  #glare?: Glare
   #renderer: WebGLRenderer
   #scene = new Scene()
   #camera = new PerspectiveCamera(50, 1, 0.05, 120)
@@ -23,11 +29,13 @@ export class View {
   #firstPerson = false
   #character = new Group()
   #animate?: (time: number, playing: number) => void
+  #sunlight = 0
   #rim = new DirectionalLight(0x8895ff)
   #live = new Map<Float32Array, InstancedBufferAttribute>()
 
-  constructor(canvas: OffscreenCanvas, spec: SceneSpec, quality: Quality) {
-    this.#renderer = new WebGLRenderer({ canvas, antialias: quality !== "low", powerPreference: "high-performance" })
+  constructor(canvas: OffscreenCanvas, spec: SceneSpec, quality: Quality, horizon = false) {
+    // Infinite Horizon draws into smoothed targets of its own.
+    this.#renderer = new WebGLRenderer({ canvas, antialias: quality !== "low" && !horizon, powerPreference: "high-performance" })
     this.#renderer.setClearColor(0x0d0919, 1)
     this.gl = this.#renderer.getContext() as WebGL2RenderingContext
 
@@ -42,23 +50,49 @@ export class View {
     const key = new DirectionalLight(0xfff1de, 2.4)
     key.position.set(0.35, 1, 0.45)
     this.#rim.position.set(-0.5, 0.3, -1)
-    this.#scene.add(key, this.#rim, new HemisphereLight(0xe5deff, 0x997776, 1.25))
+    const ambient = new HemisphereLight(0xe5deff, 0x997776, 1.25)
+    this.#scene.add(key, this.#rim, ambient)
     this.#scene.add(this.#character)
-    this.ready = loadPiano(quality, spec.presses, this.#shared.uTime, this.#shared.uEnergy).then(piano => {
+    if (horizon) {
+      const samples = quality === "low" ? 0 : 4
+      this.#horizon = new Horizon(this.#scene, this.#shared.uTime, this.#shared.uEnergy, samples, noise)
+      this.#glare = new Glare(samples)
+      this.#scene.add(cherryTree(this.#horizon.environment))
+      // The figure stands against the light: cool and dim toward the eye, warm along the sunlit edge.
+      this.#sunlight = 9
+      this.#rim.color.set(0xff9f78)
+      this.#rim.position.set(...SUN)
+      key.color.set(0xd4dcff)
+      key.intensity = .55
+      ambient.color.set(0x8f9fe8)
+      ambient.groundColor.set(0x5a4f96)
+      ambient.intensity = .95
+    }
+    const instrument = loadPiano(quality, spec.presses, this.#shared.uTime, this.#shared.uEnergy, this.#horizon?.environment).then(piano => {
       this.#scene.add(piano)
     })
+    this.ready = Promise.all([instrument, this.#horizon?.load()]).then(() => {})
     seatedMannequin().then(({ figure, animate }) => {
+      const environment = this.#horizon?.environment
+      if (environment) figure.traverse(part => {
+        if (part instanceof Mesh) addAtmosphere(part.material, environment)
+      })
       this.#character.add(figure)
       this.#animate = animate
     }).catch(error => {
       console.error("Could not load the mannequin", error)
     })
 
-    spec.meshes.forEach((mesh, order) => this.#add(mesh, order))
+    spec.meshes.forEach((mesh, order) => {
+      // Infinite Horizon brings its own ground and air.
+      if (!horizon || mesh.name === "stems" || mesh.name === "motes") this.#add(mesh, order)
+    })
   }
 
   resize(width: number, height: number) {
     this.#renderer.setSize(width, height, false)
+    this.#horizon?.resize(width, height)
+    this.#glare?.resize(width, height)
     this.#aspect = width / height
   }
 
@@ -76,6 +110,11 @@ export class View {
     this.#camera.setViewOffset(this.#aspect, visible, 0, 0, this.#aspect, 1)
   }
 
+  /** Sends a ring across the water from a note's place along the piano. */
+  ripple(place: number, time: number) {
+    this.#horizon?.ripple(place, time)
+  }
+
   /** Sends changed instance data to the GPU with the next frame. */
   changed(data: Float32Array) {
     this.#live.get(data)!.needsUpdate = true
@@ -90,10 +129,12 @@ export class View {
     this.#shared.uEnergy.value = energy
     this.#character.visible = playing !== null
     if (playing !== null) this.#animate?.(time, playing)
-    this.#rim.intensity = 1.1 + energy * 2.5
+    this.#rim.intensity = this.#sunlight || 1.1 + energy * 2.5
     this.#camera.position.set(...eye)
     this.#camera.lookAt(...target)
-    this.#renderer.render(this.#scene, this.#camera)
+    this.#horizon?.reflect(this.#renderer, this.#scene, this.#camera)
+    if (this.#glare) this.#glare.render(this.#renderer, this.#scene, this.#camera)
+    else this.#renderer.render(this.#scene, this.#camera)
   }
 
   #add(spec: MeshSpec, order: number) {

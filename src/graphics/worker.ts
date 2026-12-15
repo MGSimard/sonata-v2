@@ -14,9 +14,9 @@ const send = (message: FromWorker) => postMessage(message)
 const slowest1Percent = (values: number[]) =>
   [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) * 0.99)] ?? 0
 
-function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<ToWorker, { type: "init" }>) {
-  const scene = buildScene(quality)
-  const view = new View(canvas, scene, quality)
+function run({ horizon, canvas, quality, camera: firstCamera, size: firstSize }: Extract<ToWorker, { type: "init" }>) {
+  const scene = buildScene(quality, horizon)
+  const view = new View(canvas, scene, quality, horizon)
   const gpu = new GpuTimer(view.gl)
   const resolution = new AutoResolution()
   let size = firstSize
@@ -47,6 +47,7 @@ function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<
     view.changed(scene.stems)
     growing.set(id, nextSlot)
     motion.play(time)
+    view.ripple(place, time)
     nextSlot = (nextSlot + 1) % MAX_STEMS
     setPress(note, true, time)
     energy = Math.min(1, energy + 0.1)
@@ -64,10 +65,13 @@ function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<
 
   function draw(time: number) {
     if (camera.firstPerson) return view.draw(time, energy, [0, 1.52, .94], [0, .90, -.39], null)
-    const flat = Math.cos(camera.pitch) * camera.distance
-    const height = 0.7 + Math.sin(camera.pitch) * camera.distance
+    // Below the normal orbit limit, tilt the view up from a fixed eye.
+    const pitch = Math.max(.06, camera.pitch)
+    const flat = Math.cos(pitch) * camera.distance
+    const height = 0.7 + Math.sin(pitch) * camera.distance
     const eye: Point = [Math.sin(camera.yaw) * flat, height, Math.cos(camera.yaw) * flat]
-    view.draw(time, energy, eye, [0, 0.7, -0.8], motion.amount(time))
+    const aim = camera.pitch < .06 ? height - Math.tan(camera.pitch) * flat : .7
+    view.draw(time, energy, eye, [0, aim, -0.8], motion.amount(time))
   }
 
   function moveCamera(elapsed: number) {

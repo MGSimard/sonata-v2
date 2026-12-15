@@ -24,3 +24,10 @@ it("holds still in first person", () => {
   const inside = zoomTimes(30, 0.9)
   expect(orbit(inside, 50, 50)).toEqual(inside)
 })
+
+it("allows looking overhead only in Infinite Horizon", () => {
+  const overhead = orbit(START_CAMERA, 0, -9999, true)
+  expect(overhead.pitch).toBeLessThan(-1.4)
+  expect(overhead.pitch).toBeGreaterThan(-Math.PI / 2)
+  expect(orbit(overhead, 0, 500, true).pitch).toBeGreaterThan(0)
+})

@@ -1,5 +1,5 @@
 import type { PlayingEvent } from "../engine/engine"
-import { START_CAMERA, followPointers } from "./camera"
+import { HORIZON_CAMERA, START_CAMERA, followPointers } from "./camera"
 import type { CameraPlace, FromWorker, GraphicsReadout, Quality, ToWorker } from "./protocol"
 import GraphicsWorker from "./worker?worker"
 
@@ -17,7 +17,10 @@ export class Graphics {
 
   #container: HTMLElement
   #quality: Quality
-  #camera = START_CAMERA
+  // Until Scenes can be chosen in the app, `?scene=horizon` opens Infinite Horizon.
+  #horizon = new URLSearchParams(location.search).get("scene") === "horizon"
+  #start = this.#horizon ? HORIZON_CAMERA : START_CAMERA
+  #camera = this.#start
   #measuring = false
   #covered = 0
   // Replay physical holds with their original timestamps when quality replaces the worker.
@@ -39,7 +42,7 @@ export class Graphics {
     const canvas = document.createElement("canvas")
     this.#canvas = canvas
     this.#container.append(canvas)
-    this.#stopFollowing = followPointers(canvas, (update) => this.#moveCamera(update))
+    this.#stopFollowing = followPointers(canvas, (update) => this.#moveCamera(update), this.#horizon)
 
     const offscreen = canvas.transferControlToOffscreen()
     this.#worker = new GraphicsWorker()
@@ -50,7 +53,10 @@ export class Graphics {
       else if (data.type === "readout") this.onReadout(data.readout)
     }
     this.#post(
-      { type: "init", canvas: offscreen, quality: this.#quality, camera: this.#camera, size: this.#size() },
+      {
+        type: "init", horizon: this.#horizon, canvas: offscreen, quality: this.#quality,
+        camera: this.#camera, size: this.#size(),
+      },
       [offscreen],
     )
     this.#post({ type: "measure", on: this.#measuring })
@@ -93,7 +99,7 @@ export class Graphics {
   }
 
   setFirstPerson(firstPerson: boolean) {
-    this.#moveCamera((camera) => (firstPerson ? { ...camera, firstPerson } : START_CAMERA))
+    this.#moveCamera((camera) => (firstPerson ? { ...camera, firstPerson } : this.#start))
   }
 
   #end() {
