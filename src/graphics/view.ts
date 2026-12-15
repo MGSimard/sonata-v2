@@ -1,13 +1,14 @@
 import {
-  AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DataTexture, DoubleSide, GLSL3,
+  AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DataTexture, DirectionalLight, DoubleSide, GLSL3, Group, HemisphereLight,
   InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending,
   OneFactor, PerspectiveCamera, RawShaderMaterial, RepeatWrapping, Scene, WebGLRenderer,
 } from "three"
+import { seatedMannequin } from "./mannequin"
 import type { MeshSpec, SceneSpec } from "./scene"
 
 export type Point = [number, number, number]
 
-/** Draws a scene with Three.js. Nothing outside this file knows which library is used. */
+/** Draws a scene with Three.js. Keeps rendering inside the graphics worker. */
 export class View {
   readonly gl: WebGL2RenderingContext
   #renderer: WebGLRenderer
@@ -15,7 +16,9 @@ export class View {
   #camera = new PerspectiveCamera(50, 1, 0.05, 120)
   #shared = { uTime: { value: 0 }, uEnergy: { value: 0 }, uNoise: { value: null as DataTexture | null } }
   #aspect = 1
-  #character: Mesh | undefined
+  #character = new Group()
+  #animate?: (time: number, playing: number) => void
+  #rim = new DirectionalLight(0x8895ff)
   #live = new Map<Float32Array, InstancedBufferAttribute>()
 
   constructor(canvas: OffscreenCanvas, spec: SceneSpec, { antialias }: { antialias: boolean }) {
@@ -30,6 +33,18 @@ export class View {
     noise.generateMipmaps = true
     noise.needsUpdate = true
     this.#shared.uNoise.value = noise
+
+    const key = new DirectionalLight(0xfff1de, 2.4)
+    key.position.set(0.35, 1, 0.45)
+    this.#rim.position.set(-0.5, 0.3, -1)
+    this.#scene.add(key, this.#rim, new HemisphereLight(0xe5deff, 0x997776, 1.25))
+    this.#scene.add(this.#character)
+    seatedMannequin().then(({ figure, animate }) => {
+      this.#character.add(figure)
+      this.#animate = animate
+    }).catch(error => {
+      console.error("Could not load the mannequin", error)
+    })
 
     spec.meshes.forEach((mesh, order) => this.#add(mesh, order))
   }
@@ -51,10 +66,12 @@ export class View {
     this.#live.get(data)!.needsUpdate = true
   }
 
-  draw(time: number, energy: number, eye: Point, target: Point, showCharacter: boolean) {
+  draw(time: number, energy: number, eye: Point, target: Point, playing: number | null) {
     this.#shared.uTime.value = time
     this.#shared.uEnergy.value = energy
-    this.#character!.visible = showCharacter
+    this.#character.visible = playing !== null
+    if (playing !== null) this.#animate?.(time, playing)
+    this.#rim.intensity = 1.1 + energy * 2.5
     this.#camera.position.set(...eye)
     this.#camera.lookAt(...target)
     this.#renderer.render(this.#scene, this.#camera)
@@ -92,6 +109,5 @@ export class View {
     mesh.frustumCulled = false
     mesh.renderOrder = order
     this.#scene.add(mesh)
-    if (spec.name === "character") this.#character = mesh
   }
 }

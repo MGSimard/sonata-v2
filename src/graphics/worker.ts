@@ -1,6 +1,7 @@
 import { HIGHEST_NOTE, LOWEST_NOTE } from "../engine/keymap"
 import { GpuTimer } from "./gpu-timer"
 import type { FromWorker, ToWorker } from "./protocol"
+import { PerformanceMotion } from "./motion"
 import { AutoResolution } from "./resolution"
 import { MAX_STEMS, buildScene } from "./scene"
 import { View, type Point } from "./view"
@@ -26,6 +27,7 @@ function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<
   const camera = { ...firstCamera }
   /** How lively the scene glows; rises with each note and settles on its own. */
   let energy = 0
+  const motion = new PerformanceMotion()
 
   /** Stem slots whose key is still held, by press. */
   const growing = new Map<number, number>()
@@ -45,6 +47,7 @@ function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<
     scene.stems.set([place, time, -1, seed], nextSlot * 4)
     view.changed(scene.stems)
     growing.set(id, nextSlot)
+    motion.play(time)
     nextSlot = (nextSlot + 1) % MAX_STEMS
     setPress(note, true, time)
     energy = Math.min(1, energy + 0.1)
@@ -54,17 +57,18 @@ function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<
     const slot = growing.get(id)
     if (slot === undefined) return
     growing.delete(id)
+    if (!growing.size) motion.release(time)
     scene.stems[slot * 4 + 2] = time
     view.changed(scene.stems)
     if (lifted) setPress(note, false, time)
   }
 
   function draw(time: number) {
-    if (camera.firstPerson) return view.draw(time, energy, [0, 1.78, 1.12], [0, 0.74, -1.5], false)
+    if (camera.firstPerson) return view.draw(time, energy, [0, 1.78, 1.12], [0, 0.74, -1.5], null)
     const flat = Math.cos(camera.pitch) * camera.distance
     const height = 0.7 + Math.sin(camera.pitch) * camera.distance
     const eye: Point = [Math.sin(camera.yaw) * flat, height, Math.cos(camera.yaw) * flat]
-    view.draw(time, energy, eye, [0, 0.7, -0.8], true)
+    view.draw(time, energy, eye, [0, 0.7, -0.8], motion.amount(time))
   }
 
   function moveCamera(elapsed: number) {

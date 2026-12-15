@@ -1,7 +1,7 @@
 import { HIGHEST_NOTE, LOWEST_NOTE, isSharp } from "../engine/keymap"
 import type { Quality } from "./protocol"
 
-// The plain test scene: a box for the piano and a pill for the character. Stems, ripples
+// The plain test scene uses a box for the piano. Stems, ripples
 // and key movement are computed on the GPU from press and release times alone.
 
 export const MAX_STEMS = 256
@@ -103,8 +103,10 @@ void main(){
   for (const [x, z] of [[-0.68, -0.1], [0.68, -0.1], [0, -1.75]] as const) {
     solid("leg", box(0.12, 0.7, 0.12), [x, 0.35, z], ink, 1)
   }
-  solid("bench", box(0.7, 0.1, 0.35), [0, 0.5, 0.72], [0.04, 0.03, 0.035], 0.5)
-  solid("character", pill(0.21, 0.62), [0, 1.03, 0.7], [0.62, 0.55, 0.5], 0.25)
+  solid("bench", box(0.7, 0.08, 0.35), [0, 0.405, 0.73], [0.04, 0.03, 0.035], 0.5)
+  for (const x of [-0.3, 0.3]) {
+    for (const z of [0.6, 0.86]) solid("benchLeg", box(0.045, 0.365, 0.045), [x, 0.1825, z], ink, 0.5)
+  }
 
   meshes.push({
     name: "keys",
@@ -246,32 +248,6 @@ function box(width: number, height: number, depth: number): Geometry {
         normals.push(...[0, 1, 2].map((i) => (i === axis ? side : 0)))
       }
       index.push(...QUAD_INDEX.map((i) => first + i))
-    }
-  }
-  return solidGeometry(positions, normals, index)
-}
-
-function pill(radius: number, height: number): Geometry {
-  const segments = 28
-  const rings = 16
-  const positions: number[] = []
-  const normals: number[] = []
-  const index: number[] = []
-  for (let ring = 0; ring <= rings; ring++) {
-    const tilt = (ring / rings) * Math.PI
-    const offset = ring <= rings / 2 ? height / 2 : -height / 2
-    for (let segment = 0; segment <= segments; segment++) {
-      const turn = (segment / segments) * 2 * Math.PI
-      const [x, y, z] = [Math.sin(tilt) * Math.cos(turn), Math.cos(tilt), Math.sin(tilt) * Math.sin(turn)]
-      normals.push(x, y, z)
-      positions.push(x * radius, y * radius + offset, z * radius)
-    }
-  }
-  for (let ring = 0; ring < rings; ring++) {
-    for (let segment = 0; segment < segments; segment++) {
-      const a = ring * (segments + 1) + segment
-      const b = a + segments + 1
-      index.push(a, a + 1, b, b, a + 1, b + 1)
     }
   }
   return solidGeometry(positions, normals, index)

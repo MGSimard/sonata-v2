@@ -1,16 +1,16 @@
 # Sonata V2 roadmap
 
-**Next up â€” [#2, the seated mannequin](https://github.com/MGSimard/sonata-v2/issues/2).** Inspect the local rig and pose it at the existing test piano. Check the pose from several camera angles before animating it. Development stays local until the owner requests deployment.
+**[The seated mannequin](https://github.com/MGSimard/sonata-v2/issues/2) is playable locally.** The seated pose is approved. Further hand animation polish is deferred. Development stays local until the owner requests deployment.
 
 | Work | Status | Where to resume |
 | --- | --- | --- |
 | Audio and graphics prototypes, playable test Scene | Accepted locally, merged into master | [Closed spec #1](https://github.com/MGSimard/sonata-v2/issues/1) and its measurement comments |
-| Wooden mannequin | Next, spec ready | [Spec #2](https://github.com/MGSimard/sonata-v2/issues/2) |
+| Wooden mannequin | Implemented, hand polish deferred | [Spec #2](https://github.com/MGSimard/sonata-v2/issues/2) |
 | Sheet reader and collections | Spec ready, unscheduled | [Spec #3](https://github.com/MGSimard/sonata-v2/issues/3) |
 | Bright and Mellow, final grand, selectable Scenes and room sound | Direction agreed, details open | [Remaining work](#remaining-work) |
 | Cloudflare Workers | Deferred by the owner | [Deployment](#deployment) |
 
-Only the mannequin has a fixed priority. Issue numbers do not set the order of later work.
+The next priority is open. Issue numbers do not set the order of later work.
 
 ## How to resume
 
@@ -42,7 +42,13 @@ The owner accepted the local playing experience and will flag issues during deve
 
 ### Mannequin
 
-The ignored local directory `assets/character/` contains source formats and 1K and 4K GLBs. Both GLBs contain a skin and no animation clips. A clean clone needs [Manniquin by Lluc Guardiolaa](https://sketchfab.com/3d-models/manniquin-babe04dee6364b3a919abe60ead0724b). Credit the source, CC BY-NC 4.0 and changes. Keep the figure seated, with gentle looping sway and no per-note fingering. Hide it entirely in first person. Tune posture, hands, idle behavior, texture cost and animation method against the live Scene.
+The supplied [Manniquin by Lluc Guardiolaa](https://sketchfab.com/3d-models/manniquin-babe04dee6364b3a919abe60ead0724b) uses rigid parts attached to joints. Neither source GLB binds meshes to its declared skin. The runtime files and CC BY-NC 4.0 credit live in `public/mannequin/`. To regenerate them, put the original 1K GLB in `assets/character/glb/1k.glb` and run `node tools/prepare-mannequin.mjs`. The ignored source is only needed for regeneration.
+
+The graphics worker blends a six-second sway with a 4.5-second lean and a delayed head movement. The elbows follow the shoulders as the hands lift and flex independently over the middle register. Individual pitches do not steer the hands. The first press builds motion over 1.5 seconds. After the last release the motion continues for 2.5 seconds, then fades to idle over three seconds. First person hides the whole figure.
+
+The 1K wood texture looked similar to 4K at close orbit. The complete 1K runtime model downloads about 891 KB before HTTP compression. Allow roughly 5.33 MiB for an RGBA8 texture with mipmaps (4K would take 85.33 MiB), plus 244 KiB of geometry buffers. These estimates exclude driver and browser overhead.
+
+Before the independent hand movement was added, in a local headless Chrome run on the RX 6600 XT at fixed 2560×1440 High, 20 held keys and 60 replacements per second kept about 200 Stems visible. Capsule and animated 1K p99 drawing times were respectively 0.44 and 0.94 ms CPU, 2.19 and 2.23 ms GPU. Both browser delay estimates were about 51.85 ms p99 with scripted note events and silent gain. This comparison does not establish physical keyboard or wired output latency.
 
 ### Sheets
 
