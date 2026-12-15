@@ -1,9 +1,16 @@
+import {
+  AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle,
+  createConfirm,
+} from "@ui-sdk/solid/alert-dialog"
 import { Show, createSignal, onSettled } from "solid-js"
+import { createSheets, type Question } from "../sheets/sheets"
 import type { Sonata } from "../sonata"
 import { ControlBar } from "./ControlBar"
 import { OverlayPiano } from "./OverlayPiano"
 import { Readout } from "./Readout"
 import { SettingsDialog } from "./SettingsDialog"
+import { SheetPanel } from "./SheetPanel"
+import { SheetPopout } from "./SheetPopout"
 import { StartScreen } from "./StartScreen"
 
 /** How long after the last note the controls come back on their own. */
@@ -12,6 +19,14 @@ const QUIET_MS = 2500
 export function App(props: { sonata: Sonata }) {
   const [settingsOpen, setSettingsOpen] = createSignal(false)
   let root!: HTMLDivElement
+
+  const confirm = createConfirm<Question>()
+  const sheets = createSheets(props.sonata, async (question) => {
+    props.sonata.setCovered(true)
+    const agreed = await confirm(question)
+    props.sonata.setCovered(false)
+    return agreed
+  })
 
   const openSettings = (open: boolean) => {
     setSettingsOpen(open)
@@ -47,9 +62,19 @@ export function App(props: { sonata: Sonata }) {
         when={props.sonata.stage() === "playing"}
         fallback={<StartScreen sonata={props.sonata} onSettings={() => openSettings(true)} />}
       >
-        <ControlBar sonata={props.sonata} onSettings={() => openSettings(true)} />
+        <ControlBar sonata={props.sonata} sheets={sheets} onSettings={() => openSettings(true)} />
         <Show when={props.sonata.sceneFailed()}>
           <p class="notice">This browser can't show the 3D view. The piano below still plays.</p>
+        </Show>
+        <Show when={sheets.panelOpen()}>
+          <SheetPanel sonata={props.sonata} sheets={sheets} />
+        </Show>
+        <Show when={sheets.popout()}>
+          {(popout) => (
+            <Show when={sheets.current()}>
+              {(sheet) => <SheetPopout sonata={props.sonata} sheets={sheets} sheet={sheet()} window={popout()} />}
+            </Show>
+          )}
         </Show>
         <Show when={props.sonata.settings().overlay || props.sonata.sceneFailed()}>
           <OverlayPiano sonata={props.sonata} />
@@ -57,6 +82,26 @@ export function App(props: { sonata: Sonata }) {
       </Show>
       <Show when={props.sonata.readout()}>{(readout) => <Readout readout={readout()} />}</Show>
       <SettingsDialog sonata={props.sonata} open={settingsOpen()} onOpenChange={openSettings} />
+      <AlertDialog controller={confirm.controller}>
+        <AlertDialogBackdrop />
+        <AlertDialogContent>
+          {(state) => {
+            const question = () => state.payload as Question | undefined
+            return (
+              <>
+                <AlertDialogTitle>{question()?.title}</AlertDialogTitle>
+                <AlertDialogDescription>{question()?.text}</AlertDialogDescription>
+                <div class="answers">
+                  <AlertDialogClose>Cancel</AlertDialogClose>
+                  <AlertDialogClose value="confirm" data-variant="solid" data-agent-confirm={question()?.title}>
+                    {question()?.confirm}
+                  </AlertDialogClose>
+                </div>
+              </>
+            )
+          }}
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

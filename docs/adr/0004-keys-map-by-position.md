@@ -5,3 +5,4 @@ A note belongs to a physical key, so the piano runs left to right on every keybo
 ## Consequences
 
 - Only Chromium can report the player's layout, so manual choice is always available.
+- For now Sheets are shown as stored, in QWERTY. Showing them in other layouts waits until the owner has settled how Sheets are written. It stays possible because Sonata never changes what was stored.

@@ -27,6 +27,8 @@ export function listenToKeyboard(engine: PlayingEngine) {
 
   addEventListener("keydown", down, { capture: true })
   addEventListener("keyup", (event) => engine.keyUp(event), { capture: true })
+  // A text field takes the keyboard, so nothing held would be seen coming up.
+  addEventListener("focusin", () => isTextField(document.activeElement) && releaseAll(), { capture: true })
   addEventListener("pointerdown", () => (navigating = false), { capture: true })
   addEventListener("blur", releaseAll)
   document.addEventListener("visibilitychange", () => document.hidden && releaseAll())

@@ -355,6 +355,377 @@ kbd {
   }
 }
 
+/* Sheets */
+
+.sheet-space {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  pointer-events: none;
+
+  & ~ .overlay {
+    margin-top: 0;
+  }
+}
+
+.sheet-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid var(--ui-input);
+  border-radius: 0.75rem;
+  background: rgb(20 14 36 / 0.94);
+  box-shadow: var(--ui-shadow);
+  font-size: var(--ui-font-size);
+  pointer-events: auto;
+
+  &[data-docked] {
+    border-width: 1px 0 0;
+    border-radius: 0.75rem 0.75rem 0 0;
+  }
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  small {
+    color: var(--ui-muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+}
+
+.sheet-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: grab;
+  touch-action: none;
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    font-size: 1rem;
+    font-weight: 600;
+    white-space: nowrap;
+
+    & > * {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    small {
+      flex-shrink: 3;
+    }
+  }
+}
+
+.sheet-grip {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.3rem;
+  background: none;
+  color: var(--ui-muted-foreground);
+  cursor: grab;
+  touch-action: none;
+}
+
+[data-docked] .sheet-tool > [aria-hidden="true"] {
+  display: none;
+}
+
+[data-docked] .sheet-bar,
+[data-docked] .sheet-grip {
+  cursor: ns-resize;
+}
+
+.sheet-popout {
+  box-sizing: border-box;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  font-size: var(--ui-font-size);
+
+  h1 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.6rem;
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  small {
+    color: var(--ui-muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+}
+
+.sheet-message {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  max-height: 6rem;
+  overflow-y: auto;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.sheet-tools {
+  &:empty {
+    display: none;
+  }
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+
+  [data-slot="input"] {
+    flex: 1;
+    min-width: 9rem;
+    width: auto;
+  }
+
+  [data-slot="file-input"] {
+    width: auto;
+  }
+}
+
+.sheet-tool {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sheet-list,
+.sheet-reader,
+.sheet-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.sheet-rows,
+.sheet-editor,
+.sheet-notes {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-input) transparent;
+}
+
+.sheet-rows {
+  flex: 1;
+  min-height: 0;
+
+  h3 {
+    margin: 0.4rem 0 0.2rem;
+    color: var(--ui-muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  [data-slot="button"] {
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    height: auto;
+    min-height: 2.5rem;
+    padding: 0.4rem 0.6rem;
+    border-color: transparent;
+    background: none;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+
+    &:hover {
+      background: var(--ui-muted);
+    }
+
+    small {
+      text-align: end;
+    }
+  }
+}
+
+.sheet-draft {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.4rem 0.4rem 0.6rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+
+  span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.sheet-empty {
+  margin: 1rem 0;
+  max-width: 34rem;
+  color: var(--ui-muted-foreground);
+  text-wrap: pretty;
+}
+
+.sheet-notes {
+  flex: 1;
+  min-height: 0;
+  font-family: var(--ui-font-mono);
+  line-height: 1.6;
+  tab-size: 4;
+
+  &[data-columns] {
+    columns: var(--columns);
+    column-gap: 2rem;
+    column-fill: auto;
+    column-rule: 1px solid var(--ui-border);
+  }
+}
+
+/* A line too long for its column continues indented, so real line starts stay easy to find. */
+.sheet-line {
+  min-height: 1lh;
+  padding-inline-start: 2ch;
+  text-indent: -2ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+
+.sheet-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+
+  & > [data-slot="field"] {
+    flex: 1 1 11rem;
+  }
+
+  & > .sheet-year,
+  & > .sheet-transpose {
+    flex: 0 1 8.5rem;
+  }
+}
+
+.sheet-write {
+  flex: 1;
+  min-height: 9rem;
+
+  [data-slot="textarea"] {
+    flex: 1;
+    resize: none;
+    font-family: var(--ui-font-mono);
+    line-height: 1.6;
+  }
+}
+
+[data-slot="floating-panel-handle"] {
+  --reach: 0.7rem;
+  position: absolute;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+
+  &[data-resize-handle="n"],
+  &[data-resize-handle="s"] {
+    inset-inline: 0;
+    height: var(--reach);
+  }
+
+  &[data-resize-handle="e"],
+  &[data-resize-handle="w"] {
+    inset-block: 0;
+    width: var(--reach);
+  }
+
+  &[data-resize-handle="ne"],
+  &[data-resize-handle="nw"],
+  &[data-resize-handle="se"],
+  &[data-resize-handle="sw"] {
+    width: calc(var(--reach) * 2);
+    height: calc(var(--reach) * 2);
+  }
+
+  &[data-resize-handle^="n"] {
+    top: calc(var(--reach) / -2);
+  }
+
+  &[data-resize-handle^="s"] {
+    bottom: calc(var(--reach) / -2);
+  }
+
+  &[data-resize-handle$="e"] {
+    right: calc(var(--reach) / -2);
+  }
+
+  &[data-resize-handle$="w"] {
+    left: calc(var(--reach) / -2);
+  }
+}
+
+button[data-resize-handle="se"]::after {
+  content: "";
+  position: absolute;
+  right: 0.65rem;
+  bottom: 0.65rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--ui-muted-foreground);
+  border-width: 0 2px 2px 0;
+}
+
+.answers {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+@media (pointer: coarse) {
+  .sheet-editor :is([data-slot="input"], [data-slot="textarea"], [data-slot="number-input-control"]),
+  .sheet-tools [data-slot="input"] {
+    font-size: 1rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bar {
     transition: none;

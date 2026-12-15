@@ -112,7 +112,7 @@ export function createSonata() {
   }
 
   return {
-    container, settings, stage, progress, sustain, fullscreen, firstPerson, sceneFailed, keyNames, readout,
+    container, phone, settings, stage, progress, sustain, fullscreen, firstPerson, sceneFailed, keyNames, readout,
     detectsLayout: () => detected() !== null,
     canFullscreen: canFullscreen(),
     begin, load, play, change,

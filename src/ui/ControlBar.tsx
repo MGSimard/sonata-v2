@@ -4,9 +4,10 @@ import { Toggle } from "@ui-sdk/solid/toggle"
 import { Show } from "solid-js"
 import { MAX_VOLUME } from "../engine/engine"
 import { MAX_TRANSPOSE, MIN_TRANSPOSE } from "../engine/keymap"
+import type { Sheets } from "../sheets/sheets"
 import type { Sonata } from "../sonata"
 
-export function ControlBar(props: { sonata: Sonata; onSettings: () => void }) {
+export function ControlBar(props: { sonata: Sonata; sheets: Sheets; onSettings: () => void }) {
   const settings = () => props.sonata.settings()
   const transpose = () => settings().transpose
 
@@ -51,6 +52,9 @@ export function ControlBar(props: { sonata: Sonata; onSettings: () => void }) {
         Sustain
       </Toggle>
       <span class="bar-space" />
+      <Toggle pressed={props.sheets.panelOpen()} onPressedChange={(open) => props.sheets.openPanel(open)}>
+        Sheets
+      </Toggle>
       <Show when={!props.sonata.sceneFailed()}>
         <Toggle pressed={props.sonata.firstPerson()} onPressedChange={(on) => props.sonata.setFirstPerson(on)}>
           First person

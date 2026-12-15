@@ -6,11 +6,11 @@
 | --- | --- | --- |
 | Audio and graphics prototypes, playable test Scene | Accepted locally, merged into master | [Closed spec #1](https://github.com/MGSimard/sonata-v2/issues/1) and its measurement comments |
 | Wooden mannequin | Implemented, hand polish deferred | [Spec #2](https://github.com/MGSimard/sonata-v2/issues/2) |
-| Sheet reader and collections | Spec ready, unscheduled | [Spec #3](https://github.com/MGSimard/sonata-v2/issues/3) |
+| Sheet reader and collections | Built locally, waiting for the owner's review | [Spec #3](https://github.com/MGSimard/sonata-v2/issues/3) |
 | Bright and Mellow, final grand, selectable Scenes and room sound | Direction agreed, details open | [Remaining work](#remaining-work) |
 | Cloudflare Workers | Deferred by the owner | [Deployment](#deployment) |
 
-The next priority is open. Issue numbers do not set the order of later work.
+The Sheet reader is the current priority. Issue numbers do not set the order of later work.
 
 ## How to resume
 
@@ -28,7 +28,7 @@ The owner accepted the local playing experience and will flag issues during deve
 - **Audio.** The owner chose Accurate-Salamander 6.3, layer 10, with per-key tuning and gain. Trimmed FLAC samples decode before play, with a smaller phone set. Native Web Audio schedules notes, fades releases and steals the least audible voice. A zero-lookahead AudioWorklet limiter protects the output.
 - **Scene.** A box piano and capsule, live orbit and zoom, and a first-person view that hides the character. Both keyboards react to physical holds. The optional Overlay piano supports mouse, multitouch, sliding and navigation across the keyboard. Low, Medium and High settings and adaptive resolution control rendering cost.
 - **Stems.** One GPU batch draws the test Scene's arc, low pitches left and high right, with ripples, mist and motes. Press and release timestamps determine length, with a 100 ms minimum. Pedal sustain never extends a Stem. Each Scene can change the appearance and motion.
-- **Interface.** Browser-local settings, rebindable controls, credits and an optional performance readout. Personal Sheets are still future work.
+- **Interface.** Browser-local settings, rebindable controls, credits and an optional performance readout.
 
 ## Engineering constraints and evidence
 
@@ -52,7 +52,13 @@ Before the independent hand movement was added, in a local headless Chrome run o
 
 ### Sheets
 
-The owner chooses the preset collection. Players can paste, save, import and export Sheets and export presets. A draggable, resizable reader stays visible while playing. Preserve QWERTY notation and support local layout display. A Sheet contains a title, original song release date supplied by the editor, Transpose and notes, with optional author and YouTube link. Sonata never plays a Sheet. See #3 for proposed defaults on Transpose, layout conversion and exchange format.
+One floating panel holds the collection, the reader and the editor, between the controls and the Overlay piano. It docks on phones. On computers a Sheet can pop out into its own window. The piano stays playable except while a text field has focus. Spec #3 has the settled behavior.
+
+To add a Preset, copy `collection/_template.md` and name the copy after the song. The details go between the `---` lines and everything below is the notes, kept as written. Sheets exported from Sonata (`.json`) can go in the same folder. The build leaves out files starting with `_` and stops at an invalid one, naming it. The repository is public, so check that a transcription may be shared before committing it.
+
+Sheets mark Stray notes with a circumflex (`ŝ`), and the Overlay piano labels match. A plain `^` is Shift+6.
+
+Still open: the owner's Presets, adjusting the notation if it proves ambiguous, and showing Sheets in other keyboard layouts.
 
 ### Soundfonts
 

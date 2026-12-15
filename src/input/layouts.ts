@@ -40,11 +40,15 @@ export function nameOfKey(code: string, names: KeyNames): string {
   return NAMES[code] ?? names.get(code) ?? code.replace(/^Key/, "").replace(/([a-z])([A-Z])/g, "$1 $2")
 }
 
-/** A short piano key label: "a" for a natural, "A" for its sharp, "^a" for a stray note. */
+/** What Shift makes of each digit. Sheets write sharps on the number keys this way. */
+const SHIFTED_DIGITS = ")!@#$%^&*("
+
+/** A key as Sheets write it: "a" for a natural, "A" or "!" for a sharp, "â" for a stray note. */
 export function pressLabel({ code, sharp, stray }: KeyPress, names: KeyNames): string {
   const name = nameOfKey(code, names)
-  if (stray) return `^${name}`
+  if (stray) return `${name}\u0302`.normalize("NFC")
   if (!sharp) return name
+  if (code.startsWith("Digit")) return SHIFTED_DIGITS[Number(name)]!
   const upper = name.toUpperCase()
   return upper === name ? `⇧${name}` : upper
 }

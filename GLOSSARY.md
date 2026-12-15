@@ -31,8 +31,12 @@ The flat, on-screen keyboard that can be clicked or tapped to play. It can be hi
 _Avoid_: 2D piano, virtual keyboard, HUD piano
 
 **Sheet**:
-Piano music written as the keyboard characters to press, with a title, the original song's release date and a **Transpose**, and optionally its author and a link to the song. It is text for the player to read; Sonata never plays it.
+Piano music written as the QWERTY keyboard characters to press, with a title and a **Transpose**, and optionally its author, the year the original song came out and a YouTube link to it. It is text for the player to read; Sonata never plays it.
 _Avoid_: Score, song, music sheet, tab
+
+**Preset**:
+A **Sheet** that comes with Sonata, chosen by the owner. Players can read, export and copy it, but not change it.
+_Avoid_: Default sheet, built-in, example
 
 ### Visuals
 

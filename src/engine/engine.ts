@@ -7,6 +7,8 @@ export type Control =
   | "volumeUp"
   | "volumeDown"
   | "stray"
+  | "sheetBack"
+  | "sheetForward"
 
 export type Bindings = Record<Control, string>
 
@@ -17,6 +19,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   volumeUp: "ArrowRight",
   volumeDown: "ArrowLeft",
   stray: "Backquote",
+  sheetBack: "PageUp",
+  sheetForward: "PageDown",
 }
 
 export interface PlayingSettings {
@@ -54,6 +58,8 @@ export type PlayingEvent =
   /** The string should go quiet: its key is up and the sustain pedal does not hold it. */
   | { type: "damp"; note: number; time: number }
   | { type: "sustain"; on: boolean; time: number }
+  /** The player wants another part of the Sheet: 1 is onwards, -1 is back. */
+  | { type: "page"; direction: 1 | -1 }
   /** The player changed a setting from the keyboard. */
   | { type: "settings"; change: Partial<PlayingSettings> }
 
@@ -229,6 +235,9 @@ export class PlayingEngine {
     if (control === "volumeUp" || control === "volumeDown") {
       const next = volume + (control === "volumeUp" ? VOLUME_STEP : -VOLUME_STEP)
       return this.#change({ volume: clamp(Math.round(next * 100) / 100, 0, MAX_VOLUME) })
+    }
+    if (control === "sheetBack" || control === "sheetForward") {
+      return this.#emit({ type: "page", direction: control === "sheetForward" ? 1 : -1 })
     }
     if (repeat) return
     if (control === "stray") this.#strayHeld = true

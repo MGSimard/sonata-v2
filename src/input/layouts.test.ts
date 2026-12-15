@@ -13,8 +13,10 @@ it("labels keys with the player's own letters", () => {
 it("marks sharps and stray notes", () => {
   const names = keyNamesFor("QWERTY")
   expect(pressLabel({ code: "KeyW", sharp: true, stray: false }, names)).toBe("W")
-  expect(pressLabel({ code: "Digit1", sharp: true, stray: false }, names)).toBe("⇧1")
-  expect(pressLabel({ code: "KeyT", sharp: false, stray: true }, names)).toBe("^t")
+  expect(pressLabel({ code: "Digit1", sharp: true, stray: false }, names)).toBe("!")
+  expect(pressLabel({ code: "Digit6", sharp: true, stray: false }, names)).toBe("^")
+  expect(pressLabel({ code: "KeyT", sharp: false, stray: true }, names)).toBe("t\u0302")
+  expect(pressLabel({ code: "KeyS", sharp: false, stray: true }, names)).toBe("ŝ")
 })
 
 it.each(LAYOUTS)("gives every key a different name in %s", (layout) => {

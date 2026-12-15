@@ -1,0 +1,71 @@
+import { expect, it } from "vitest"
+import { sheetFromMarkdown } from "./markdown"
+import { fileNameFor, readSheet, searchSheets, sheetFromJson, sheetToJson } from "./sheet"
+
+const notes = "[TEMP160 | TRAN0]\n{[^g]jl} q  e\n\n\tŜ v xȖ --"
+const full = { title: "Song", author: "Someone", year: 2015, transpose: -3, youtube: "https://youtu.be/abc?t=4", notes }
+
+it("comes back unchanged from an exported file", () => {
+  expect(sheetFromJson(sheetToJson(full))).toEqual(full)
+  const bare = { title: "Song", author: null, year: null, transpose: 0, youtube: null, notes: "a" }
+  expect(sheetFromJson(sheetToJson(bare))).toEqual(bare)
+})
+
+it("needs only a title and notes", () => {
+  expect(readSheet({ title: " Song ", author: "", year: "", notes: "a\r\nb" })).toEqual({
+    title: "Song", author: null, year: null, transpose: 0, youtube: null, notes: "a\nb",
+  })
+  expect(() => readSheet({ title: " ", notes: "a" })).toThrow("Title is missing.")
+  expect(() => readSheet({ title: "Song", notes: "\n" })).toThrow("Notes are missing.")
+})
+
+it.each([
+  [{ year: "soon" }, "Year"],
+  [{ year: 0 }, "Year"],
+  [{ transpose: 13 }, "Transpose"],
+  [{ transpose: 1.5 }, "Transpose"],
+  [{ youtube: "javascript:alert(1)" }, "YouTube"],
+  [{ youtube: "https://youtube.com.evil.example/watch" }, "YouTube"],
+])("refuses %o", (bad, field) => {
+  expect(() => readSheet({ ...full, ...bad })).toThrow(field)
+})
+
+it("accepts a YouTube address without its https", () => {
+  expect(readSheet({ ...full, youtube: "www.youtube.com/watch?v=abc" }).youtube).toBe(
+    "https://www.youtube.com/watch?v=abc",
+  )
+})
+
+it("refuses files that aren't Sheets, or are from a later version", () => {
+  expect(() => sheetFromJson("{")).toThrow("valid JSON")
+  expect(() => sheetFromJson("null")).toThrow("Sonata Sheet")
+  expect(() => sheetFromJson(sheetToJson(full).replace('"version": 1', '"version": 2'))).toThrow("newer version")
+})
+
+it("reads Markdown with its notes untouched", () => {
+  const text = '---\r\ntitle: "Song: Part 2"\r\nyear: 2015\r\nauthor:\r\n---\r\n\r\n  [eb] a\r\n\r\n# s\r\n--\r\n'
+  expect(sheetFromMarkdown(text)).toEqual({
+    title: "Song: Part 2", author: null, year: 2015, transpose: 0, youtube: null, notes: "  [eb] a\n\n# s\n--",
+  })
+})
+
+it("says what is wrong with Markdown details", () => {
+  expect(() => sheetFromMarkdown("a s d")).toThrow("---")
+  expect(() => sheetFromMarkdown("---\ntempo: 3\n---\na")).toThrow("tempo: 3")
+  expect(() => sheetFromMarkdown("---\ntitle: a\ntitle: b\n---\na")).toThrow("twice")
+})
+
+it("names files after the title", () => {
+  expect(fileNameFor({ ...full, title: 'AC/DC: "Live"?' })).toBe("AC DC Live.json")
+  expect(fileNameFor({ ...full, title: "..." })).toBe("Sheet.json")
+})
+
+it("searches title and author, sorted by title", () => {
+  const sheets = [
+    { ...full, title: "Étude 10", author: "Chopin" },
+    { ...full, title: "Étude 2", author: "Chopin" },
+    { ...full, title: "Clair de lune", author: "Debussy" },
+  ]
+  expect(searchSheets(sheets, "").map(({ title }) => title)).toEqual(["Clair de lune", "Étude 2", "Étude 10"])
+  expect(searchSheets(sheets, "chopin etude 1").map(({ title }) => title)).toEqual(["Étude 10"])
+})

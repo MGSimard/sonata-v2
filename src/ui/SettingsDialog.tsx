@@ -19,6 +19,8 @@ const CONTROLS: { control: Control; label: string }[] = [
   { control: "transposeDown", label: "Transpose down" },
   { control: "volumeUp", label: "Volume up" },
   { control: "volumeDown", label: "Volume down" },
+  { control: "sheetBack", label: "Sheet back" },
+  { control: "sheetForward", label: "Sheet forward" },
 ]
 
 export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenChange: (open: boolean) => void }) {

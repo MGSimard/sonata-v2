@@ -1,0 +1,122 @@
+import { MAX_TRANSPOSE, MIN_TRANSPOSE } from "../engine/keymap.ts"
+
+export interface Sheet {
+  title: string
+  author: string | null
+  /** When the original song came out. */
+  year: number | null
+  transpose: number
+  youtube: string | null
+  /** Exactly as written, in QWERTY characters. */
+  notes: string
+}
+
+const FORMAT = "sonata-sheet"
+const VERSION = 1
+const MAX_NAME = 200
+const MAX_NOTES = 200_000
+const YOUTUBE_HOSTS = /^((www|m|music)\.)?youtube\.com$|^youtu\.be$/
+
+/** Says what is wrong with a Sheet, in words for the person who wrote it. */
+export class SheetError extends Error {}
+
+/** The same text whatever system it was saved on. */
+export const normalizeText = (text: string) => text.replace(/^﻿/, "").replace(/\r\n?/g, "\n")
+
+const isBlank = (value: unknown) =>
+  value === undefined || value === null || (typeof value === "string" && !value.trim())
+
+function readName(value: unknown, field: string) {
+  if (isBlank(value)) return null
+  if (typeof value !== "string") throw new SheetError(`${field} must be text.`)
+  const name = value.trim().replace(/\s+/g, " ")
+  if (name.length > MAX_NAME) throw new SheetError(`${field} is longer than ${MAX_NAME} characters.`)
+  return name
+}
+
+function readInteger(value: unknown, min: number, max: number, problem: string) {
+  if (isBlank(value)) return null
+  const text = String(value).trim()
+  const number = Number(text)
+  if (!/^[+-]?\d+$/.test(text) || number < min || number > max) throw new SheetError(problem)
+  return number
+}
+
+function readYouTube(value: unknown) {
+  if (isBlank(value)) return null
+  const problem = new SheetError("The link must be a YouTube address.")
+  if (typeof value !== "string") throw problem
+  const address = value.trim()
+  let url: URL
+  try {
+    url = new URL(/^[a-z]+:/i.test(address) ? address : `https://${address}`)
+  } catch {
+    throw problem
+  }
+  if (!/^https?:$/.test(url.protocol) || !YOUTUBE_HOSTS.test(url.hostname)) throw problem
+  return `https://${url.hostname}${url.pathname}${url.search}`
+}
+
+/** Checks values from a form, a file or storage. Throws a SheetError about the first bad one. */
+export function readSheet(values: object): Sheet {
+  const { title, author, year, transpose, youtube, notes } = values as Record<string, unknown>
+  const name = readName(title, "Title")
+  if (!name) throw new SheetError("Title is missing.")
+  if (isBlank(notes)) throw new SheetError("Notes are missing.")
+  if (typeof notes !== "string") throw new SheetError("Notes must be text.")
+  if (notes.length > MAX_NOTES) throw new SheetError("Notes are too long.")
+  const range = `Transpose must be a whole number from ${MIN_TRANSPOSE} to ${MAX_TRANSPOSE}.`
+  return {
+    title: name,
+    author: readName(author, "Author"),
+    year: readInteger(year, 1, 9999, "Year must be a number such as 1997."),
+    transpose: readInteger(transpose, MIN_TRANSPOSE, MAX_TRANSPOSE, range) ?? 0,
+    youtube: readYouTube(youtube),
+    notes: normalizeText(notes),
+  }
+}
+
+/** Who wrote it and when, as far as known. */
+export const creditOf = ({ author, year }: Sheet) => [author, year].filter(Boolean).join(" · ")
+
+export function sheetToJson({ title, author, year, transpose, youtube, notes }: Sheet) {
+  const sheet = { title, author, year, transpose, youtube, notes }
+  return `${JSON.stringify({ format: FORMAT, version: VERSION, sheet }, null, 2)}\n`
+}
+
+export function sheetFromJson(text: string): Sheet {
+  let file: unknown
+  try {
+    file = JSON.parse(text.replace(/^﻿/, ""))
+  } catch {
+    throw new SheetError("This isn't a valid JSON file.")
+  }
+  const { format, version, sheet } = (file ?? {}) as Record<string, unknown>
+  if (format !== FORMAT || typeof sheet !== "object" || sheet === null) {
+    throw new SheetError("This isn't a Sonata Sheet.")
+  }
+  if (typeof version === "number" && version > VERSION) {
+    throw new SheetError("This Sheet needs a newer version of Sonata.")
+  }
+  if (version !== VERSION) throw new SheetError("This Sheet has an unknown version.")
+  return readSheet(sheet)
+}
+
+export const sameSheet = (a: Sheet, b: Sheet) => sheetToJson(a) === sheetToJson(b)
+
+export function fileNameFor({ title }: Sheet) {
+  const name = title
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[. ]+|[. ]+$/g, "")
+  return `${name || "Sheet"}.json`
+}
+
+/** Every Sheet whose title and author together hold all the words, sorted by title. */
+export function searchSheets<T extends Sheet>(sheets: readonly T[], query: string): T[] {
+  const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+  const words = plain(query).split(/\s+/).filter(Boolean)
+  return sheets
+    .filter(({ title, author }) => words.every((word) => plain(`${title} ${author ?? ""}`).includes(word)))
+    .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" }))
+}

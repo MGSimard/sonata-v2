@@ -303,6 +303,16 @@ describe("volume", () => {
   })
 })
 
+describe("turning the Sheet", () => {
+  it("goes on and back, also while the key is held, without touching the notes", () => {
+    const { down, events } = player()
+    expect(down("PageDown")).toBe(true)
+    down("PageDown", { repeat: true })
+    down("PageUp")
+    expect(events).toEqual([1, 1, -1].map((direction) => ({ type: "page", direction })))
+  })
+})
+
 describe("loading", () => {
   it("drops input instead of saving it for later", () => {
     const { down, engine, events } = player({}, { loaded: false })

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import solid from "@solidjs/vite-plugin"
 import { defineConfig } from "vitest/config"
+import { collection } from "./tools/collection.ts"
 
 /** The site-wide headers of public/_headers, so `vite preview` behaves like the deployed site. */
 const headers = Object.fromEntries(
@@ -14,11 +15,11 @@ const headers = Object.fromEntries(
 const { "Content-Security-Policy": _, ...devHeaders } = headers
 
 export default defineConfig({
-  plugins: [solid()],
+  plugins: [solid(), collection()],
   optimizeDeps: { exclude: ["@ui-sdk/core"] },
   build: { target: ["chrome120", "edge120", "firefox120", "safari17"], assetsInlineLimit: 0 },
   worker: { format: "es" },
   server: { headers: devHeaders },
   preview: { headers },
-  test: { include: ["src/**/*.test.ts"], environment: "node" },
+  test: { include: ["{src,tools}/**/*.test.ts"], environment: "node" },
 })
