@@ -1,0 +1,62 @@
+import { Show, createSignal, onSettled } from "solid-js"
+import type { Sonata } from "../sonata"
+import { ControlBar } from "./ControlBar"
+import { OverlayPiano } from "./OverlayPiano"
+import { Readout } from "./Readout"
+import { SettingsDialog } from "./SettingsDialog"
+import { StartScreen } from "./StartScreen"
+
+/** How long after the last note the controls come back on their own. */
+const QUIET_MS = 2500
+
+export function App(props: { sonata: Sonata }) {
+  const [settingsOpen, setSettingsOpen] = createSignal(false)
+  let root!: HTMLDivElement
+
+  const openSettings = (open: boolean) => {
+    setSettingsOpen(open)
+    if (props.sonata.stage() === "playing") props.sonata.setCovered(open)
+  }
+
+  onSettled(() => {
+    root.prepend(props.sonata.container)
+
+    let quiet: ReturnType<typeof setTimeout>
+    const show = () => root.removeAttribute("data-playing")
+    const stopListening = props.sonata.onPlaying((event) => {
+      if (event.type === "start") {
+        root.setAttribute("data-playing", "")
+        clearTimeout(quiet)
+        quiet = setTimeout(show, QUIET_MS)
+      } else if (event.type === "settings") show()
+    })
+    const moved = (event: PointerEvent) => {
+      if (event.pointerType === "mouse" && !event.buttons) show()
+    }
+    root.addEventListener("pointermove", moved)
+    return () => {
+      stopListening()
+      clearTimeout(quiet)
+      root.removeEventListener("pointermove", moved)
+    }
+  })
+
+  return (
+    <div class="app" ref={root}>
+      <Show
+        when={props.sonata.stage() === "playing"}
+        fallback={<StartScreen sonata={props.sonata} onSettings={() => openSettings(true)} />}
+      >
+        <ControlBar sonata={props.sonata} onSettings={() => openSettings(true)} />
+        <Show when={props.sonata.sceneFailed()}>
+          <p class="notice">This browser can't show the 3D view. The piano below still plays.</p>
+        </Show>
+        <Show when={props.sonata.settings().overlay || props.sonata.sceneFailed()}>
+          <OverlayPiano sonata={props.sonata} />
+        </Show>
+      </Show>
+      <Show when={props.sonata.readout()}>{(readout) => <Readout readout={readout()} />}</Show>
+      <SettingsDialog sonata={props.sonata} open={settingsOpen()} onOpenChange={openSettings} />
+    </div>
+  )
+}

@@ -6,5 +6,5 @@ Note input, audio and 3D drawing are plain TypeScript outside both. No note ever
 
 ## Consequences
 
-- ui-sdk is in beta and first appeared in November 2026, and the Vite plugin for Solid 2 is still a pre-release. We pin exact versions and accept some breakage, because only the interface depends on them.
+- ui-sdk is in beta and first appeared in November 2026. We pin exact versions and accept some breakage, because only the interface depends on them.
 - Piano keys are handled by our own input code, not ui-sdk's shortcut registry.

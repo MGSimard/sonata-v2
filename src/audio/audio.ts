@@ -1,0 +1,189 @@
+import type { PlayingEvent } from "../engine/engine"
+import grand from "./grand.json"
+import limiterUrl from "./limiter.worklet.js?url&no-inline"
+import { leastAudible, measureEnvelope, type Envelope, type RingingVoice } from "./voices"
+
+/** Decoded recordings never go above this rate, or high-end outputs would multiply memory use. */
+const MAX_SAMPLE_RATE = 48000
+/** Silence left in front of each trimmed recording, part of the delay a player hears. */
+const LEAD_IN_MS = 1.6
+/** Fade speeds: seconds for a voice to fall to about a third. */
+const DAMP = 0.08
+const CUT = 0.03
+
+/** "small" is mono and shortened, for phones, where memory is tight. */
+export type Variant = keyof typeof grand.variants
+
+interface Recording {
+  buffer: AudioBuffer
+  envelope: Envelope
+}
+
+interface Voice extends RingingVoice {
+  source: AudioBufferSourceNode
+  output: GainNode
+}
+
+export interface AudioReadout {
+  /** Estimated key-to-sound delay of recent notes, in ms. Null until a note is played. */
+  delay: { last: number; p95: number } | null
+  /** False when the browser does not report its output delay, so the real one is longer. */
+  delayComplete: boolean
+  voices: number
+  memoryBytes: number
+  /** Highest level since the last readout, in dB. Above 0, the limiter had to act. */
+  peakDb: number
+}
+
+const fromDb = (db: number) => 10 ** (db / 20)
+
+export class Audio {
+  #context: AudioContext
+  #master: GainNode
+  #limiter: AudioWorkletNode | undefined
+  #variant: Variant
+  #recordings = new Map<number, Recording>()
+  /** Voices still ringing, by note. Ones fading out are no longer tracked. */
+  #voices = new Map<number, Voice>()
+  #maxVoices: number
+  #reactions: number[] = []
+  #peak = 0
+
+  constructor(variant: Variant, volume: number) {
+    this.#variant = variant
+    this.#maxVoices = variant === "small" ? 40 : 88
+    // Not in TypeScript's DOM types yet; browsers without it ignore it.
+    const options: AudioContextOptions & { renderSizeHint: number } = { latencyHint: 0, renderSizeHint: 64 }
+    this.#context = new AudioContext(options)
+    this.#master = new GainNode(this.#context, { gain: volume ** 2 })
+  }
+
+  /** Downloads and decodes every recording. `onProgress` goes from 0 to 1. */
+  async load(onProgress: (done: number) => void) {
+    const { bytes } = grand.variants[this.#variant]
+    const files = Object.entries(bytes)
+    const total = files.reduce((sum, [, size]) => sum + size, 0)
+    let downloaded = 0
+    let decoded = 0
+    const report = () => onProgress((downloaded / total) * 0.85 + (decoded / files.length) * 0.15)
+    const decoder = new OfflineAudioContext(1, 1, Math.min(this.#context.sampleRate, MAX_SAMPLE_RATE))
+
+    const loadRecording = async (note: string) => {
+      const response = await fetch(`${import.meta.env.BASE_URL}${grand.path}/${this.#variant}/${note}.flac`)
+      if (!response.ok || !response.body) throw new Error(`Could not download note ${note} (${response.status})`)
+      const counted = response.body.pipeThrough(
+        new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+          transform(chunk, controller) {
+            downloaded += chunk.length
+            report()
+            controller.enqueue(chunk)
+          },
+        }),
+      )
+      const buffer = await decoder.decodeAudioData(await new Response(counted).arrayBuffer())
+      const envelope = measureEnvelope(buffer.getChannelData(0), buffer.sampleRate)
+      this.#recordings.set(Number(note), { buffer, envelope })
+      decoded++
+      report()
+    }
+
+    const [limiter] = await Promise.all([this.#loadLimiter(), ...files.map(([note]) => loadRecording(note))])
+    this.#limiter = limiter
+    this.#master.connect(limiter).connect(this.#context.destination)
+  }
+
+  /** Must be called from a click or tap; browsers keep pages silent until then. */
+  unlock() {
+    // Without this, iPhones mute the piano along with the ringer.
+    const { audioSession } = navigator as Navigator & { audioSession?: { type: string } }
+    if (audioSession) audioSession.type = "playback"
+    return this.#context.resume()
+  }
+
+  handle(event: PlayingEvent) {
+    if (event.type === "start") {
+      this.#strike(event.note)
+      this.#reactions.push(performance.now() - event.time)
+      if (this.#reactions.length > 100) this.#reactions.shift()
+    } else if (event.type === "damp") {
+      const voice = this.#voices.get(event.note)
+      if (voice) this.#fade(event.note, voice, DAMP)
+    }
+  }
+
+  setVolume(volume: number) {
+    this.#master.gain.setTargetAtTime(volume ** 2, this.#context.currentTime, 0.01)
+  }
+
+  /** The limiter only reports its levels while this is on. */
+  setMeasuring(on: boolean) {
+    this.#limiter?.port.postMessage(on)
+  }
+
+  readout(): AudioReadout {
+    const { baseLatency = 0, outputLatency } = this.#context
+    const fixed = (baseLatency + (outputLatency || 0)) * 1000 + LEAD_IN_MS
+    const sorted = [...this.#reactions].sort((a, b) => a - b)
+    let memoryBytes = 0
+    for (const { buffer } of this.#recordings.values()) memoryBytes += buffer.length * buffer.numberOfChannels * 4
+    const peakDb = 20 * Math.log10(this.#peak)
+    this.#peak = 0
+    return {
+      delay: sorted.length
+        ? { last: this.#reactions.at(-1)! + fixed, p95: sorted[Math.floor((sorted.length - 1) * 0.95)]! + fixed }
+        : null,
+      delayComplete: Boolean(outputLatency),
+      voices: this.#voices.size,
+      memoryBytes,
+      peakDb,
+    }
+  }
+
+  async #loadLimiter() {
+    await this.#context.audioWorklet.addModule(limiterUrl)
+    const limiter = new AudioWorkletNode(this.#context, "limiter", { outputChannelCount: [2] })
+    limiter.port.onmessage = ({ data: [peak] }: MessageEvent<[number, number]>) => {
+      this.#peak = Math.max(this.#peak, peak)
+    }
+    return limiter
+  }
+
+  #strike(note: number) {
+    const [from, cents, db] = grand.keys[String(note) as keyof typeof grand.keys] as [number, number, number]
+    const recording = this.#recordings.get(from)
+    if (!recording) return
+    // Calls and unplugged headphones can pause sound; the next note brings it back.
+    if (this.#context.state !== "running") void this.#context.resume()
+
+    const rate = 2 ** ((note - from + cents / 100) / 12)
+    const gain = fromDb(grand.variants[this.#variant].gainDb + db)
+    const source = new AudioBufferSourceNode(this.#context, { buffer: recording.buffer, playbackRate: rate })
+    const output = new GainNode(this.#context, { gain })
+    source.connect(output).connect(this.#master)
+    source.start()
+
+    const previous = this.#voices.get(note)
+    if (previous) this.#fade(note, previous, CUT)
+    else if (this.#voices.size >= this.#maxVoices) this.#steal()
+
+    const startedAt = this.#context.currentTime
+    const voice: Voice = { source, output, envelope: recording.envelope, gain, rate, startedAt }
+    this.#voices.set(note, voice)
+    source.onended = () => {
+      output.disconnect()
+      if (this.#voices.get(note) === voice) this.#voices.delete(note)
+    }
+  }
+
+  #steal() {
+    const voice = leastAudible(this.#voices.values(), this.#context.currentTime)
+    for (const [note, other] of this.#voices) if (other === voice) this.#fade(note, voice, CUT)
+  }
+
+  #fade(note: number, voice: Voice, speed: number) {
+    const now = this.#context.currentTime
+    voice.output.gain.setTargetAtTime(0, now, speed)
+    voice.source.stop(now + speed * 8)
+    this.#voices.delete(note)
+  }
+}

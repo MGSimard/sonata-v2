@@ -1,0 +1,119 @@
+import type { PlayingEvent } from "../engine/engine"
+import { START_CAMERA, followPointers } from "./camera"
+import type { CameraPlace, FromWorker, GraphicsReadout, Quality, ToWorker } from "./protocol"
+import GraphicsWorker from "./worker?worker"
+
+/** Sharpness limit per quality, in device pixels per CSS pixel. */
+const MAX_PIXEL_RATIO: Record<Quality, number> = { low: 1, medium: 1.5, high: 3 }
+
+const supported = () => "transferControlToOffscreen" in HTMLCanvasElement.prototype
+
+/** The page's side of the 3D view. All drawing happens in a worker. */
+export class Graphics {
+  onReadout: (readout: GraphicsReadout) => void = () => {}
+  onFailure: (reason: string) => void = () => {}
+  onCamera: (camera: CameraPlace) => void = () => {}
+
+  #container: HTMLElement
+  #quality: Quality
+  #camera = START_CAMERA
+  #measuring = false
+  #covered = 0
+  #worker: Worker | undefined
+  #canvas: HTMLCanvasElement | undefined
+  #stopFollowing: (() => void) | undefined
+
+  constructor(container: HTMLElement, quality: Quality) {
+    this.#container = container
+    this.#quality = quality
+    addEventListener("resize", () => this.#post({ type: "size", size: this.#size() }))
+  }
+
+  start() {
+    this.#end()
+    if (!supported()) return this.onFailure("This browser can't draw off the main thread.")
+    const canvas = document.createElement("canvas")
+    this.#canvas = canvas
+    this.#container.append(canvas)
+    this.#stopFollowing = followPointers(canvas, (update) => this.#moveCamera(update))
+
+    const offscreen = canvas.transferControlToOffscreen()
+    this.#worker = new GraphicsWorker()
+    this.#worker.onerror = (event) => this.#fail(event.message)
+    this.#worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
+      if (data.type === "failed") this.#fail(data.reason)
+      else if (data.type === "readout") this.onReadout(data.readout)
+    }
+    this.#post(
+      { type: "init", canvas: offscreen, quality: this.#quality, camera: this.#camera, size: this.#size() },
+      [offscreen],
+    )
+    this.#post({ type: "measure", on: this.#measuring })
+  }
+
+  handle(event: PlayingEvent) {
+    if (event.type === "start") {
+      const { type, id, note } = event
+      this.#post({ type, id, note, time: performance.timeOrigin + event.time })
+    } else if (event.type === "stop") {
+      const { type, id, note, lifted } = event
+      this.#post({ type, id, note, lifted, time: performance.timeOrigin + event.time })
+    }
+  }
+
+  /** Some of it is fixed once drawing starts, so this begins again on a new canvas. */
+  setQuality(quality: Quality) {
+    if (quality === this.#quality) return
+    this.#quality = quality
+    this.start()
+  }
+
+  setMeasuring(on: boolean) {
+    this.#measuring = on
+    this.#post({ type: "measure", on })
+  }
+
+  /** Tells the camera how many CSS pixels at the bottom are hidden behind the overlay piano. */
+  setCovered(pixels: number) {
+    this.#covered = pixels
+    this.#post({ type: "size", size: this.#size() })
+  }
+
+  setFirstPerson(firstPerson: boolean) {
+    this.#moveCamera((camera) => (firstPerson ? { ...camera, firstPerson } : START_CAMERA))
+  }
+
+  #end() {
+    this.#stopFollowing?.()
+    this.#worker?.terminate()
+    this.#canvas?.remove()
+    this.#worker = undefined
+  }
+
+  #fail(reason: string) {
+    this.#end()
+    this.onFailure(reason)
+  }
+
+  #moveCamera(update: (camera: CameraPlace) => CameraPlace) {
+    const camera = update(this.#camera)
+    if (camera === this.#camera) return
+    const switched = camera.firstPerson !== this.#camera.firstPerson
+    this.#camera = camera
+    this.#post({ type: "camera", camera })
+    if (switched) this.onCamera(camera)
+  }
+
+  #size() {
+    const ratio = Math.min(devicePixelRatio, MAX_PIXEL_RATIO[this.#quality])
+    return {
+      width: Math.round(innerWidth * ratio),
+      height: Math.round(innerHeight * ratio),
+      covered: Math.round(this.#covered * ratio),
+    }
+  }
+
+  #post(message: ToWorker, transfer: Transferable[] = []) {
+    this.#worker?.postMessage(message, transfer)
+  }
+}

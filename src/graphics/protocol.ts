@@ -1,0 +1,39 @@
+export type Quality = "low" | "medium" | "high"
+
+/** Where the camera sits: angles in radians and distance in metres around the piano. */
+export interface CameraPlace {
+  yaw: number
+  pitch: number
+  distance: number
+  firstPerson: boolean
+}
+
+/** In device pixels. `covered` is how much of the bottom lies behind the overlay piano. */
+export interface ViewSize {
+  width: number
+  height: number
+  covered: number
+}
+
+/** Times are milliseconds since the Unix epoch, because a worker's clock starts later than the page's. */
+export type ToWorker =
+  | { type: "init"; canvas: OffscreenCanvas; quality: Quality; size: ViewSize; camera: CameraPlace }
+  | { type: "start"; id: number; note: number; time: number }
+  | { type: "stop"; id: number; note: number; lifted: boolean; time: number }
+  | { type: "size"; size: ViewSize }
+  | { type: "camera"; camera: CameraPlace }
+  | { type: "measure"; on: boolean }
+
+export interface GraphicsReadout {
+  fps: number
+  /** Milliseconds, slowest 1% of recent frames. GPU time is only available in some browsers. */
+  cpu: number
+  gpu: number | null
+  width: number
+  height: number
+}
+
+export type FromWorker =
+  | { type: "ready" }
+  | { type: "failed"; reason: string }
+  | { type: "readout"; readout: GraphicsReadout }

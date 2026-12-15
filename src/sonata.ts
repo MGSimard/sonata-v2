@@ -1,0 +1,131 @@
+import { createSignal } from "solid-js"
+import { Audio, type AudioReadout } from "./audio/audio"
+import { PlayingEngine, type PlayingEvent, type PlayingSettings } from "./engine/engine"
+import { Graphics } from "./graphics/graphics"
+import type { GraphicsReadout } from "./graphics/protocol"
+import { canFullscreen, enterFullscreen, isFullscreen, leaveFullscreen } from "./input/fullscreen"
+import { listenToKeyboard } from "./input/keyboard"
+import { detectKeyNames, keyNamesFor, type KeyNames } from "./input/layouts"
+import { defaultSettings, loadSettings, saveSettings, type Settings } from "./settings"
+
+export type Stage = "loading" | "failed" | "ready" | "playing"
+export interface Readout {
+  audio: AudioReadout
+  graphics: GraphicsReadout | null
+}
+
+const isPhone = () => matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600
+
+/** Joins input, engine, sound and graphics. Signals here only inform the interface. */
+export function createSonata() {
+  const phone = isPhone()
+  let current = loadSettings(defaultSettings(phone))
+
+  const engine = new PlayingEngine(current)
+  const audio = new Audio(phone ? "small" : "full", current.volume)
+  const container = document.createElement("div")
+  container.className = "scene"
+  const graphics = new Graphics(container, current.quality)
+
+  const [settings, setSettings] = createSignal(current)
+  const [stage, setStage] = createSignal<Stage>("loading")
+  const [progress, setProgress] = createSignal(0)
+  const [sustain, setSustain] = createSignal(false)
+  const [fullscreen, setFullscreen] = createSignal(false)
+  const [firstPerson, setFirstPerson] = createSignal(false)
+  const [sceneFailed, setSceneFailed] = createSignal(false)
+  const [detected, setDetected] = createSignal<KeyNames | null>(null)
+  const [readout, setReadout] = createSignal<Readout | null>(null)
+
+  const keyNames = () => {
+    const { layout } = settings()
+    return layout === "auto" ? (detected() ?? keyNamesFor("QWERTY")) : keyNamesFor(layout)
+  }
+
+  // Sound first: nothing may delay a note.
+  engine.on((event) => audio.handle(event))
+  engine.on((event) => graphics.handle(event))
+  engine.on((event) => {
+    if (event.type === "settings") change(event.change)
+    else if (event.type === "sustain") setSustain(event.on)
+  })
+
+  function change(update: Partial<Settings>) {
+    const before = current
+    current = { ...current, ...update }
+    engine.configure(update satisfies Partial<PlayingSettings>)
+    if (current.volume !== before.volume) audio.setVolume(current.volume)
+    if (current.quality !== before.quality) graphics.setQuality(current.quality)
+    if (current.readout !== before.readout) measure(current.readout)
+    setSettings(current)
+    saveSettings(current)
+  }
+
+  let readoutTimer: ReturnType<typeof setInterval> | undefined
+  let frameReadout: GraphicsReadout | null = null
+  function measure(on: boolean) {
+    audio.setMeasuring(on)
+    graphics.setMeasuring(on)
+    clearInterval(readoutTimer)
+    if (on) readoutTimer = setInterval(() => setReadout({ audio: audio.readout(), graphics: frameReadout }), 500)
+    else setReadout(null)
+  }
+
+  graphics.onReadout = (latest) => (frameReadout = latest)
+  graphics.onCamera = (camera) => setFirstPerson(camera.firstPerson)
+  graphics.onFailure = (reason) => {
+    console.error("The 3D view stopped:", reason)
+    frameReadout = null
+    setSceneFailed(true)
+  }
+
+  async function load() {
+    setStage("loading")
+    try {
+      await audio.load(setProgress)
+      measure(current.readout)
+      setStage("ready")
+    } catch (error) {
+      console.error(error)
+      setStage("failed")
+    }
+  }
+
+  async function play({ fullscreen }: { fullscreen: boolean }) {
+    // Both need the click itself, so fullscreen can't wait for sound to start.
+    void audio.unlock()
+    if (fullscreen) await enterFullscreen().catch(() => {})
+    setStage("playing")
+    engine.setEnabled(true, performance.now())
+  }
+
+  function begin() {
+    graphics.start()
+    listenToKeyboard(engine)
+    document.addEventListener("fullscreenchange", () => setFullscreen(isFullscreen()))
+    // In a window, CTRL+W would otherwise end the session without a word.
+    addEventListener("beforeunload", (event) => {
+      if (import.meta.env.PROD && stage() === "playing" && !isFullscreen()) event.preventDefault()
+    })
+    void detectKeyNames().then(setDetected)
+    void load()
+  }
+
+  return {
+    container, settings, stage, progress, sustain, fullscreen, firstPerson, sceneFailed, keyNames, readout,
+    detectsLayout: () => detected() !== null,
+    canFullscreen: canFullscreen(),
+    begin, load, play, change,
+    setSceneCovered: (pixels: number) => graphics.setCovered(pixels),
+    setFirstPerson: (on: boolean) => graphics.setFirstPerson(on),
+    setFullscreen: (on: boolean) => (on ? enterFullscreen() : leaveFullscreen()).catch(() => {}),
+    setSustain: (on: boolean) => engine.setSustain(on, performance.now()),
+    /** While something covers the piano, the keyboard belongs to that instead. */
+    setCovered: (covered: boolean) => engine.setEnabled(!covered, performance.now()),
+    press: (source: string, note: number, time: number) => engine.pointerDown(source, note, time),
+    release: (source: string, time: number) => engine.pointerUp(source, time),
+    onPlaying: (listener: (event: PlayingEvent) => void) => engine.on(listener),
+  }
+}
+
+export type Sonata = ReturnType<typeof createSonata>
