@@ -6,11 +6,11 @@
 | --- | --- | --- |
 | Audio and graphics prototypes, playable test Scene | Accepted locally, merged into master | [Closed spec #1](https://github.com/MGSimard/sonata-v2/issues/1) and its measurement comments |
 | Wooden mannequin | Implemented, hand polish deferred | [Spec #2](https://github.com/MGSimard/sonata-v2/issues/2) |
-| Sheet reader and collections | Built locally, waiting for the owner's review | [Spec #3](https://github.com/MGSimard/sonata-v2/issues/3) |
+| Sheet reader and collections | Accepted locally, merged into master | [Closed spec #3](https://github.com/MGSimard/sonata-v2/issues/3) |
 | Bright and Mellow, final grand, selectable Scenes and room sound | Direction agreed, details open | [Remaining work](#remaining-work) |
 | Cloudflare Workers | Deferred by the owner | [Deployment](#deployment) |
 
-The Sheet reader is the current priority. Issue numbers do not set the order of later work.
+The final piano is the current priority. Issue numbers do not set the order of later work.
 
 ## How to resume
 
