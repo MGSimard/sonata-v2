@@ -1,5 +1,5 @@
 import {
-  DEFAULT_PLAYING_SETTINGS, canBind, type Bindings, type Control, type PlayingSettings,
+  DEFAULT_PLAYING_SETTINGS, MAX_VOLUME, canBind, type Bindings, type Control, type PlayingSettings,
 } from "./engine/engine"
 import { MAX_TRANSPOSE, MIN_TRANSPOSE } from "./engine/keymap"
 import type { Quality } from "./graphics/protocol"
@@ -37,7 +37,7 @@ const isBoolean = (value: unknown) => typeof value === "boolean"
 
 const VALID: Record<keyof Settings, (value: unknown) => boolean> = {
   transpose: (value) => Number.isInteger(value) && within(value, MIN_TRANSPOSE, MAX_TRANSPOSE),
-  volume: (value) => within(value, 0, 1),
+  volume: (value) => within(value, 0, MAX_VOLUME),
   sustainMode: oneOf(["hold", "toggle"]),
   bindings: validBindings,
   layout: oneOf(["auto", ...LAYOUTS]),

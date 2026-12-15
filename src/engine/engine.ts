@@ -21,7 +21,7 @@ export const DEFAULT_BINDINGS: Bindings = {
 
 export interface PlayingSettings {
   transpose: number
-  /** 0 to 1 */
+  /** 0 to MAX_VOLUME, where 1 is 100% */
   volume: number
   sustainMode: "hold" | "toggle"
   bindings: Bindings
@@ -60,6 +60,8 @@ export type PlayingEvent =
 /** Until velocity input exists, every press is as hard as the recorded layer, 10 of 16. */
 const VELOCITY = 80
 const VOLUME_STEP = 0.05
+/** Above 100%, big chords lean on the limiter. */
+export const MAX_VOLUME = 2
 
 interface Press {
   id: number
@@ -223,7 +225,7 @@ export class PlayingEngine {
     const { transpose, volume, sustainMode } = this.#settings
     if (control === "volumeUp" || control === "volumeDown") {
       const next = volume + (control === "volumeUp" ? VOLUME_STEP : -VOLUME_STEP)
-      return this.#change({ volume: clamp(Math.round(next * 100) / 100, 0, 1) })
+      return this.#change({ volume: clamp(Math.round(next * 100) / 100, 0, MAX_VOLUME) })
     }
     if (repeat) return
     if (control === "stray") this.#strayHeld = true

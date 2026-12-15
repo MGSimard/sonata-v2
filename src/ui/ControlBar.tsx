@@ -2,6 +2,7 @@ import { Button } from "@ui-sdk/solid/button"
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/solid/slider"
 import { Toggle } from "@ui-sdk/solid/toggle"
 import { Show } from "solid-js"
+import { MAX_VOLUME } from "../engine/engine"
 import { MAX_TRANSPOSE, MIN_TRANSPOSE } from "../engine/keymap"
 import type { Sonata } from "../sonata"
 
@@ -32,6 +33,8 @@ export function ControlBar(props: { sonata: Sonata; onSettings: () => void }) {
       <div class="bar-group">
         <span aria-hidden="true">Volume</span>
         <Slider
+          min={0}
+          max={MAX_VOLUME * 100}
           value={Math.round(settings().volume * 100)}
           onValueChange={(value) => props.sonata.change({ volume: Number(value) / 100 })}
         >
@@ -42,6 +45,7 @@ export function ControlBar(props: { sonata: Sonata; onSettings: () => void }) {
             </SliderTrack>
           </SliderControl>
         </Slider>
+        <output class="volume" aria-hidden="true">{Math.round(settings().volume * 100)}%</output>
       </div>
       <Toggle pressed={props.sonata.sustain()} onPressedChange={(on) => props.sonata.setSustain(on)}>
         Sustain

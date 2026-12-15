@@ -244,12 +244,12 @@ describe("sustain", () => {
 })
 
 describe("volume", () => {
-  it("steps with the arrows, repeats while held, and stays between 0 and 1", () => {
-    const { down, of } = player({ volume: 0.9 })
+  it("steps with the arrows, repeats while held, and stays between 0 and 200%", () => {
+    const { down, of } = player({ volume: 1.9 })
     down("ArrowRight")
     for (let i = 0; i < 5; i++) down("ArrowRight", { repeat: true })
-    expect(of("settings").at(-1)!.change).toEqual({ volume: 1 })
-    for (let i = 0; i < 30; i++) down("ArrowLeft", { repeat: true })
+    expect(of("settings").at(-1)!.change).toEqual({ volume: 2 })
+    for (let i = 0; i < 50; i++) down("ArrowLeft", { repeat: true })
     expect(of("settings").at(-1)!.change).toEqual({ volume: 0 })
   })
 })
