@@ -19,7 +19,13 @@ Sonata V2 is an improved & modernized version of [Sonata](https://sonata.pages.d
     - [ ] On the digital piano, the key markings should also adjust to show what note they're actually going to play
     - [ ] 0 Transpose; "1" plays C2 and "m" plays C7 (base state)
   - [ ] Break through Transpose limit with CTRL
-    - [ ] For instance, at 0 transpose since "1" plays C2 then technically C2 is the deepest note I can play, however CTRL allows me to break through that, and I can play one note down if I hit "CTRL + r" (note that when we play CTRL notes, we can't do shift anymore, so keyboard notes now move one note at a time instead of some having both flat and sharp depending on if shift is held down) - "CTRL+y" would allow me to play the note beyond C7 (m), so on so forth; I'll get into details for this later if it's confusing but basically at 0 transpose CTRL+1 allows us to play a piano's deepest note, whereas CTRL+j allows us to play a piano's highest note
+    - [ ] For instance, at 0 transpose since "1" plays C2 then technically C2 is the deepest note I can play, however CTRL allows me to break through that, and I can play one note down if I hit "CTRL + t" (note that when we play CTRL notes, we can't do shift anymore, so keyboard notes now move one note at a time instead of some having both flat and sharp depending on if shift is held down) - "CTRL+y" would allow me to play the note beyond C7 (m), so on so forth; I'll get into details for this later if it's confusing but basically at 0 transpose CTRL+1 allows us to play a piano's deepest note, whereas CTRL+j allows us to play a piano's highest note
+    - [ ] CONFLICT: in a normal browser tab, CTRL+T (B1) opens a new tab and CTRL+W (G#1) closes the current one
+      - [ ] Solution: CTRL stays the main key, with a prominent "Play fullscreen" button that captures both shortcuts (tested working in fullscreen Chrome and Firefox on Windows; Safari untested)
+      - [ ] Use both requestFullscreen({ keyboardLock: "browser" }) and navigator.keyboard?.lock?.(), since Firefox doesn't have the latter, then preventDefault() on keydown
+      - [ ] Proposed windowed fallback: backquote does the same as CTRL, rebindable, plus a beforeunload prompt for accidental CTRL+W
+      - [ ] Ignore e.repeat for note triggering so held keys don't retrigger, but still preventDefault() on repeats
+      - [ ] Tell players about this in the UI (e.g. controls/help panel, next to the fullscreen button). Draft: "Extended notes (CTRL) work best in fullscreen. In a window, your browser may use CTRL+T and CTRL+W for its own tabs. Play fullscreen, or disable those shortcuts if your browser allows it."
   - [ ] Support most keyboard language & platform configurations
   - [ ] Volume Setting
   - [ ] Sustain Pedal (Toggle, Hold)
