@@ -103,6 +103,8 @@ export class PlayingEngine {
   /** Notes kept ringing by the pedal alone. */
   #sustained = new Set<number>()
   #sustain = false
+  /** True while the pedal is on only because its key is held, so a missed release must end it. */
+  #pedalKeyHeld = false
   #strayHeld = false
   #listeners = new Set<(event: PlayingEvent) => void>()
 
@@ -153,7 +155,7 @@ export class PlayingEngine {
     this.#release(key.code, key.timeStamp)
     const control = this.#controlFor(key.code)
     if (control === "stray") this.#strayHeld = false
-    if (control === "sustain" && this.#settings.sustainMode === "hold") this.setSustain(false, key.timeStamp)
+    if (control === "sustain" && this.#pedalKeyHeld) this.setSustain(false, key.timeStamp)
   }
 
   /** Plays a note directly, from a click or touch. `source` identifies the pointer. */
@@ -168,17 +170,18 @@ export class PlayingEngine {
   setSustain(on: boolean, time: number) {
     if (on === this.#sustain || (on && !this.#enabled)) return
     this.#sustain = on
+    if (!on) this.#pedalKeyHeld = false
     this.#emit({ type: "sustain", on, time })
     if (on) return
     for (const note of this.#sustained) this.#emit({ type: "damp", note, time })
     this.#sustained.clear()
   }
 
-  /** Lets go of everything, for when the window can no longer see keys come up. */
+  /** Release physical inputs on focus loss, preserving toggled sustain. */
   releaseAll(time: number) {
     for (const source of [...this.#presses.keys()]) this.#release(source, time)
     this.#strayHeld = false
-    this.setSustain(false, time)
+    if (this.#pedalKeyHeld) this.setSustain(false, time)
   }
 
   #playKey(key: KeyInput) {
@@ -229,8 +232,10 @@ export class PlayingEngine {
     }
     if (repeat) return
     if (control === "stray") this.#strayHeld = true
-    else if (control === "sustain") this.setSustain(sustainMode === "hold" || !this.#sustain, timeStamp)
-    else {
+    else if (control === "sustain") {
+      this.#pedalKeyHeld = sustainMode === "hold"
+      this.setSustain(sustainMode === "hold" || !this.#sustain, timeStamp)
+    } else {
       const next = transpose + (control === "transposeUp" ? 1 : -1)
       this.#change({ transpose: clamp(next, MIN_TRANSPOSE, MAX_TRANSPOSE) })
     }

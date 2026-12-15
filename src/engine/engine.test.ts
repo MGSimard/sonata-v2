@@ -243,6 +243,55 @@ describe("sustain", () => {
   })
 })
 
+describe("sustain and focus", () => {
+  it("stays on in toggle mode when focus is lost, while notes are still let go", () => {
+    const { down, up, engine, of } = player({ sustainMode: "toggle" })
+    down("Space")
+    up("Space")
+    down("1")
+    engine.releaseAll(99)
+    engine.releaseAll(100)
+    expect(engine.sustain).toBe(true)
+    expect(of("stop")).toHaveLength(1)
+    expect(of("damp")).toEqual([])
+    down("Space")
+    expect(of("damp")).toMatchObject([{ note: C2 }])
+  })
+
+  it("stays on when it was turned on from the screen", () => {
+    const { engine } = player()
+    engine.setSustain(true, 5)
+    engine.releaseAll(99)
+    expect(engine.sustain).toBe(true)
+  })
+
+  it("keeps a new screen toggle even if Space is still held", () => {
+    const { down, engine } = player()
+    down("Space")
+    engine.setSustain(false, 5)
+    engine.setSustain(true, 6)
+    engine.releaseAll(99)
+    expect(engine.sustain).toBe(true)
+  })
+
+  it("is let go in hold mode, since the key's release is never seen", () => {
+    const { down, engine } = player()
+    down("Space")
+    engine.releaseAll(99)
+    expect(engine.sustain).toBe(false)
+  })
+
+  it("ends when the held key is released after a toggle-mode switch", () => {
+    const { down, up, engine } = player({ sustainMode: "toggle" })
+    down("Space")
+    up("Space")
+    engine.configure({ sustainMode: "hold" })
+    down("Space")
+    up("Space")
+    expect(engine.sustain).toBe(false)
+  })
+})
+
 describe("volume", () => {
   it("steps with the arrows, repeats while held, and stays between 0 and 200%", () => {
     const { down, of } = player({ volume: 1.9 })
