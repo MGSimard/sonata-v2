@@ -8,7 +8,8 @@
 | Wooden mannequin | Implemented, hand polish deferred | [Spec #2](https://github.com/MGSimard/sonata-v2/issues/2) |
 | Sheet reader and collections | Accepted locally, merged into master | [Closed spec #3](https://github.com/MGSimard/sonata-v2/issues/3) |
 | Open grand piano | Accepted locally | [Spec #4](https://github.com/MGSimard/sonata-v2/issues/4) |
-| Bright and Mellow, selectable Scenes and room sound | Direction agreed, details open | [Remaining work](#remaining-work) |
+| Bright, Mellow and Felt Soundfonts | Implemented locally, awaiting owner review | [Spec #5](https://github.com/MGSimard/sonata-v2/issues/5) |
+| Selectable Scenes and room sound | Direction agreed, details open | [Remaining work](#remaining-work) |
 | Cloudflare Workers | Deferred by the owner | [Deployment](#deployment) |
 
 Issue numbers do not set the order of later work.
@@ -63,7 +64,22 @@ Still open: the owner's Presets, adjusting the notation if it proves ambiguous, 
 
 ### Soundfonts
 
-Keep Grand as default. Add free, high-quality multisampled Bright (dry) and Mellow (wet). Audition candidates including other Accurate-Salamander tones before choosing sources. Load one Soundfont at a time, show progress and ignore presses during switching. Measure decoded memory, latency and distortion on each device class. Decide how a failed switch recovers and how Mellow interacts with room reverb.
+Grand is the default. The owner chose Bright (VCSL's close-miked Steinway B), Mellow (Noct-Salamander 6.3, layer 7) and Felt (Tom Guder's Fuchs & Möhr upright) by ear from eight candidates. All are dry. Room sound comes later from its own switch.
+
+Settings holds the picker and the choice is remembered. Only the chosen Soundfont is downloaded. The current one stays until the new one is complete, while presses are ignored and progress is shown. If a switch fails it stays, with a retry. If the saved one fails at startup, Sonata offers Grand.
+
+Run `python -I tools/prepare-soundfonts.py` to rebuild the three. It downloads pinned recordings into `assets/soundfonts/source/`, checks them, matches each key's loudness to Grand and corrects clear tuning errors. `tools/prepare-grand.py` still builds Grand.
+
+| | Download, full / phone | Decoded, full / phone |
+| --- | --- | --- |
+| Grand | 15.0 / 4.3 MB | 163 / 45 MB |
+| Bright | 18.3 / 6.5 MB | 173 / 62 MB |
+| Mellow | 15.7 / 4.5 MB | 151 / 45 MB |
+| Felt | 15.5 / 5.6 MB | 134 / 52 MB |
+
+Note delay is the same for all four, about 52 ms p95 in Chrome and 42 ms in Firefox in a local headless run. Twenty notes at once at the default 80% volume peak at -7.3 dB or lower, clear of the limiter. At 200% the limiter acts on all four.
+
+Still open: trimming Bright and Felt for phones, and checking real phones and tablets.
 
 ### Final piano
 

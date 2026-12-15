@@ -1,7 +1,7 @@
 import type { PlayingEvent } from "../engine/engine"
-import grand from "./grand.json"
 import limiterUrl from "./limiter.worklet.js?url&no-inline"
 import { leastAudible, measureEnvelope, type Envelope, type RingingVoice } from "./voices"
+import { SOUNDFONTS, type SoundfontId, type Variant } from "./soundfonts"
 
 /** Decoded recordings never go above this rate, or high-end outputs would multiply memory use. */
 const MAX_SAMPLE_RATE = 48000
@@ -10,9 +10,8 @@ const LEAD_IN_MS = 1.6
 /** Fade speeds: seconds for a voice to fall to about a third. */
 const DAMP = 0.08
 const CUT = 0.03
-
-/** "small" is mono and shortened, for phones, where memory is tight. */
-export type Variant = keyof typeof grand.variants
+/** Seconds a volume change takes, enough to avoid a click. */
+const VOLUME_RAMP = 0.03
 
 interface Recording {
   buffer: AudioBuffer
@@ -42,11 +41,14 @@ export class Audio {
   #master: GainNode
   #limiter: AudioWorkletNode | undefined
   #variant: Variant
+  #soundfont: SoundfontId = "grand"
   #recordings = new Map<number, Recording>()
+  #loading: AbortController | undefined
   /** Voices still ringing, by note. Ones fading out are no longer tracked. */
   #voices = new Map<number, Voice>()
   #maxVoices: number
   #reactions: number[] = []
+  #volumeRamp: { from: number; to: number; start: number }
   #peak = 0
 
   constructor(variant: Variant, volume: number) {
@@ -56,20 +58,48 @@ export class Audio {
     const options: AudioContextOptions & { renderSizeHint: number } = { latencyHint: 0, renderSizeHint: 64 }
     this.#context = new AudioContext(options)
     this.#master = new GainNode(this.#context, { gain: volume ** 2 })
+    this.#volumeRamp = { from: volume ** 2, to: volume ** 2, start: 0 }
   }
 
-  /** Downloads and decodes every recording. `onProgress` goes from 0 to 1. */
-  async load(onProgress: (done: number) => void) {
-    const { bytes } = grand.variants[this.#variant]
+  /**
+   * Downloads and decodes a Soundfont, then plays from it. `onProgress` goes from 0 to 1.
+   * Until then, and if this fails, the current one stays. Loading another, or `cancelLoad`, rejects this.
+   */
+  async load(soundfont: SoundfontId, onProgress: (done: number) => void) {
+    this.#loading?.abort()
+    const loading = (this.#loading = new AbortController())
+    const { signal } = loading
+    try {
+      const [recordings] = await Promise.all([this.#download(soundfont, signal, onProgress), this.#addLimiter()])
+      signal.throwIfAborted()
+      for (const [note, voice] of this.#voices) this.#fade(note, voice, DAMP)
+      this.#soundfont = soundfont
+      this.#recordings = recordings
+    } finally {
+      // Once one recording fails, the others are no use.
+      loading.abort()
+    }
+  }
+
+  cancelLoad() {
+    this.#loading?.abort()
+  }
+
+  async #download(soundfont: SoundfontId, signal: AbortSignal, onProgress: (done: number) => void) {
+    const { path, variants } = SOUNDFONTS[soundfont].manifest
+    const { bytes } = variants[this.#variant]
+    const recordings = new Map<number, Recording>()
     const files = Object.entries(bytes)
     const total = files.reduce((sum, [, size]) => sum + size, 0)
     let downloaded = 0
     let decoded = 0
-    const report = () => onProgress((downloaded / total) * 0.85 + (decoded / files.length) * 0.15)
+    const report = () => {
+      if (!signal.aborted) onProgress((downloaded / total) * 0.85 + (decoded / files.length) * 0.15)
+    }
     const decoder = new OfflineAudioContext(1, 1, Math.min(this.#context.sampleRate, MAX_SAMPLE_RATE))
 
     const loadRecording = async (note: string) => {
-      const response = await fetch(`${import.meta.env.BASE_URL}${grand.path}/${this.#variant}/${note}.flac`)
+      const response = await fetch(`${import.meta.env.BASE_URL}${path}/${this.#variant}/${note}.flac`, { signal })
       if (!response.ok || !response.body) throw new Error(`Could not download note ${note} (${response.status})`)
       const counted = response.body.pipeThrough(
         new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
@@ -81,15 +111,15 @@ export class Audio {
         }),
       )
       const buffer = await decoder.decodeAudioData(await new Response(counted).arrayBuffer())
+      signal.throwIfAborted()
       const envelope = measureEnvelope(buffer.getChannelData(0), buffer.sampleRate)
-      this.#recordings.set(Number(note), { buffer, envelope })
+      recordings.set(Number(note), { buffer, envelope })
       decoded++
       report()
     }
 
-    const [limiter] = await Promise.all([this.#loadLimiter(), ...files.map(([note]) => loadRecording(note))])
-    this.#limiter = limiter
-    this.#master.connect(limiter).connect(this.#context.destination)
+    await Promise.all(files.map(([note]) => loadRecording(note)))
+    return recordings
   }
 
   /** Must be called from a click or tap; browsers keep pages silent until then. */
@@ -112,7 +142,16 @@ export class Audio {
   }
 
   setVolume(volume: number) {
-    this.#master.gain.setTargetAtTime(volume ** 2, this.#context.currentTime, 0.01)
+    // A ramp has a fixed end. Chrome pauses setTargetAtTime in silence, then plays it out over the next note.
+    const start = this.#context.currentTime
+    const before = this.#volumeRamp
+    const done = Math.min(1, (start - before.start) / VOLUME_RAMP)
+    const from = before.from + (before.to - before.from) * done
+    this.#volumeRamp = { from, to: volume ** 2, start }
+    this.#master.gain
+      .cancelScheduledValues(start)
+      .setValueAtTime(from, start)
+      .linearRampToValueAtTime(volume ** 2, start + VOLUME_RAMP)
   }
 
   /** The limiter only reports its levels while this is on. */
@@ -139,24 +178,27 @@ export class Audio {
     }
   }
 
-  async #loadLimiter() {
+  async #addLimiter() {
     await this.#context.audioWorklet.addModule(limiterUrl)
+    if (this.#limiter) return
     const limiter = new AudioWorkletNode(this.#context, "limiter", { outputChannelCount: [2] })
     limiter.port.onmessage = ({ data: [peak] }: MessageEvent<[number, number]>) => {
       this.#peak = Math.max(this.#peak, peak)
     }
-    return limiter
+    this.#limiter = limiter
+    this.#master.connect(limiter).connect(this.#context.destination)
   }
 
   #strike(note: number) {
-    const [from, cents, db] = grand.keys[String(note) as keyof typeof grand.keys] as [number, number, number]
+    const { keys, variants } = SOUNDFONTS[this.#soundfont].manifest
+    const [from, cents, db] = keys[note] as [number, number, number]
     const recording = this.#recordings.get(from)
     if (!recording) return
     // Calls and unplugged headphones can pause sound; the next note brings it back.
     if (this.#context.state !== "running") void this.#context.resume()
 
     const rate = 2 ** ((note - from + cents / 100) / 12)
-    const gain = fromDb(grand.variants[this.#variant].gainDb + db)
+    const gain = fromDb(variants[this.#variant].gainDb + db)
     const source = new AudioBufferSourceNode(this.#context, { buffer: recording.buffer, playbackRate: rate })
     const output = new GainNode(this.#context, { gain })
     source.connect(output).connect(this.#master)

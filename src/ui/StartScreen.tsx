@@ -1,14 +1,16 @@
 import { Button } from "@ui-sdk/solid/button"
 import { Progress, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue } from "@ui-sdk/solid/progress"
 import { Show } from "solid-js"
+import { SOUNDFONTS } from "../audio/soundfonts"
 import { nameOfKey } from "../input/layouts"
 import type { Sonata } from "../sonata"
 import { Credits } from "./Credits"
+import { SoundfontStatus } from "./SoundfontStatus"
 
 const hasKeyboard = matchMedia("(any-pointer: fine)").matches
 
 export function StartScreen(props: { sonata: Sonata; onSettings: () => void }) {
-  const ready = () => props.sonata.stage() === "ready"
+  const ready = () => props.sonata.stage() === "ready" && !props.sonata.switchingTo()
   const keyName = (control: "stray" | "sustain") =>
     nameOfKey(props.sonata.settings().bindings[control], props.sonata.keyNames())
 
@@ -22,6 +24,9 @@ export function StartScreen(props: { sonata: Sonata; onSettings: () => void }) {
           <div class="start-actions">
             <p role="alert">The piano sound could not be loaded. Check your connection and try again.</p>
             <Button data-variant="solid" onClick={() => void props.sonata.load()}>Try again</Button>
+            <Show when={props.sonata.settings().soundfont !== "grand"}>
+              <Button onClick={() => void props.sonata.chooseSoundfont("grand")}>Use {SOUNDFONTS.grand.name} instead</Button>
+            </Show>
           </div>
         }
       >
@@ -32,6 +37,9 @@ export function StartScreen(props: { sonata: Sonata; onSettings: () => void }) {
             <ProgressIndicator />
           </ProgressTrack>
         </Progress>
+        <Show when={props.sonata.switchFailed()}>
+          <SoundfontStatus sonata={props.sonata} />
+        </Show>
         <div class="start-actions">
           <Show when={props.sonata.canFullscreen}>
             <Button data-variant="solid" disabled={!ready()} onClick={() => void props.sonata.play({ fullscreen: true })}>

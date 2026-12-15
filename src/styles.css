@@ -181,6 +181,22 @@ kbd {
   padding: 1rem;
 }
 
+[data-soundfont] {
+  margin-block: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-soundfont="failed"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+
+  p {
+    margin: 0;
+  }
+}
+
 .readout {
   position: absolute;
   top: 4rem;

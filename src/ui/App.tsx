@@ -11,6 +11,7 @@ import { Readout } from "./Readout"
 import { SettingsDialog } from "./SettingsDialog"
 import { SheetPanel } from "./SheetPanel"
 import { SheetPopout } from "./SheetPopout"
+import { SoundfontStatus } from "./SoundfontStatus"
 import { StartScreen } from "./StartScreen"
 
 /** How long after the last note the controls come back on their own. */
@@ -30,7 +31,7 @@ export function App(props: { sonata: Sonata }) {
 
   const openSettings = (open: boolean) => {
     setSettingsOpen(open)
-    if (props.sonata.stage() === "playing") props.sonata.setCovered(open)
+    props.sonata.setCovered(open)
   }
 
   onSettled(() => {
@@ -63,6 +64,7 @@ export function App(props: { sonata: Sonata }) {
         fallback={<StartScreen sonata={props.sonata} onSettings={() => openSettings(true)} />}
       >
         <ControlBar sonata={props.sonata} sheets={sheets} onSettings={() => openSettings(true)} />
+        <SoundfontStatus sonata={props.sonata} class="notice" />
         <Show when={props.sonata.sceneLoading()}>
           <p class="notice">Loading the 3D piano…</p>
         </Show>

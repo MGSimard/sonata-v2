@@ -15,7 +15,7 @@ A note on one of the piano's black keys.
 _Avoid_: Flat, accidental, black note
 
 **Soundfont**:
-A complete piano sound the player can choose, such as Grand, Bright or Mellow.
+A complete piano sound the player can choose, such as Grand, Bright, Mellow or Felt.
 _Avoid_: VST, sound, instrument, preset
 
 **Transpose**:

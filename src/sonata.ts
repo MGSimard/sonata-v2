@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js"
 import { Audio, type AudioReadout } from "./audio/audio"
+import type { SoundfontId } from "./audio/soundfonts"
 import { PlayingEngine, type PlayingEvent, type PlayingSettings } from "./engine/engine"
 import { Graphics } from "./graphics/graphics"
 import type { GraphicsReadout } from "./graphics/protocol"
@@ -30,6 +31,9 @@ export function createSonata() {
   const [settings, setSettings] = createSignal(current)
   const [stage, setStage] = createSignal<Stage>("loading")
   const [progress, setProgress] = createSignal(0)
+  /** The Soundfont being loaded in place of the current one. */
+  const [switchingTo, setSwitchingTo] = createSignal<SoundfontId | null>(null)
+  const [switchFailed, setSwitchFailed] = createSignal<SoundfontId | null>(null)
   const [sustain, setSustain] = createSignal(false)
   const [fullscreen, setFullscreen] = createSignal(false)
   const [firstPerson, setFirstPerson] = createSignal(false)
@@ -86,16 +90,64 @@ export function createSonata() {
     setSceneFailed(true)
   }
 
+  // Signals show a change a moment later, so decisions rest on these instead.
+  let loaded = false
+  let playing = false
+  let covered = false
+  let switching = false
+  const allowPlaying = () => engine.setEnabled(playing && !covered && !switching, performance.now())
+  /** Numbers each load, so one that was replaced can tell and stays quiet. */
+  let latestLoad = 0
+
   async function load() {
+    const turn = ++latestLoad
+    setProgress(0)
     setStage("loading")
     try {
-      await audio.load(setProgress)
+      await audio.load(current.soundfont, setProgress)
+      if (turn !== latestLoad) return
+      loaded = true
       measure(current.readout)
       setStage("ready")
     } catch (error) {
+      if (turn !== latestLoad) return
       console.error(error)
       setStage("failed")
     }
+  }
+
+  /** Changes the Soundfont. The current one stays, silent, until the new one is complete. */
+  async function chooseSoundfont(soundfont: SoundfontId) {
+    setSwitchFailed(null)
+    if (!loaded) {
+      if (soundfont === current.soundfont && stage() === "loading") return
+      change({ soundfont })
+      return load()
+    }
+    const turn = ++latestLoad
+    const finish = () => {
+      switching = false
+      setSwitchingTo(null)
+      allowPlaying()
+    }
+    if (soundfont === current.soundfont) {
+      audio.cancelLoad()
+      return finish()
+    }
+    switching = true
+    allowPlaying()
+    setProgress(0)
+    setSwitchingTo(soundfont)
+    try {
+      await audio.load(soundfont, setProgress)
+      if (turn !== latestLoad) return
+      change({ soundfont })
+    } catch (error) {
+      if (turn !== latestLoad) return
+      console.error(error)
+      setSwitchFailed(soundfont)
+    }
+    finish()
   }
 
   async function play({ fullscreen }: { fullscreen: boolean }) {
@@ -103,7 +155,8 @@ export function createSonata() {
     void audio.unlock()
     if (fullscreen) await enterFullscreen().catch(() => {})
     setStage("playing")
-    engine.setEnabled(true, performance.now())
+    playing = true
+    allowPlaying()
   }
 
   function begin() {
@@ -122,13 +175,17 @@ export function createSonata() {
     container, phone, settings, stage, progress, sustain, fullscreen, firstPerson, sceneFailed, sceneLoading, keyNames, readout,
     detectsLayout: () => detected() !== null,
     canFullscreen: canFullscreen(),
-    begin, load, play, change,
+    begin, load, play, change, chooseSoundfont, switchingTo, switchFailed,
+    dismissSwitchFailure: () => setSwitchFailed(null),
     setSceneCovered: (pixels: number) => graphics.setCovered(pixels),
     setFirstPerson: (on: boolean) => graphics.setFirstPerson(on),
     setFullscreen: (on: boolean) => (on ? enterFullscreen() : leaveFullscreen()).catch(() => {}),
     setSustain: (on: boolean) => engine.setSustain(on, performance.now()),
     /** While something covers the piano, the keyboard belongs to that instead. */
-    setCovered: (covered: boolean) => engine.setEnabled(!covered, performance.now()),
+    setCovered: (on: boolean) => {
+      covered = on
+      allowPlaying()
+    },
     press: (source: string, note: number, time: number) => engine.pointerDown(source, note, time),
     release: (source: string, time: number) => engine.pointerUp(source, time),
     onPlaying: (listener: (event: PlayingEvent) => void) => engine.on(listener),

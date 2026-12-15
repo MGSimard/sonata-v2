@@ -2,11 +2,13 @@ import {
   DEFAULT_PLAYING_SETTINGS, MAX_VOLUME, canBind, type Bindings, type Control, type PlayingSettings,
 } from "./engine/engine"
 import { MAX_TRANSPOSE, MIN_TRANSPOSE } from "./engine/keymap"
+import { SOUNDFONT_IDS, type SoundfontId } from "./audio/soundfonts"
 import type { Quality } from "./graphics/protocol"
 import { LAYOUTS, type Layout } from "./input/layouts"
 import type { Box } from "./sheets/panel-box"
 
 export interface Settings extends PlayingSettings {
+  soundfont: SoundfontId
   layout: Layout | "auto"
   quality: Quality
   overlay: boolean
@@ -32,6 +34,7 @@ const QUALITIES: Quality[] = ["low", "medium", "high"]
 
 export const defaultSettings = (phone: boolean): Settings => ({
   ...DEFAULT_PLAYING_SETTINGS,
+  soundfont: "grand",
   layout: "auto",
   quality: phone ? "medium" : "high",
   overlay: true,
@@ -79,6 +82,7 @@ const VALID: Record<keyof Settings, (value: unknown) => boolean> = {
   volume: (value) => within(value, 0, MAX_VOLUME),
   sustainMode: oneOf(["hold", "toggle"]),
   bindings: validBindings,
+  soundfont: oneOf(SOUNDFONT_IDS),
   layout: oneOf(["auto", ...LAYOUTS]),
   quality: oneOf(QUALITIES),
   overlay: isBoolean,
