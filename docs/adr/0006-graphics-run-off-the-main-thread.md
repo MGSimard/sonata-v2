@@ -7,4 +7,4 @@ We start with WebGL2 alone because it reaches about 97% of users, against about 
 ## Consequences
 
 - The renderer receives playing events and never owns playing state.
-- All drawing code sits behind one boundary, so the rendering library can be swapped. That library is chosen by a prototype, on frame cost and looks.
+- All drawing code sits behind one boundary, so the rendering library can be swapped. ADR 0009 records which one we use.
