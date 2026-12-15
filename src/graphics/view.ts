@@ -4,6 +4,8 @@ import {
   OneFactor, PerspectiveCamera, RawShaderMaterial, RepeatWrapping, Scene, WebGLRenderer,
 } from "three"
 import { seatedMannequin } from "./mannequin"
+import { loadPiano } from "./piano"
+import type { Quality } from "./protocol"
 import type { MeshSpec, SceneSpec } from "./scene"
 
 export type Point = [number, number, number]
@@ -11,18 +13,21 @@ export type Point = [number, number, number]
 /** Draws a scene with Three.js. Keeps rendering inside the graphics worker. */
 export class View {
   readonly gl: WebGL2RenderingContext
+  readonly ready: Promise<void>
   #renderer: WebGLRenderer
   #scene = new Scene()
   #camera = new PerspectiveCamera(50, 1, 0.05, 120)
   #shared = { uTime: { value: 0 }, uEnergy: { value: 0 }, uNoise: { value: null as DataTexture | null } }
   #aspect = 1
+  #visible = 1
+  #firstPerson = false
   #character = new Group()
   #animate?: (time: number, playing: number) => void
   #rim = new DirectionalLight(0x8895ff)
   #live = new Map<Float32Array, InstancedBufferAttribute>()
 
-  constructor(canvas: OffscreenCanvas, spec: SceneSpec, { antialias }: { antialias: boolean }) {
-    this.#renderer = new WebGLRenderer({ canvas, antialias, powerPreference: "high-performance" })
+  constructor(canvas: OffscreenCanvas, spec: SceneSpec, quality: Quality) {
+    this.#renderer = new WebGLRenderer({ canvas, antialias: quality !== "low", powerPreference: "high-performance" })
     this.#renderer.setClearColor(0x0d0919, 1)
     this.gl = this.#renderer.getContext() as WebGL2RenderingContext
 
@@ -39,6 +44,9 @@ export class View {
     this.#rim.position.set(-0.5, 0.3, -1)
     this.#scene.add(key, this.#rim, new HemisphereLight(0xe5deff, 0x997776, 1.25))
     this.#scene.add(this.#character)
+    this.ready = loadPiano(quality, spec.presses, this.#shared.uTime, this.#shared.uEnergy).then(piano => {
+      this.#scene.add(piano)
+    })
     seatedMannequin().then(({ figure, animate }) => {
       this.#character.add(figure)
       this.#animate = animate
@@ -56,7 +64,14 @@ export class View {
 
   /** Composes the picture for the part that is visible when the bottom share of it is covered. */
   frame(covered: number) {
-    const visible = 1 - Math.min(covered, 0.8)
+    this.#visible = 1 - Math.min(covered, 0.8)
+    this.#frameCamera()
+  }
+
+  #frameCamera() {
+    // Keep both end keys inside the horizontal field even on a narrow screen.
+    const visible = this.#visible
+    this.#camera.fov = this.#firstPerson ? Math.max(50, 360 / Math.PI * Math.atan(.73 * visible / this.#aspect)) : 50
     // The camera fills the visible part; the rest continues the same picture below it.
     this.#camera.setViewOffset(this.#aspect, visible, 0, 0, this.#aspect, 1)
   }
@@ -67,6 +82,10 @@ export class View {
   }
 
   draw(time: number, energy: number, eye: Point, target: Point, playing: number | null) {
+    if (this.#firstPerson !== (playing === null)) {
+      this.#firstPerson = playing === null
+      this.#frameCamera()
+    }
     this.#shared.uTime.value = time
     this.#shared.uEnergy.value = energy
     this.#character.visible = playing !== null

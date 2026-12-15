@@ -1,0 +1,2 @@
+Grand Piano v1 by tevy (https://tevy.dev/models/grand-piano), CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+Removed music stand, fitted piano and bench, batched geometry, simplified textures and materials, animated keys and sustain pedal.

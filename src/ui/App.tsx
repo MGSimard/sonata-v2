@@ -63,6 +63,9 @@ export function App(props: { sonata: Sonata }) {
         fallback={<StartScreen sonata={props.sonata} onSettings={() => openSettings(true)} />}
       >
         <ControlBar sonata={props.sonata} sheets={sheets} onSettings={() => openSettings(true)} />
+        <Show when={props.sonata.sceneLoading()}>
+          <p class="notice">Loading the 3D piano…</p>
+        </Show>
         <Show when={props.sonata.sceneFailed()}>
           <p class="notice">This browser can't show the 3D view. The piano below still plays.</p>
         </Show>
@@ -76,7 +79,7 @@ export function App(props: { sonata: Sonata }) {
             </Show>
           )}
         </Show>
-        <Show when={props.sonata.settings().overlay || props.sonata.sceneFailed()}>
+        <Show when={props.sonata.settings().overlay || props.sonata.sceneFailed() || props.sonata.sceneLoading()}>
           <OverlayPiano sonata={props.sonata} />
         </Show>
       </Show>

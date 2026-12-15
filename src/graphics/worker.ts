@@ -16,7 +16,7 @@ const slowest1Percent = (values: number[]) =>
 
 function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<ToWorker, { type: "init" }>) {
   const scene = buildScene(quality)
-  const view = new View(canvas, scene, { antialias: quality !== "low" })
+  const view = new View(canvas, scene, quality)
   const gpu = new GpuTimer(view.gl)
   const resolution = new AutoResolution()
   let size = firstSize
@@ -36,7 +36,6 @@ function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<
 
   function setPress(note: number, pressed: boolean, time: number) {
     scene.presses.set([pressed ? 1 : 0, time], (note - LOWEST_NOTE) * 2)
-    view.changed(scene.presses)
   }
 
   function start(id: number, note: number, time: number) {
@@ -64,7 +63,7 @@ function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<
   }
 
   function draw(time: number) {
-    if (camera.firstPerson) return view.draw(time, energy, [0, 1.78, 1.12], [0, 0.74, -1.5], null)
+    if (camera.firstPerson) return view.draw(time, energy, [0, 1.52, .94], [0, .90, -.39], null)
     const flat = Math.cos(camera.pitch) * camera.distance
     const height = 0.7 + Math.sin(camera.pitch) * camera.distance
     const eye: Point = [Math.sin(camera.yaw) * flat, height, Math.cos(camera.yaw) * flat]
@@ -138,8 +137,12 @@ function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<
     cpuTimes.push(performance.now() - before)
   }
 
-  frame()
-  send({ type: "ready" })
+  // Accept timestamped input while the piano loads, including during a quality change.
+  view.ready.then(() => {
+    last = periodStart = performance.now()
+    frame()
+    send({ type: "ready" })
+  }).catch(error => send({ type: "failed", reason: String(error) }))
 
   return (message: ToWorker) => {
     switch (message.type) {
@@ -147,6 +150,9 @@ function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<
         return start(message.id, message.note, toSeconds(message.time))
       case "stop":
         return stop(message.id, message.note, message.lifted, toSeconds(message.time))
+      case "sustain":
+        scene.presses.set([message.on ? 1 : 0, toSeconds(message.time)], scene.presses.length - 2)
+        return
       case "size":
         size = message.size
         resized = true

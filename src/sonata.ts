@@ -34,6 +34,7 @@ export function createSonata() {
   const [fullscreen, setFullscreen] = createSignal(false)
   const [firstPerson, setFirstPerson] = createSignal(false)
   const [sceneFailed, setSceneFailed] = createSignal(false)
+  const [sceneLoading, setSceneLoading] = createSignal(true)
   const [detected, setDetected] = createSignal<KeyNames | null>(null)
   const [readout, setReadout] = createSignal<Readout | null>(null)
 
@@ -55,7 +56,11 @@ export function createSonata() {
     current = { ...current, ...update }
     engine.configure(update satisfies Partial<PlayingSettings>)
     if (current.volume !== before.volume) audio.setVolume(current.volume)
-    if (current.quality !== before.quality) graphics.setQuality(current.quality)
+    if (current.quality !== before.quality) {
+      setSceneLoading(true)
+      setSceneFailed(false)
+      graphics.setQuality(current.quality)
+    }
     if (current.readout !== before.readout) measure(current.readout)
     setSettings(current)
     saveSettings(current)
@@ -72,10 +77,12 @@ export function createSonata() {
   }
 
   graphics.onReadout = (latest) => (frameReadout = latest)
+  graphics.onReady = () => setSceneLoading(false)
   graphics.onCamera = (camera) => setFirstPerson(camera.firstPerson)
   graphics.onFailure = (reason) => {
     console.error("The 3D view stopped:", reason)
     frameReadout = null
+    setSceneLoading(false)
     setSceneFailed(true)
   }
 
@@ -112,7 +119,7 @@ export function createSonata() {
   }
 
   return {
-    container, phone, settings, stage, progress, sustain, fullscreen, firstPerson, sceneFailed, keyNames, readout,
+    container, phone, settings, stage, progress, sustain, fullscreen, firstPerson, sceneFailed, sceneLoading, keyNames, readout,
     detectsLayout: () => detected() !== null,
     canFullscreen: canFullscreen(),
     begin, load, play, change,

@@ -1,8 +1,7 @@
-import { HIGHEST_NOTE, LOWEST_NOTE, isSharp } from "../engine/keymap"
+import { HIGHEST_NOTE, LOWEST_NOTE } from "../engine/keymap"
 import type { Quality } from "./protocol"
 
-// The plain test scene uses a box for the piano. Stems, ripples
-// and key movement are computed on the GPU from press and release times alone.
+// Stems, ripples and key movement are computed on the GPU from press and release times alone.
 
 export const MAX_STEMS = 256
 /** Seconds a stem stays visible after its key is released. */
@@ -38,7 +37,7 @@ export interface SceneSpec {
   meshes: MeshSpec[]
   /** Per stem: place along the piano from 0 to 1, press time, release time or -1, random seed. */
   stems: Float32Array
-  /** Per key: pressed or not, and when that last changed. */
+  /** Per key, then sustain pedal: pressed or not, and when that last changed. */
   presses: Float32Array
   noise: { data: Uint8Array<ArrayBuffer>; size: number }
 }
@@ -56,21 +55,11 @@ vec3 arc(float p, float s){ float a = mix(-1.95, 1.95, p), r = 5.4 + (fract(s * 
 // x: seconds held (never below the 100 ms minimum), y: seconds since release
 vec2 life(vec4 a){ return a.z < 0. ? vec2(max(uTime - a.y, .1), 0.) : vec2(max(a.z - a.y, .1), uTime - a.z); }`
 const BACKGROUND = `const vec3 BG = vec3(.052, .036, .098);`
-const LIT_V = `${VERTEX}
-in vec3 position, normal; out vec3 N, W;
-void main(){ vec4 w = modelMatrix * vec4(position, 1.); W = w.xyz; N = normal; gl_Position = projectionMatrix * viewMatrix * w; }`
-const LIT_F = `${FRAGMENT}
-uniform vec3 uColor; uniform float uGloss; in vec3 N, W;
-void main(){
-  vec3 n = normalize(N), v = normalize(cameraPosition - W), l = normalize(vec3(.35, 1., .45));
-  float dif = max(dot(n, l), 0.), rim = pow(1. - max(dot(n, v), 0.), 3.), spec = pow(max(dot(n, normalize(l + v)), 0.), 60.) * uGloss;
-  vec3 ring = vec3(.34, .40, 1.) * (.25 + uEnergy) * max(.25 - n.z * .5 + .35 * abs(n.x), 0.);
-  o = vec4(uColor * (.16 + dif * 1.1 + ring) + rim * vec3(.30, .28, .75) * (.35 + uEnergy * .6) * (.3 + uGloss) + spec, 1.);
-}`
+
 export function buildScene(quality: Quality): SceneSpec {
   const detail = DETAIL[quality]
   const stems = new Float32Array(MAX_STEMS * 4).fill(UNUSED)
-  const presses = new Float32Array(NOTES * 2)
+  const presses = new Float32Array((NOTES + 1) * 2).fill(UNUSED)
   const meshes: MeshSpec[] = []
 
   meshes.push({
@@ -89,37 +78,18 @@ void main(){
   float d = length(p), pool = exp(-d * d / 22.), e = (length(p / vec2(1., .82)) - 5.4) / 2.2, ring = exp(-e * e) * smoothstep(3., -3., p.y);
   vec3 v = normalize(cameraPosition - W); float fr = pow(1. - max(v.y, 0.), 4.);
   vec3 c = wood * (pool * 1.25 + .16) + vec3(.16, .20, .62) * ring * (.10 + uEnergy * .5) * (.4 + grain) + fr * vec3(.07, .06, .17);
-  vec2 s = p * vec2(1., .7); c *= 1. - .75 * exp(-dot(s, s) * 1.6);
+  vec2 s = (p + vec2(.06,.49)) * vec2(1.25,.81); c *= 1. - .74 * exp(-dot(s,s));
+  if (d < 2.6) {
+    // Fixed contact shadows for the three casters, bench feet and pianist.
+    vec2 foot = abs(p - vec2(0.,.65)) - vec2(.355,.145);
+    vec2 front = vec2(abs(p.x) - .657, p.y + .031);
+    vec2 tail = p - vec2(-.382,-1.685);
+    vec2 seat = (p - vec2(0.,.48)) * vec2(2.3,1.9);
+    float contact = min(dot(foot,foot),min(dot(front,front),dot(tail,tail)));
+    c *= (1. - .77 * exp(-contact * 135.)) * (1. - .75 * exp(-dot(seat,seat)));
+  }
   o = vec4(mix(BG, c, exp(-d * d / 210.)), 1.);
 }`,
-  })
-
-  const solid = (
-    name: string, geometry: Geometry, position: [number, number, number], uColor: number[], uGloss: number,
-  ) => meshes.push({ name, ...geometry, position, vertex: LIT_V, fragment: LIT_F, uniforms: { uColor, uGloss } })
-  const ink = [0.022, 0.02, 0.03]
-  solid("piano", box(1.62, 0.34, 1.9), [0, 0.86, -1.0], ink, 1)
-  solid("lip", box(1.62, 0.12, 0.3), [0, 0.68, 0.02], ink, 1)
-  for (const [x, z] of [[-0.68, -0.1], [0.68, -0.1], [0, -1.75]] as const) {
-    solid("leg", box(0.12, 0.7, 0.12), [x, 0.35, z], ink, 1)
-  }
-  solid("bench", box(0.7, 0.08, 0.35), [0, 0.405, 0.73], [0.04, 0.03, 0.035], 0.5)
-  for (const x of [-0.3, 0.3]) {
-    for (const z of [0.6, 0.86]) solid("benchLeg", box(0.045, 0.365, 0.045), [x, 0.1825, z], ink, 0.5)
-  }
-
-  meshes.push({
-    name: "keys",
-    ...instanced(box(1, 1, 1), { aKey: { size: 2, data: keyPlaces() }, aPress: { size: 2, data: presses } }),
-    instances: NOTES,
-    vertex: `${VERTEX}
-in vec3 position, normal; in vec2 aKey, aPress; out vec3 N; out vec2 K;
-void main(){
-  // aPress: pressed or not, and when that last changed
-  float since = uTime - aPress.y, down = aPress.x > .5 ? smoothstep(0., .03, since) : 1. - smoothstep(0., .12, since);
-  vec3 s = aKey.y > .5 ? vec3(.015, .03, .10) : vec3(.0265, .025, .17), p = position * s + vec3(aKey.x, .755 + aKey.y * .02 - down * .012, .085 - aKey.y * .035); N = normal; K = vec2(aKey.y, down); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
-    fragment: `${FRAGMENT}
-in vec3 N; in vec2 K; void main(){ vec3 c = mix(vec3(.86, .85, .9), vec3(.03), K.x) * (.35 + .65 * max(N.y, 0.)); o = vec4(mix(c, vec3(.55, .68, 1.), K.y * .85), 1.); }`,
   })
 
   if (detail.ripples) {
@@ -190,19 +160,6 @@ in vec2 P; in vec3 C; void main(){ float h = max(1. - length(P), 0.); o = vec4(m
   return { meshes, stems, presses, noise: noise(256) }
 }
 
-/** Per key: place across the keyboard, and 1 for sharps. */
-function keyPlaces() {
-  const places = new Float32Array(NOTES * 2)
-  let naturals = 0
-  for (let i = 0; i < NOTES; i++) {
-    const sharp = isSharp(LOWEST_NOTE + i)
-    places[i * 2] = ((sharp ? naturals : naturals + 0.5) / 52 - 0.5) * 1.5
-    places[i * 2 + 1] = sharp ? 1 : 0
-    if (!sharp) naturals++
-  }
-  return places
-}
-
 function instanced(geometry: Geometry, perInstance: Record<string, Attribute>): Geometry {
   const attributes = { ...geometry.attributes }
   for (const [name, attribute] of Object.entries(perInstance)) attributes[name] = { ...attribute, instanced: true }
@@ -219,38 +176,6 @@ function quad(): Geometry {
 function flat(reach: number): Geometry {
   const data = new Float32Array([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1].map((value) => value * reach))
   return { attributes: { position: { size: 3, data } }, index: QUAD_INDEX }
-}
-
-function solidGeometry(positions: number[], normals: number[], index: number[]): Geometry {
-  return {
-    attributes: {
-      position: { size: 3, data: new Float32Array(positions) },
-      normal: { size: 3, data: new Float32Array(normals) },
-    },
-    index,
-  }
-}
-
-function box(width: number, height: number, depth: number): Geometry {
-  const size = [width, height, depth]
-  const positions: number[] = []
-  const normals: number[] = []
-  const index: number[] = []
-  for (let axis = 0; axis < 3; axis++) {
-    for (const side of [1, -1]) {
-      const first = positions.length / 3
-      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
-        const corner = [0, 0, 0]
-        corner[axis] = side
-        corner[(axis + 1) % 3] = u * side
-        corner[(axis + 2) % 3] = v
-        positions.push(...corner.map((value, i) => (value * size[i]!) / 2))
-        normals.push(...[0, 1, 2].map((i) => (i === axis ? side : 0)))
-      }
-      index.push(...QUAD_INDEX.map((i) => first + i))
-    }
-  }
-  return solidGeometry(positions, normals, index)
 }
 
 /** Seamless layered noise, with a different pattern in the red and green channels. */

@@ -1,16 +1,17 @@
 # Sonata V2 roadmap
 
-**[The seated mannequin](https://github.com/MGSimard/sonata-v2/issues/2) is playable locally.** The seated pose is approved. Further hand animation polish is deferred. Development stays local until the owner requests deployment.
+**[The open grand](https://github.com/MGSimard/sonata-v2/issues/4) has been accepted locally.** The seated pose is approved. Further hand animation polish is deferred. Development stays local until the owner requests deployment.
 
 | Work | Status | Where to resume |
 | --- | --- | --- |
 | Audio and graphics prototypes, playable test Scene | Accepted locally, merged into master | [Closed spec #1](https://github.com/MGSimard/sonata-v2/issues/1) and its measurement comments |
 | Wooden mannequin | Implemented, hand polish deferred | [Spec #2](https://github.com/MGSimard/sonata-v2/issues/2) |
 | Sheet reader and collections | Accepted locally, merged into master | [Closed spec #3](https://github.com/MGSimard/sonata-v2/issues/3) |
-| Bright and Mellow, final grand, selectable Scenes and room sound | Direction agreed, details open | [Remaining work](#remaining-work) |
+| Open grand piano | Accepted locally | [Spec #4](https://github.com/MGSimard/sonata-v2/issues/4) |
+| Bright and Mellow, selectable Scenes and room sound | Direction agreed, details open | [Remaining work](#remaining-work) |
 | Cloudflare Workers | Deferred by the owner | [Deployment](#deployment) |
 
-The final piano is the current priority. Issue numbers do not set the order of later work.
+Issue numbers do not set the order of later work.
 
 ## How to resume
 
@@ -66,7 +67,13 @@ Keep Grand as default. Add free, high-quality multisampled Bright (dry) and Mell
 
 ### Final piano
 
-Select a freely usable open-lid grand with a convincing interior. Inspect whether all 88 keys can move independently. Preserve key response and check the mannequin, camera clearance and performance against its actual dimensions. Model choice and optimization remain open.
+The test Scene uses [tevy's Grand Piano v1](https://tevy.dev/models/grand-piano) under CC0 1.0. The piano and padded bench fit the approved pose. The lid stays open and opaque throughout orbit. First person hides the figure and widens the view on narrow screens. The GPU moves all 88 keys independently and the right pedal follows sustain. The Stem arc and timing are unchanged.
+
+The prepared files and credit live in `public/piano/`. To regenerate, save the [original LOD0 GLB](https://tevy.dev/models/grand-piano/v1/lod0.glb) as `assets/piano/tevy.glb`, install the project dependencies and run `node tools/prepare-piano.mjs` with ffmpeg on PATH. The script verifies the source SHA-256, removes the stand, pairs the key pieces and combines the geometry into one draw. Decoding the original Meshopt and Basis data happens offline.
+
+Low, Medium and High load about 1.17, 1.21 and 1.34 MB respectively before HTTP compression, including a shared 1.15 MB geometry buffer. The 512, 1024 and 2048 px colour maps use roughly 1.33, 5.33 and 21.33 MiB respectively as RGBA8 with mipmaps, excluding driver and browser overhead. Low draws fewer strings. Higher settings add detail to the static reflections.
+
+On the RX 6600 XT in headless Chrome 158 at fixed 2560x1440 High, the box and open grand measured 0.465 and 0.440 ms CPU p99, 2.374 and 2.488 ms GPU p99. Both used the animated mannequin, default orbit, 20 held keys and 60 replacements per second for about 200 visible Stems. The browser delay estimate was about 51.73 ms p99 in both runs with silent gain and scripted input. This exceeds the ADR 0001 target. Wired output latency remains unverified.
 
 ### Scenes and room sound
 

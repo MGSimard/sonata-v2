@@ -19,6 +19,7 @@ export interface ViewSize {
 export type ToWorker =
   | { type: "init"; canvas: OffscreenCanvas; quality: Quality; size: ViewSize; camera: CameraPlace }
   | { type: "start"; id: number; note: number; time: number }
+  | { type: "sustain"; on: boolean; time: number }
   | { type: "stop"; id: number; note: number; lifted: boolean; time: number }
   | { type: "size"; size: ViewSize }
   | { type: "camera"; camera: CameraPlace }

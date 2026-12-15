@@ -10,6 +10,10 @@ export function Credits() {
       by Lluc Guardiolaa, licensed under{" "}
       <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noreferrer">CC BY-NC 4.0</a>.
       Simplified materials and geometry buffers, posed, lit and animated for Sonata.
+      <br />
+      <a href="https://tevy.dev/models/grand-piano" target="_blank" rel="noreferrer">Grand Piano</a> by tevy,{" "}
+      <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noreferrer">CC0 1.0</a>.
+      Fitted and simplified for Sonata, with the stand removed and the keys and sustain pedal animated.
     </p>
   )
 }

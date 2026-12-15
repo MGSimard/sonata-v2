@@ -12,6 +12,7 @@ const supported = () => "transferControlToOffscreen" in HTMLCanvasElement.protot
 export class Graphics {
   onReadout: (readout: GraphicsReadout) => void = () => {}
   onFailure: (reason: string) => void = () => {}
+  onReady: () => void = () => {}
   onCamera: (camera: CameraPlace) => void = () => {}
 
   #container: HTMLElement
@@ -19,6 +20,9 @@ export class Graphics {
   #camera = START_CAMERA
   #measuring = false
   #covered = 0
+  // Replay physical holds with their original timestamps when quality replaces the worker.
+  #held = new Map<number, Extract<ToWorker, { type: "start" }>>()
+  #pedal?: Extract<ToWorker, { type: "sustain" }>
   #worker: Worker | undefined
   #canvas: HTMLCanvasElement | undefined
   #stopFollowing: (() => void) | undefined
@@ -42,6 +46,7 @@ export class Graphics {
     this.#worker.onerror = (event) => this.#fail(event.message)
     this.#worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if (data.type === "failed") this.#fail(data.reason)
+      else if (data.type === "ready") this.onReady()
       else if (data.type === "readout") this.onReadout(data.readout)
     }
     this.#post(
@@ -49,15 +54,23 @@ export class Graphics {
       [offscreen],
     )
     this.#post({ type: "measure", on: this.#measuring })
+    for (const press of this.#held.values()) this.#post(press)
+    if (this.#pedal) this.#post(this.#pedal)
   }
 
   handle(event: PlayingEvent) {
     if (event.type === "start") {
       const { type, id, note } = event
-      this.#post({ type, id, note, time: performance.timeOrigin + event.time })
+      const press = { type, id, note, time: performance.timeOrigin + event.time }
+      this.#held.set(id, press)
+      this.#post(press)
     } else if (event.type === "stop") {
       const { type, id, note, lifted } = event
+      this.#held.delete(id)
       this.#post({ type, id, note, lifted, time: performance.timeOrigin + event.time })
+    } else if (event.type === "sustain") {
+      this.#pedal = { type: "sustain", on: event.on, time: performance.timeOrigin + event.time }
+      this.#post(this.#pedal)
     }
   }
 
@@ -85,7 +98,10 @@ export class Graphics {
 
   #end() {
     this.#stopFollowing?.()
-    this.#worker?.terminate()
+    if (this.#worker) {
+      this.#worker.onmessage = this.#worker.onerror = null
+      this.#worker.terminate()
+    }
     this.#canvas?.remove()
     this.#worker = undefined
   }
