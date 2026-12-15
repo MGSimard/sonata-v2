@@ -1,0 +1,110 @@
+<!doctype html><meta charset="utf-8"><title>PROTOTYPE: Sonata audio</title>
+<style>
+body{font:15px/1.5 system-ui;margin:0;background:#14151a;color:#e8e8ee}main{max-width:980px;margin:auto;padding:28px 20px}
+h1{font-size:22px;margin:0}h2{font-size:15px;margin:26px 0 8px;color:#b9bcd0}p{margin:4px 0;color:#a3a6b8}
+button,select{font:inherit;background:#252732;color:inherit;border:1px solid #3b3e4f;border-radius:8px;padding:8px 14px;cursor:pointer}
+button.on{background:#e2c86a;color:#14151a;border-color:#e2c86a}button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.card{background:#1c1e27;border-radius:10px;padding:12px 14px}.card b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.card span{color:#a3a6b8;font-size:13px}
+#k{display:flex;height:120px;margin-top:10px;position:relative}#k div{flex:1;background:#eee;border:1px solid #999;border-radius:0 0 4px 4px;color:#333;font-size:10px;display:flex;align-items:end;justify-content:center;padding-bottom:4px}
+#k .s{position:absolute;height:60%;width:1.3%;background:#222;z-index:1;border:0;flex:none}#k .on{background:#e2c86a!important}label{display:flex;gap:6px;align-items:center}
+</style>
+<main>
+<h1>Audio prototype</h1>
+<p>Questions: is the sound instant, do big chords stay clean, and which recording sounds best? Throwaway code.</p>
+<div class="row" style="margin-top:16px"><button id="go">Click to start</button><span id="status"></span></div>
+<h2>1. Which sounds best? (loudness is matched; keys 1 to 6 on the numpad also switch)</h2>
+<div class="row" id="sets"></div><div class="row" style="margin-top:8px"><button id="phrase">Play the test phrase</button><label><input type="checkbox" id="blind"> Hide names and shuffle</label></div>
+<h2>2. Does it feel instant? Play the keyboard</h2>
+<p>1 to M are white keys, Shift plays sharps, CTRL or backquote plays stray notes, Space sustains, up and down arrows transpose.</p>
+<div id="k"></div>
+<div class="cards" style="margin-top:12px"><div class="card"><b id="lat">-</b><span>estimated delay, last note</span></div><div class="card"><b id="p95">-</b><span>slowest 5% of last 100 notes</span></div><div class="card"><b id="info">-</b><span>transpose / voices</span></div><div class="card"><b id="sys" style="font-size:14px">-</b><span>audio system</span></div></div>
+<h2>3. Do big chords stay clean?</h2>
+<div class="row"><button id="chord">Play 20-note chord</button><button id="roll">Sustained run over the whole piano</button><label><input type="checkbox" id="lim" checked> Limiter</label><label>Volume <input type="range" id="vol" min="0" max="100" value="80"></label></div>
+<div class="cards" style="margin-top:12px"><div class="card"><b id="pk">-</b><span>highest peak before limiter (above 0 dB would distort)</span></div><div class="card"><b id="gr">-</b><span>most the limiter turned down</span></div></div>
+</main>
+<script type="module">
+const $ = i => document.getElementById(i), q = new URLSearchParams(location.search), db = x => 20 * Math.log10(x);
+const CODES = [...'1234567890'].map(c => 'Digit' + c).concat([...'QWERTYUIOPASDFGHJKLZXCVBNM'].map(c => 'Key' + c));
+const STEP = [0,2,4,5,7,9,11], HAS = [1,1,0,1,1,1,0];
+function noteFor(code, shift, stray, tr) { // returns MIDI number or null
+  const i = CODES.indexOf(code); if (i < 0) return null; let n;
+  if (stray) n = i < 15 ? 21 + i : 97 + i - 15;
+  else { n = 36 + 12 * Math.floor(i / 7) + STEP[i % 7]; if (shift) { if (!HAS[i % 7] || i === 35) return null; n++; } }
+  n += tr; return n < 21 || n > 108 ? null : n;
+}
+const HEADROOM = 10 ** (-12 / 20), TARGET = -20;
+export class Engine {
+  voices = new Map(); bank = null; sustain = false;
+  async init(ctx, limiterOn = true) {
+    this.ctx = ctx; await ctx.audioWorklet.addModule('limiter.js');
+    this.master = new GainNode(ctx, { gain: .8 }); this.lim = new AudioWorkletNode(ctx, 'limiter', { outputChannelCount: [2], processorOptions: { on: limiterOn } });
+    this.master.connect(this.lim).connect(ctx.destination); return this;
+  }
+  start(n, when = 0) {
+    const r = this.bank.notes.reduce((a, b) => Math.abs(b - n) < Math.abs(a - n) ? b : a), [cents, vol] = this.bank.keys[n];
+    this.voices.get(n)?.forEach(v => this.fade(v, .03, when));
+    const s = new AudioBufferSourceNode(this.ctx, { buffer: this.bank.buf[r], playbackRate: 2 ** ((n - r + cents / 100) / 12) });
+    const g = new GainNode(this.ctx, { gain: HEADROOM * 10 ** ((TARGET - this.bank.loudnessDb + vol) / 20) });
+    s.connect(g).connect(this.master); s.start(when);
+    const v = { s, g, n }; if (!this.voices.has(n)) this.voices.set(n, new Set()); this.voices.get(n).add(v);
+    s.onended = () => { this.voices.get(n)?.delete(v); s.disconnect(); g.disconnect(); }; return v;
+  }
+  fade(v, t, when = 0) { if (v.done) return; v.done = 1; const at = Math.max(when, this.ctx.currentTime); v.g.gain.setTargetAtTime(0, at, t); v.s.stop(at + t * 8); }
+  release(v) { v.up = 1; if (!this.sustain) this.fade(v, .08); }
+  pedal(d) { this.sustain = d; if (!d) for (const s of this.voices.values()) for (const v of s) if (v.up) this.fade(v, .08); }
+  get count() { let c = 0; for (const s of this.voices.values()) c += s.size; return c; }
+}
+const manifest = await (await fetch('samples/manifest.json')).json(), cache = new Map();
+async function load(ctx, set) {
+  if (cache.has(set.id)) return cache.get(set.id); const buf = {};
+  await Promise.all(set.notes.map(async n => buf[n] = await ctx.decodeAudioData(await (await fetch(`samples/${set.id}/${n}.flac`)).arrayBuffer())));
+  const b = { ...set, buf }; cache.clear(); cache.set(set.id, b); return b;
+}
+// ---- page shell ----
+let eng, tr = 0, ready = false, order = [...manifest], cur = 4; const held = new Map(), lats = []; let pkHold = 0, grHold = 1;
+const dom = {}; { let w = 0; for (let n = 21; n <= 108; n++) { const e = document.createElement('div'), pc = n % 12; if ([1,3,6,8,10].includes(pc)) { e.className = 's'; e.style.left = `calc(${w / 52 * 100}% - .65%)`; } else w++; dom[n] = e; $('k').append(e); } }
+const paint = () => { for (const n in dom) dom[n].classList.remove('on'); for (const h of held.values()) dom[h.n].classList.add('on'); };
+function labels() { for (const n in dom) dom[n].textContent = ''; CODES.forEach(c => { const n = noteFor(c, 0, 0, tr); if (n) dom[n].textContent = c.at(-1).toLowerCase(); }); }
+function buttons() { $('sets').innerHTML = ''; order.forEach((s, i) => { const b = document.createElement('button'); b.textContent = $('blind').checked ? 'Sound ' + 'ABCDEF'[i] : s.id.replace('-', ', layer '); b.className = i === cur ? 'on' : ''; b.onclick = () => { b.blur(); pick(i); }; $('sets').append(b); }); }
+async function pick(i) { if (!eng) return; cur = i; buttons(); ready = false; $('status').textContent = 'Loading...'; for (const h of held.values()) eng.release(h.v); held.clear(); paint(); eng.bank = await load(eng.ctx, order[i]); ready = true; $('status').textContent = 'Ready'; }
+$('blind').onchange = () => { const id = order[cur].id; if ($('blind').checked) order.sort(() => Math.random() - .5); else order = [...manifest]; cur = order.findIndex(s => s.id === id); buttons(); };
+// Delay the browser reports: event timestamp -> start call -> audio clock -> output device.
+function estimate(e) { const c = eng.ctx; return performance.now() - e.timeStamp + 1000 * ((c.baseLatency || 0) + (c.outputLatency || 0)); }
+const LEAD = 1.6;
+addEventListener('keydown', e => {
+  if (!eng) return;
+  if (CODES.includes(e.code) || ['Space','ArrowUp','ArrowDown','Backquote'].includes(e.code) || /^Numpad[1-6]$/.test(e.code)) e.preventDefault(); else return;
+  if (e.repeat) return; if (e.code === 'Backquote') { window.bq = true; return; }
+  if (e.code === 'Space') return eng.pedal(true);
+  if (e.code === 'ArrowUp') { tr = Math.min(12, tr + 1); return labels(); } if (e.code === 'ArrowDown') { tr = Math.max(-15, tr - 1); return labels(); }
+  if (e.code.startsWith('Numpad')) return pick(+e.code.at(-1) - 1); if (!ready || held.has(e.code)) return;
+  const n = noteFor(e.code, e.shiftKey, e.ctrlKey || window.bq, tr); if (n == null) return;
+  const v = eng.start(n), d = estimate(e) + LEAD; held.set(e.code, { n, v }); lats.push(d); if (lats.length > 100) lats.shift();
+  queueMicrotask(() => { paint(); $('lat').textContent = d.toFixed(1) + ' ms'; $('p95').textContent = [...lats].sort((a, b) => a - b)[Math.floor(lats.length * .95)].toFixed(1) + ' ms'; });
+});
+addEventListener('keyup', e => { if (e.code === 'Backquote') window.bq = false; if (e.code === 'Space') eng?.pedal(false); const h = held.get(e.code); if (h) { held.delete(e.code); eng.release(h.v); paint(); } });
+addEventListener('blur', () => { window.bq = false; eng?.pedal(false); for (const h of held.values()) eng.release(h.v); held.clear(); paint(); });
+const CH = [36,40,43,48,52,55,58,60,62,64,67,70,72,74,76,79,82,84,88,91];
+$('chord').onclick = () => { $('chord').blur(); if (!ready) return; pkHold = 0; grHold = 1; const t = eng.ctx.currentTime + .05; for (const n of CH) { const v = eng.start(n, t); setTimeout(() => eng.release(v), 2500); } };
+$('roll').onclick = () => { $('roll').blur(); if (!ready) return; pkHold = 0; grHold = 1; const t = eng.ctx.currentTime + .05, vs = []; for (let i = 0; i < 88; i++) vs.push(eng.start(21 + i, t + i * .035)); setTimeout(() => vs.forEach(v => eng.release(v)), 5500); };
+$('phrase').onclick = () => { $('phrase').blur(); if (!ready) return; const t = eng.ctx.currentTime + .05; [[0,41],[0,57],[.35,60],[.7,65],[1.05,69],[1.4,72],[1.75,69],[2.1,40],[2.1,55],[2.45,60],[2.8,64],[3.15,67],[3.5,72],[3.85,76],[4.2,38],[4.2,57],[4.55,62],[4.9,65],[5.25,69],[5.6,74],[5.95,77],[6.3,36],[6.3,55],[6.3,60],[6.3,64],[6.3,84]].forEach(([d, n]) => { const v = eng.start(n, t + d); setTimeout(() => eng.release(v), (d + (d >= 6.3 ? 3 : .9)) * 1000); }); };
+$('lim').onchange = () => { $('lim').blur(); eng?.lim.port.postMessage($('lim').checked); }; $('vol').oninput = () => eng?.master.gain.setTargetAtTime(($('vol').value / 100), eng.ctx.currentTime, .01); $('vol').onchange = () => $('vol').blur();
+async function begin() {
+  if (eng) return; $('go').disabled = true; const o = { latencyHint: q.get('hint') ? +q.get('hint') : 'interactive' }; if (q.get('size')) o.renderSizeHint = isNaN(q.get('size')) ? q.get('size') : +q.get('size');
+  const c = new AudioContext(o); await c.resume(); eng = await new Engine().init(c);
+  eng.lim.port.onmessage = ({ data: [p, g] }) => { pkHold = Math.max(pkHold, p); grHold = Math.min(grHold, g); $('pk').textContent = pkHold ? db(pkHold).toFixed(1) + ' dB' : '-'; $('gr').textContent = grHold < 1 ? (-db(grHold)).toFixed(1) + ' dB' : 'not used'; $('info').textContent = `${tr} / ${eng.count}`; $('sys').textContent = `${c.sampleRate} Hz, block ${c.renderQuantumSize ?? 128}, base ${(c.baseLatency * 1000).toFixed(1)} + output ${((c.outputLatency || 0) * 1000).toFixed(1)} ms`; };
+  labels(); await pick(cur); $('go').textContent = 'Started';
+}
+$('go').onclick = begin; buttons(); labels();
+// ---- hooks for measure.mjs ----
+window.bench = {
+  async begin() { await begin(); eng.master.gain.value = 1; const b = new AudioBuffer({ length: 2400, numberOfChannels: 2, sampleRate: eng.ctx.sampleRate }); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < 1440; i++) d[i] = Math.min(1, i / 24, (1440 - i) / 48) * Math.sin(2 * Math.PI * 21000 * i / eng.ctx.sampleRate); } eng.bank = { notes: [60], keys: Object.fromEntries(Array.from({ length: 88 }, (_, i) => [21 + i, [0, 0]])), buf: { 60: b }, loudnessDb: TARGET + 28 }; this.log = []; addEventListener('keydown', e => { const t = performance.now(); this.log.push([e.timeStamp, t, (eng.ctx.baseLatency || 0) * 1000, (eng.ctx.outputLatency || 0) * 1000]); }); return { rate: eng.ctx.sampleRate, q: eng.ctx.renderQuantumSize ?? null, isolated: crossOriginIsolated }; },
+  async sink(name) { const d = (await navigator.mediaDevices.enumerateDevices()).find(x => x.kind === 'audiooutput' && x.label.startsWith(name)); if (!d) return 'NOT FOUND'; await eng.ctx.setSinkId(d.deviceId); await new Promise(r => setTimeout(r, 600)); return d.label; },
+  async clock() { let best = [1e9, 0]; for (let i = 0; i < 200; i++) { const a = performance.now(), s = +await (await fetch('/clock')).text(), b = performance.now(); if (b - a < best[0]) best = [b - a, s - (a + b) / 2]; } return best; },
+  async distortion() { const res = []; for (const set of manifest) { const oc = new OfflineAudioContext(2, 48000 * 8, 48000); const row = { id: set.id }; const bank = await load(oc, set);
+    for (const [name, play] of [['chord20', e => CH.forEach(n => e.start(n, .05))], ['all88', e => { for (let i = 0; i < 88; i++) e.start(21 + i, .05); }], ['run88', e => { for (let i = 0; i < 88; i++) e.start(21 + i, .05 + i * .035); }]]) {
+      const peaks = []; for (const on of [false, true]) { const c = new OfflineAudioContext(2, 48000 * 8, 48000), e = await new Engine().init(c, on); e.master.gain.value = 1; e.bank = bank; play(e); const d = (await c.startRendering()).getChannelData(0); let p = 0, cl = 0; for (const x of d) { const a = Math.abs(x); if (a > p) p = a; if (a > 1) cl++; } peaks.push(+db(p).toFixed(1), cl); } row[name] = peaks; } res.push(row); } return res; }
+};
+window.loaded = true;
+</script>
