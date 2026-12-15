@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8"><title>PROTOTYPE: Sonata graphics</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#0d0919;color:#e8e8f2;font:14px/1.45 system-ui}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#hud{position:fixed;left:16px;top:14px;text-shadow:0 1px 3px #000;pointer-events:none}#hud b{font-size:17px}#hud span{color:#b6b4cf}#bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;background:#15112acc;padding:8px;border-radius:12px;white-space:nowrap}
+button,a{font:inherit;color:inherit;background:#2a2547;border:0;border-radius:8px;padding:8px 13px;cursor:pointer;text-decoration:none}.on{background:#c9cfff;color:#17122b}</style>
+<canvas id="c"></canvas>
+<div id="hud"><b id="lib"></b><br><span id="st">Starting...</span><br><span>Play 1 to M (no sound). Drag to orbit, scroll to zoom, scroll all the way in for first person.</span></div>
+<div id="bar"><a id="a3" href="?lib=three">Three.js</a><a id="ao" href="?lib=ogl">OGL</a><button id="demo">Play a demo passage</button><button id="fp">First person</button><button id="be">Run stress test</button></div>
+<script type="module">
+const q = new URLSearchParams(location.search), lib = q.get('lib') === 'ogl' ? 'ogl' : 'three', $ = i => document.getElementById(i), c = $('c'), fixed = q.get('w') ? [+q.get('w'), +q.get('h')] : null;
+$('lib').textContent = lib === 'ogl' ? 'OGL' : 'Three.js'; $(lib === 'ogl' ? 'ao' : 'a3').className = 'on';
+const size = () => fixed ?? [Math.round(innerWidth * devicePixelRatio), Math.round(innerHeight * devicePixelRatio)], w = new Worker('dist/worker.js', { type: 'module' }), off = c.transferControlToOffscreen(), [W, H] = size();
+let done, hold = '';
+w.onerror = e => { window.err = e.message; $('st').textContent = 'Error: ' + e.message; };
+w.onmessage = ({ data: m }) => {
+  if (m.ready) window.loaded = true;
+  if (m.bench) { done?.(m.bench); $('be').textContent = 'Run stress test'; hold = `Stress test at ${m.bench.size.join('x')}: CPU ${m.bench.cpuP99} ms, GPU ${m.bench.gpuP99 ?? '?'} ms (slowest 1%), ${m.bench.visible} stems`; }
+  if (m.stat) $('st').innerHTML = `${m.stat.fps.toFixed(0)} FPS, worst frame ${m.stat.worst.toFixed(1)} ms, drawing code ${m.stat.cpu.toFixed(2)} ms, ${m.stat.calls} draws, ${m.stat.w}x${m.stat.h}` + (hold ? '<br>' + hold : '');
+};
+w.postMessage({ init: off, lib, w: W, h: H, aa: q.get('aa') !== '0', objects: +(q.get('objects') ?? 0) }, [off]);
+const abs = t => performance.timeOrigin + t, dn = (id, n, t = performance.now()) => w.postMessage({ down: id, n, t: abs(t) }), up = (id, t = performance.now()) => w.postMessage({ up: id, t: abs(t) });
+const CODES = [...'1234567890'].map(x => 'Digit' + x).concat([...'QWERTYUIOPASDFGHJKLZXCVBNM'].map(x => 'Key' + x)), ST = [0, 2, 4, 5, 7, 9, 11], HAS = [1, 1, 0, 1, 1, 1, 0];
+addEventListener('keydown', e => {
+  const i = CODES.indexOf(e.code); if (i < 0 || e.metaKey) return; e.preventDefault(); if (e.repeat) return; let n;
+  if (e.ctrlKey) n = i < 15 ? 21 + i : 82 + i; else { n = 36 + 12 * Math.floor(i / 7) + ST[i % 7]; if (e.shiftKey) { if (!HAS[i % 7] || i === 35) return; n++; } }
+  if (n <= 108) dn(e.code, n, e.timeStamp);
+});
+addEventListener('keyup', e => up(e.code, e.timeStamp)); addEventListener('blur', () => CODES.forEach(x => up(x)));
+const cam = { yaw: .55, pitch: .62, dist: 11.5 };
+c.onpointerdown = e => c.setPointerCapture(e.pointerId); c.onpointermove = e => { if (!e.buttons) return; cam.yaw -= e.movementX * .005; cam.pitch = Math.max(.06, Math.min(1.45, cam.pitch + e.movementY * .004)); w.postMessage({ cam }); };
+addEventListener('wheel', e => { cam.dist = Math.max(2, Math.min(18, cam.dist * Math.exp(e.deltaY * .0012))); if (cam.dist < 3) cam.dist = e.deltaY < 0 ? 2 : 3.6; w.postMessage({ cam }); });
+addEventListener('resize', () => { if (!fixed) w.postMessage({ size: size() }); });
+$('fp').onclick = () => { $('fp').blur(); cam.dist = cam.dist < 3 ? 11.5 : 2; w.postMessage({ cam }); };
+$('be').onclick = () => { $('be').blur(); $('be').textContent = 'Testing...'; bench({ frames: 600 }); };
+let demo; const CH = [[41, 57, 65, 69, 72, 77], [40, 55, 64, 67, 72, 79], [38, 57, 62, 69, 74, 81], [36, 55, 60, 64, 76, 84]];
+$('demo').onclick = () => {
+  $('demo').blur(); if (demo) { clearInterval(demo); demo = null; $('demo').textContent = 'Play a demo passage'; return; } $('demo').textContent = 'Stop demo'; let i = 0;
+  demo = setInterval(() => { const b = CH[Math.floor(i / 12) % 4], play = (n, d) => { const id = 'd' + i + '-' + n; dn(id, n); setTimeout(() => up(id), d); };
+    if (i % 12 === 0) { play(b[0], 1500); play(b[0] - 12, 1500); } play(b[1 + [0, 1, 2, 3, 4, 3, 2, 1, 3, 4, 2, 3][i % 12]], 120 + (i % 3) * 110); if (i % 6 === 3) play(b[5] + 12, 650); i++; }, 150);
+};
+const bench = window.bench = o => new Promise(r => { done = r; w.postMessage({ bench: { angle: { ...cam }, ...o } }); }); window.snap = o => { Object.assign(cam, o); w.postMessage({ snap: { ...cam } }); };
+</script>
