@@ -1,7 +1,8 @@
-import { type CubeTexture, GLSL3, Mesh, MeshStandardMaterial, RawShaderMaterial } from "three"
+import { GLSL3, Mesh, MeshStandardMaterial, RawShaderMaterial } from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { ATMOSPHERE } from "./atmosphere"
 import type { Quality } from "./protocol"
+import { type Reflections, SURROUNDINGS } from "./reflection"
 
 // The preparation script bakes everything into world space. _surface.x is 0 for the
 // case, 1..88 for A0..C8, or 89 for sustain. Both halves of a natural share a pivot.
@@ -44,25 +45,40 @@ const fragmentShader = `
 precision highp float;
 uniform vec3 cameraPosition;
 uniform sampler2D uColor;
-${ATMOSPHERE}
+${ATMOSPHERE} ${SURROUNDINGS}
 uniform float uEnergy;
 in vec3 world, N, finish;
 in vec2 tex;
 in float highlight;
 out vec4 o;
 
-// The painted sky in the polish.
-vec3 reflection(vec3 r, float rough) {
-  // Decode the painting into linear light and restore a localized
-  // above-white contribution for the sunset on the polished case.
-  vec3 sky = toLight(textureLod(environment, r, rough * 7.).rgb);
-  float sunset = max(dot(vec3(r.x,abs(r.y),r.z),SUN),0.);
-  return sky + vec3(24.,15.,10.) * pow(sunset,mix(900.,24.,rough)) / (1.+rough*22.)
-    + vec3(1.6,.85,.7) * pow(sunset,36.);
+// The open lid and the rim mirror the gilded frame and strings between them.
+vec3 reflection(vec3 r, vec3 n, float rough) {
+  vec3 c = surroundings(world, r, rough);
+  // Only the lid and the inner side of the rim face the strings. The outer case does not.
+  bool inward = world.y > 1.05 ? n.y < -.5 : world.y > .91 && world.z < -.1 && dot(n.xz, vec2(-.45, -1.) - world.xz) > 0.;
+  if (inward && r.y < -.02) {
+    vec2 hit = world.xz + r.xz * ((.91 - world.y) / r.y);
+    vec2 inside = smoothstep(vec2(-.70,-1.95), vec2(-.62,-1.80), hit) * smoothstep(vec2(.66,-.10), vec2(.56,-.22), hit);
+    // Struts fan out across the strings. Where they would be finer than a pixel, show their average.
+    float fan = hit.x * (1. + .35 * hit.y) / .24, strut = abs(fract(fan) - .5), wide = fwidth(hit.x) / .24;
+    float string = mix(.75 + .25 * sin(hit.x * 520.), .75, smoothstep(.002, .006, fwidth(hit.x)));
+    vec3 frame = mix(vec3(.25,.085,.034) * string, vec3(.90,.34,.11), 1. - smoothstep(.07 - wide, .10 + wide, strut));
+    c = mix(c, frame * mix(.45, 1., smoothstep(-1.9, -.3, hit.y)), inside.x * inside.y);
+  }
+  return c;
 }
 
 void main() {
   vec3 n = normalize(N), v = normalize(cameraPosition - world);
+  // The model stores normals coarsely, which would make flat panels reflect like wavy glass.
+  vec3 flatly = normalize(cross(dFdx(world), dFdy(world)));
+  flatly *= sign(dot(flatly, n));
+  n = normalize(mix(n, flatly, smoothstep(.9990, .9997, dot(flatly, n))));
+  // The open lid is one flat board, at this angle.
+  const vec3 LID = vec3(.588,-.809,0.);
+  float board = dot(n, LID);
+  if (world.y > 1.05) n = normalize(mix(n, LID * sign(board), smoothstep(.97, .99, abs(board))));
   vec3 l = normalize(vec3(.35, 1., .45));
   float rough = finish.x, metal = finish.y, coat = abs(finish.z - 1.) < .5 ? 1. : 0.;
   vec3 base = texture(uColor, tex).rgb;
@@ -70,7 +86,9 @@ void main() {
   float fresnel = pow(1. - facing, 4.);
   float rim = max(0.,dot(n,normalize(vec3(-.5,.3,-1.))));
   vec3 ray = reflect(-v,n);
-  vec3 reflected = reflection(ray,rough);
+  // Black lacquer has almost no colour of its own: it shows what it mirrors, most of all at a glancing angle.
+  bool lacquer = metal < .5 && rough < .17;
+  vec3 reflected = reflection(ray, n, lacquer ? .03 : rough);
   // Dim blue sky from above, and one low warm sun.
   // Neighbouring keys and the case keep the sun off the sides of the keys.
   bool keys = world.y > .70 && world.y < .80 && world.z > 0. && abs(world.x) < .65;
@@ -82,7 +100,8 @@ void main() {
   vec3 shine = reflected * (.028 + .051 * coat + .47 * fresnel) + .52 * spec;
   vec3 brass = base * (.13 + .34 * max(dot(n,l),0.) + reflected + spec) * vec3(1.,.81,.61);
   vec3 c = mix(diffuse + gloss * shine, brass, metal);
-  c += vec3(.07,.105,.38) * rim * (.06 + uEnergy * .27) * (.19 + fresnel);
+  if (lacquer) c = diffuse * .35 + reflected * (.14 + .86 * pow(1. - facing, 5.));
+  else c += vec3(.07,.105,.38) * rim * (.06 + uEnergy * .27) * (.19 + fresnel);
   #if DETAIL > 0
     // Reflect the stationary keyboard pattern on the polished fallboard.
     if (finish.z > 2.5 && n.z > .95 && ray.y < -.02) {
@@ -104,15 +123,17 @@ void main() {
   // Looking into the sun, light skims every edge that turns toward it.
   float back = smoothstep(-.25,.7,dot(n,SUN));
   float into = max(dot(-v,SUN),0.);
-  c = c * vec3(.87,.85,1.) + vec3(.008,.007,.020);
-  if (!keys) c += vec3(1.,.47,.38) * fresnel * (.05 + back * (.5 + 3.2 * into*into*into));
+  if (keys) c = c * vec3(.87,.85,1.) + vec3(.008,.007,.020);
+  else c += vec3(1.,.47,.38) * pow(fresnel, 2.) * back * (.2 + 1.6 * into*into*into);
   c = mix(c, vec3(.24,.42,1.), highlight * .88);
   c = pow(max(c, vec3(0.)),vec3(1./2.2));
   c = atmosphere(c, world - cameraPosition);
-  o = vec4(c,1.);
+  // Take little of the glow around the sun, which would lie over the polish like haze.
+  // The camera below the mirror needs it opaque.
+  o = vec4(c, cameraPosition.y < 0. ? 1. : .2);
 }`
 
-export async function loadPiano(quality: Quality, presses: Float32Array, clock: { value: number }, energy: { value: number }, environment: CubeTexture) {
+export async function loadPiano(quality: Quality, presses: Float32Array, clock: { value: number }, energy: { value: number }, reflections: Reflections) {
   const { scene } = await new GLTFLoader().loadAsync(`/piano/${quality}.gltf`)
   const piano = scene.children[0]
   if (!(piano instanceof Mesh) || !(piano.material instanceof MeshStandardMaterial) || !piano.material.map) {
@@ -123,7 +144,7 @@ export async function loadPiano(quality: Quality, presses: Float32Array, clock: 
   piano.material = new RawShaderMaterial({
     glslVersion: GLSL3, vertexShader, fragmentShader,
     defines: { DETAIL: { low: 0, medium: 1, high: 2 }[quality] },
-    uniforms: { environment: { value: environment }, uColor: { value: map }, uPress: { value: presses }, uTime: clock, uEnergy: energy },
+    uniforms: { ...reflections.uniforms, uColor: { value: map }, uPress: { value: presses }, uTime: clock, uEnergy: energy },
   })
   return piano
 }

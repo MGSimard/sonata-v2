@@ -6,6 +6,16 @@ import { LIGHT } from "./atmosphere"
 import { MUSIC } from "./music"
 import { SAKURA, SAKURA_SCALE } from "./stage"
 
+/** Fills a cube texture with the six images in a public folder. */
+export async function loadFaces(cube: CubeTexture, folder: string) {
+  cube.images = await Promise.all(["px", "nx", "py", "ny", "pz", "nz"].map(async face => {
+    const response = await fetch(`/${folder}/${face}.webp`)
+    if (!response.ok) throw new Error(`Could not load the Infinite Horizon ${folder} (${face})`)
+    return createImageBitmap(await response.blob(), { premultiplyAlpha: "premultiply" })
+  }))
+  cube.needsUpdate = true
+}
+
 // Draw sky and ground together at the far plane. Only the foreground needs
 // another camera pass. Its transparent pixels reveal the reflected sky.
 export class Horizon {
@@ -189,14 +199,8 @@ export class Horizon {
     scene.add(this.#surface)
   }
 
-  async load() {
-    const faces = ["px", "nx", "py", "ny", "pz", "nz"]
-    this.environment.images = await Promise.all(faces.map(async face => {
-      const response = await fetch(`/horizon/${face}.webp`)
-      if (!response.ok) throw new Error(`Could not load the Infinite Horizon sky (${face})`)
-      return createImageBitmap(await response.blob())
-    }))
-    this.environment.needsUpdate = true
+  load() {
+    return loadFaces(this.environment, "horizon")
   }
 
   ripple(place: number, time: number) {

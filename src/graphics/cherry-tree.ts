@@ -125,20 +125,23 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
         vec3 skin = mix(vec3(.060,.034,.040), vec3(.012,.007,.014), crack) * (.45 + 1.1 * furrow) * .34 * (.12 + .88 * open * open);
         // The painting is lit from the left, so the trunk is too.
         vec3 light = normalize(vec3(-.98,.05,.03));
-        vec3 c = skin * mix(vec3(.10,.09,.30), vec3(.55,.45,1.1), .5 + .5 * n.y);
-        // The low sun skims the side that turns toward it.
-        c += skin * vec3(5.2,2.1,1.35) * max(dot(n, normalize(light + vec3(0.,.08,0.))), 0.) * 2.94;
-        float graze = pow(1. - abs(dot(n, eye)), 3.);
-        c += vec3(1.,.34,.26) * graze * smoothstep(-.3, .6, dot(n, light)) * .5 * open * open * (1. - .8 * crack);
+        // Nearly black, with a little cool sky on whatever faces up.
+        vec3 c = skin * mix(vec3(.06,.06,.16), vec3(.34,.34,.72), .5 + .5 * n.y);
+        // The low sun catches only the side that turns toward it, and burns along that edge.
+        float sunward = max(dot(n, normalize(light + vec3(0.,.08,0.))), 0.);
+        c += skin * vec3(5.6,1.75,1.05) * sunward * sunward * 4.6;
+        float graze = pow(1. - abs(dot(n, eye)), 1.7);
+        c += vec3(1.,.20,.13) * graze * smoothstep(.25, .95, dot(n, light)) * 1.9 * open * (.25 + .75 * furrow) * (1. - .8 * crack);
 
-        // Light wells up from under the roots and climbs the furrows.
+        // Light wells up from under the roots and climbs the furrows, but stays near the water.
         float low = max(local.y, 0.), far = length(local.xz);
-        float rising = exp(-low * 1.15) * exp(-max(far - 1.2, 0.) * .32);
+        float side = mix(.45, 1.25, smoothstep(-1.6, 1.6, dot(local.xz, light.xz)));
+        float rising = exp(-low * 2.8) * exp(-max(far - 1.2, 0.) * .32) * side;
         float pulse = .85 + .15 * sin(time * .8 - low * 2.6);
-        vec3 glow = vec3(1.,.27,.10);
-        c += skin * mix(glow, ROSE, smoothstep(0., 1.3, low)) * rising * (2.2 + 9. * max(.25 - n.y, 0.));
-        float vein = pow(1. - open, 2.5) * (.15 + .85 * crack) * .8;
-        c += mix(glow * 1.5, ROSE, smoothstep(.1, 1.5, low)) * vein * exp(-low * 1.3) * pulse * 1.15;
+        vec3 glow = vec3(1.,.15,.075);
+        c += skin * mix(glow, ROSE, smoothstep(0., .8, low)) * rising * (2.6 + 9. * max(.25 - n.y, 0.));
+        float vein = pow(1. - open, 2.5) * (.05 + .95 * crack) * .8;
+        c += mix(glow * 1.5, ROSE, smoothstep(.05, .7, low)) * vein * exp(-low * 3.2) * side * pulse * 1.3;
         for (int i = 0; i < uLamps; i++) { vec3 d = uLamp[i].xyz - world; if (dot(d, d) > 8. * uLamp[i].w * uLamp[i].w) continue; float l = length(d); c += skin * uLampTint[i].rgb * (1. - uLampTint[i].w) * 16. * max(dot(n, d / l) * .7 + .3, 0.) * exp(-l * l / (uLamp[i].w * uLamp[i].w) * 1.4); }
         for (int i = 0; i < uSaps; i++) {
           // Light climbing the furrows: a bright head and a fading tail.
@@ -203,7 +206,7 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
       flat in float seed;
       flat in vec3 lamp;
       out vec4 color;
-      ${ATMOSPHERE} ${FIRE}
+      ${ATMOSPHERE}
       void main() {
         vec4 spray = texture(sprays, uv);
         // Keep edges one pixel wide at every distance.
@@ -212,23 +215,28 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
         float value = spray.r / max(spray.a, .01), throat = spray.g / max(spray.a, .01);
         vec3 fromEye = world - cameraPosition;
 
-        // Sunlight soaks in from one side: white-gold, then hot pink, then deep mauve.
-        float facingSun = .5 + .5 * dot(normal, SUN);
-        float sun = clamp(lit.x, 0., 1.) * (.62 + .38 * facingSun) * (.55 + .6 * value) + (seed - .5) * .07;
-        vec3 c = mix(vec3(.185,.036,.165), vec3(.58,.055,.235), smoothstep(0., .24, sun));
-        c = mix(c, vec3(1.18,.110,.250), smoothstep(.20, .50, sun));
-        c = mix(c, vec3(1.95,.84,.50), smoothstep(.54, .92, sun));
-        c *= .30 + .95 * value * value;
+        float facingSun = .5 + .5 * dot(normal, SUN), reach = clamp(lit.x, 0., 1.), side = (.62 + .38 * facingSun) * (.55 + .6 * value);
+        // How sunlit a spray is, for the music. Below, sunlight soaks deeper for the colours.
+        float sun = reach * side + (seed - .5) * .07;
+        // Sunlight soaks in from one side: flecks of gold, then coral, then crimson, then dusky mauve.
+        float warm = pow(reach, .62) * side + (seed - .5) * .12;
+        vec3 c = mix(vec3(.260,.044,.150), vec3(.90,.046,.140), smoothstep(.08, .40, warm));
+        c = mix(c, vec3(1.65,.200,.200), smoothstep(.36, .72, warm));
+        c = mix(c, vec3(2.3,.98,.40), smoothstep(.76, 1.02, warm));
         // Cool light from the open sky settles on top.
-        c += vec3(.26,.17,.44) * lit.y * (.45 + .55 * normal.y) * value * value * .62;
-        c = mix(c, c * vec3(.95,.34,.48), throat * .75);
+        c += vec3(.11,.07,.16) * lit.y * (.45 + .55 * normal.y);
+        c = mix(c, c * vec3(.95,.34,.40), throat * .75);
+        // Petals stand out from dark gaps, and some sprays sink back into the crown. Sunlight fills both.
+        float soaked = smoothstep(.3, .9, warm), petal = mix(mix(.10, .4, soaked), 1.2, pow(value, 1.9));
+        float sunk = mix(.50, 1., smoothstep(.05, .75, fract(seed * 7.31)));
+        c *= petal * mix(sunk, 1., soaked);
         // Thin petals glow when the low sun is behind them.
         float toward = max(dot(normalize(vec3(fromEye.x, abs(fromEye.y), fromEye.z)), SUN), 0.);
         c *= 1. + .3 * pow(toward, 4.) + 1.1 * pow(toward, 50.);
         // Embers and the glow from the roots.
         float flicker = .8 + .2 * sin(time * (.9 + lit.w) + lit.w * 40.);
-        c += mix(ROSE * .8, vec3(1.45,.44,.20), smoothstep(.3, 1.2, lit.z)) * min(lit.z, 1.6) * flicker * (.25 + value) * 1.283;
-        c += ROSE * .24 * exp(-max(world.y - 1.5, 0.) * .62) * (.6 - .4 * normal.y) * value;
+        c += mix(vec3(1.,.07,.08), vec3(1.6,.30,.14), smoothstep(.25, 1.1, lit.z)) * min(lit.z, 1.6) * flicker * petal;
+        c += vec3(1.,.14,.20) * .16 * exp(-max(world.y - 1.5, 0.) * .62) * (.6 - .4 * normal.y) * petal;
         { // Music colours the petals from inside; it replaces their own pink instead of piling on top.
           float most = max(lamp.r, max(lamp.g, lamp.b)), lit_ = 1. - exp(-most * most * 1.8 - most * .3);
           vec3 inner = lamp * (.10 + 1.05 * value * value) * (1. - .55 * throat);
@@ -302,7 +310,7 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
       float mist = texture(windNoise, uv + .08 * texture(windNoise, uv * 1.7 + time * .004).g).r;
       float wide = max(1. - p.x * p.x, 0.), a = wide * wide * wide * (.35 + 1.1 * smoothstep(.3, .75, mist));
       float body = exp(-p.y * (5. + 9. * abs(p.x))) * (1. - p.y);
-      color = vec4((GOLD * exp(-p.y * 26.) * .8 + ROSE * body * .55) * a, 0.);
+      color = vec4((vec3(1.,.34,.16) * exp(-p.y * 26.) * .8 + ROSE * body * .42) * a, 0.);
     }`)
   return tree
 }

@@ -103,6 +103,7 @@ A winter or snow Scene is required. The brainstorm also explores sakura hills, u
 A painted twilight sky over still water, with a low sun, a cherry tree and the piano. Dragging up tilts the view past the horizon to the sky overhead.
 
 - **Sky.** Six painted cube faces in `public/horizon/`, made from generated images, with faint wisps drifting over them. To regenerate, put the five source paintings in `assets/infinite-horizon/cube/` as `0.png` to `4.png` and run `node tools/prepare-horizon.mjs` with ffmpeg on PATH. The faces download about 1.14 MB.
+- **Reflected tree.** Six photographs of the sakura in `public/grove/`, about 0.25 MB, which the piano and the player mirror. Make them again whenever the tree changes: start the dev server and run `node tools/prepare-grove.mjs`.
 - **Water.** A second camera draws the reflected piano, figure, tree and Stems. Each note sends a faint ring through the reflection, and the water is still otherwise.
 - **Light.** The sun is far brighter than white. `glare.ts` draws the Scene in high dynamic range and spills that light over the edges of whatever stands in front of it, with a ceiling that keeps silhouettes readable. `atmosphere.ts` holds the sun's direction and the haze shared by every object.
 - **Tree.** Built in code as one mesh, about 9 m from the piano. It fades when it would hide the piano.

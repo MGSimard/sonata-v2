@@ -1,4 +1,5 @@
-import type { CubeTexture, Material } from "three"
+import type { Material } from "three"
+import { type Reflections, SURROUNDINGS } from "./reflection"
 
 /** Direction of the sun, over the painted sunset and just clear of the waterline. */
 export const SUN = [-.8697, .042, -.4919] as const
@@ -26,26 +27,32 @@ vec3 atmosphere(vec3 c, vec3 fromEye) {
   return toDisplay(toLight(mix(c, sky, air)) + vec3(1.,.46,.50) * scatter * air);
 }`
 
-// Looking into the sun, light skims every edge that turns toward it.
-const RIM = `
+// Satin varnish: a soft image of the surroundings, strongest at a glancing angle.
+// Looking into the sun, light also skims every edge that turns toward it.
+const VARNISH = `
 {
-  float back = smoothstep(-.25, .6, dot(transpose(mat3(viewMatrix)) * normal, SUN));
-  float graze = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);
+  vec3 facing = transpose(mat3(viewMatrix)) * normal;
+  float turned = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.);
+  gl_FragColor.rgb += surroundings(cameraPosition + vFromEye, reflect(normalize(vFromEye), facing), .22) * vec3(1.,.86,.80) * (.032 + .45 * pow(turned, 5.));
+  float back = smoothstep(-.25, .6, dot(facing, SUN));
+  float graze = pow(turned, 5.);
   float into = max(dot(normalize(vFromEye), SUN), 0.);
-  gl_FragColor.rgb += vec3(1., .46, .32) * back * graze * (.15 + 2.4 * into * into * into);
+  gl_FragColor.rgb += vec3(1., .46, .32) * back * graze * (.15 + 1.8 * into * into * into);
 }`
 
 /** Adds the shared atmosphere to one of Three's own lit materials. */
-export function addAtmosphere(material: Material, environment: CubeTexture) {
+export function addAtmosphere(material: Material, reflections: Reflections) {
   material.onBeforeCompile = shader => {
-    shader.uniforms.environment = { value: environment }
+    Object.assign(shader.uniforms, reflections.uniforms)
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vFromEye;")
       // The view matrix is a rigid transform, so its transpose turns the offset back to world space.
       .replace("#include <project_vertex>", "#include <project_vertex>\nvFromEye = transpose(mat3(viewMatrix)) * mvPosition.xyz;")
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec3 vFromEye;${ATMOSPHERE}`)
+      // Deepen the grain, so it still reads as wood in the shade.
+      .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = 1.5 * pow(diffuseColor.rgb, vec3(1.35));")
+      .replace("#include <common>", `#include <common>\nvarying vec3 vFromEye;${ATMOSPHERE} ${SURROUNDINGS}`)
       // Encode here: Three would leave the reflection target linear, unlike the sky it is blended with.
-      .replace("#include <colorspace_fragment>", `${RIM}\ngl_FragColor = sRGBTransferOETF(gl_FragColor);\ngl_FragColor.rgb = atmosphere(gl_FragColor.rgb, vFromEye);`)
+      .replace("#include <colorspace_fragment>", `${VARNISH}\ngl_FragColor = sRGBTransferOETF(gl_FragColor);\ngl_FragColor.rgb = atmosphere(gl_FragColor.rgb, vFromEye);\n// Like the piano, stay clear of the haze around the sun, except in the mirror.\nif (cameraPosition.y > 0.) gl_FragColor.a = .2;`)
   }
 }

@@ -12,6 +12,7 @@ import { seatedMannequin } from "./mannequin"
 import type { MeshSpec } from "./mesh"
 import { loadPiano } from "./piano"
 import type { Quality } from "./protocol"
+import { Reflections } from "./reflection"
 import type { SceneSpec } from "./scene"
 
 export type Point = [number, number, number]
@@ -47,11 +48,12 @@ export class View {
     noise.generateMipmaps = true
     noise.needsUpdate = true
 
-    // The figure stands against the light: cool and dim toward the eye, warm along the sunlit edge.
-    const key = new DirectionalLight(0xd4dcff, .55), rim = new DirectionalLight(0xff9f78, 9)
+    // Only the player. They stand against the light: dim toward the eye, warm along the sunlit edge,
+    // with the blossom above and the glowing water below.
+    const key = new DirectionalLight(0xffd9d2, .6), rim = new DirectionalLight(0xff9f78, 9)
     key.position.set(0.35, 1, 0.45)
     rim.position.set(...SUN)
-    this.#scene.add(key, rim, new HemisphereLight(0x8f9fe8, 0x5a4f96, .95), this.#character)
+    this.#scene.add(key, rim, new HemisphereLight(0xc99ab8, 0xa8584e, 1.05), this.#character)
 
     const samples = quality === "low" ? 0 : 4
     this.#horizon = new Horizon(this.#scene, this.#shared.uTime, this.#shared.uEnergy, samples, noise)
@@ -59,14 +61,15 @@ export class View {
     const { environment } = this.#horizon
     const around = { environment, clock: this.#shared.uTime, noise }
     this.conductor = new Conductor(around)
+    const reflections = new Reflections(environment)
     this.#scene.add(cherryTree(around, quality), this.conductor.group)
-    const instrument = loadPiano(quality, spec.presses, this.#shared.uTime, this.#shared.uEnergy, environment).then(piano => {
+    const instrument = loadPiano(quality, spec.presses, this.#shared.uTime, this.#shared.uEnergy, reflections).then(piano => {
       this.#scene.add(piano)
     })
-    this.ready = Promise.all([instrument, this.#horizon.load()]).then(() => {})
+    this.ready = Promise.all([instrument, this.#horizon.load(), reflections.load()]).then(() => {})
     seatedMannequin().then(({ figure, animate }) => {
       figure.traverse(part => {
-        if (part instanceof Mesh) addAtmosphere(part.material, environment)
+        if (part instanceof Mesh) addAtmosphere(part.material, reflections)
       })
       this.#character.add(figure)
       this.#animate = animate
