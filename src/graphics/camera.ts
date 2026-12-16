@@ -2,9 +2,8 @@ import type { CameraPlace } from "./protocol"
 
 /** Down at the keys. */
 const START_LOOK = { lookYaw: 0, lookPitch: -0.436 }
-export const START_CAMERA: CameraPlace = { yaw: 0.55, pitch: 0.62, distance: 11.5, firstPerson: false, ...START_LOOK }
 /** Low and to the side, tilted up, with the sun, the piano and the whole tree in frame. */
-export const HORIZON_CAMERA: CameraPlace = { ...START_CAMERA, yaw: 0.86, pitch: -0.15, distance: 14.5 }
+export const START_CAMERA: CameraPlace = { yaw: 0.86, pitch: -0.15, distance: 14.5, firstPerson: false, ...START_LOOK }
 const NEAREST = 3
 const FARTHEST = 18
 /** Distance to return to when leaving first person by zooming out. */
@@ -41,7 +40,7 @@ export function firstPersonView({ lookYaw, lookPitch }: CameraPlace): { eye: [nu
 
 /** The eye and a point it looks at, in third person. */
 export function orbitView(camera: CameraPlace): { eye: [number, number, number]; target: [number, number, number] } {
-  // Below the normal orbit limit, tilt the view up from a fixed eye.
+  // The eye stops just above the water. From there, tilt the view up instead.
   const pitch = Math.max(.06, camera.pitch)
   const flat = Math.cos(pitch) * camera.distance
   const height = 0.7 + Math.sin(pitch) * camera.distance
@@ -49,9 +48,9 @@ export function orbitView(camera: CameraPlace): { eye: [number, number, number];
   return { eye: [Math.sin(camera.yaw) * flat, height, Math.cos(camera.yaw) * flat], target: [0, aim, -0.8] }
 }
 
-/** `allowSky` lets the view tilt up past the horizon. */
-export function orbit(camera: CameraPlace, dx: number, dy: number, allowSky = false): CameraPlace {
-  return { ...camera, yaw: camera.yaw - dx * 0.005, pitch: clamp(camera.pitch + dy * 0.004, allowSky ? -1.48 : 0.06, 1.45) }
+/** Dragging up lowers the eye to the water, then tilts the view to the sky overhead. */
+export function orbit(camera: CameraPlace, dx: number, dy: number): CameraPlace {
+  return { ...camera, yaw: camera.yaw - dx * 0.005, pitch: clamp(camera.pitch + dy * 0.004, -1.48, 1.45) }
 }
 
 /** `factor` below 1 zooms in. Zooming in past the nearest point enters first person. */
@@ -67,7 +66,7 @@ export function zoom(camera: CameraPlace, factor: number): CameraPlace {
 type Change = (update: (camera: CameraPlace) => CameraPlace) => void
 
 /** Drag or one finger orbits, or turns the head in first person; scroll or two fingers zoom. Returns a function that stops listening. */
-export function followPointers(element: HTMLElement, change: Change, allowSky = false) {
+export function followPointers(element: HTMLElement, change: Change) {
   const pointers = new Map<number, { x: number; y: number }>()
   const spread = () => {
     const [a, b] = [...pointers.values()]
@@ -86,7 +85,7 @@ export function followPointers(element: HTMLElement, change: Change, allowSky = 
     const spreadBefore = spread()
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     const dx = event.clientX - before.x, dy = event.clientY - before.y
-    if (pointers.size === 1) change((camera) => (camera.firstPerson ? look(camera, dx, dy) : orbit(camera, dx, dy, allowSky)))
+    if (pointers.size === 1) change((camera) => (camera.firstPerson ? look(camera, dx, dy) : orbit(camera, dx, dy)))
     else if (pointers.size === 2 && spread() > 0) change((camera) => zoom(camera, spreadBefore / spread()))
   }
   const up = (event: PointerEvent) => void pointers.delete(event.pointerId)

@@ -8,7 +8,7 @@ it("starts from the defaults", () => {
 })
 
 it("restores what was saved", () => {
-  const changed = { ...defaults, transpose: -3, volume: 0.4, sustainMode: "toggle", layout: "AZERTY", readout: true }
+  const changed = { ...defaults, transpose: -3, volume: 0.4, sustainMode: "toggle", layout: "AZERTY", ambience: false, readout: true }
   expect(parseSettings(JSON.stringify(changed), defaults)).toEqual(changed)
 })
 

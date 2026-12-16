@@ -1,5 +1,5 @@
 import { expect, it } from "vitest"
-import { AutoResolution, SLOWEST_DISPLAY_MS } from "./resolution"
+import { AutoResolution } from "./resolution"
 
 /** A device whose frame time depends on how many pixels it draws, capped by its display. */
 function run(periods: number, frameMs: (scale: number) => number, resolution = new AutoResolution()) {
@@ -39,13 +39,8 @@ it("becomes sharp again after a slow spell", () => {
   expect(run(200, () => 1000 / 60, slow).scale).toBe(1)
 })
 
-it("notices missed frames on a fast display", () => {
-  const resolution = run(5, () => 1000 / 144)
-  expect(run(2, () => 1000 / 72, resolution).scale).toBeLessThan(1)
-})
-
 it("stays sharp on a fast display while frames are smooth enough", () => {
-  const resolution = run(5, () => 1000 / 165, new AutoResolution(SLOWEST_DISPLAY_MS))
+  const resolution = run(5, () => 1000 / 165)
   expect(run(20, () => 1000 / 60, resolution).scale).toBe(1)
   expect(run(2, () => 1000 / 45, resolution).scale).toBeLessThan(1)
 })

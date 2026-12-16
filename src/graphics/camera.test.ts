@@ -1,5 +1,5 @@
 import { expect, it } from "vitest"
-import { START_CAMERA, enterFirstPerson, firstPersonView, look, orbit, zoom } from "./camera"
+import { START_CAMERA, enterFirstPerson, firstPersonView, look, orbit, orbitView, zoom } from "./camera"
 
 const zoomTimes = (times: number, factor: number) => {
   let camera = START_CAMERA
@@ -15,8 +15,8 @@ it("enters first person by zooming all the way in, and leaves by zooming out", (
   expect(zoom(outside, 0.95).firstPerson).toBe(false)
 })
 
-it("keeps the camera above the floor and within reach", () => {
-  expect(orbit(START_CAMERA, 0, -9999).pitch).toBeGreaterThan(0)
+it("keeps the camera above the water and within reach", () => {
+  expect(orbitView(orbit(START_CAMERA, 0, -9999)).eye[1]).toBeGreaterThan(0.7)
   expect(zoomTimes(100, 1.2).distance).toBe(18)
 })
 
@@ -40,9 +40,9 @@ it("looks at the keys again each time the player sits down", () => {
   expect(enterFirstPerson(look(seated, 200, 200))).toEqual(seated)
 })
 
-it("allows looking overhead only in Infinite Horizon", () => {
-  const overhead = orbit(START_CAMERA, 0, -9999, true)
+it("tilts up to the sky overhead, but never past it", () => {
+  const overhead = orbit(START_CAMERA, 0, -9999)
   expect(overhead.pitch).toBeLessThan(-1.4)
   expect(overhead.pitch).toBeGreaterThan(-Math.PI / 2)
-  expect(orbit(overhead, 0, 500, true).pitch).toBeGreaterThan(0)
+  expect(orbit(overhead, 0, 500).pitch).toBeGreaterThan(0)
 })

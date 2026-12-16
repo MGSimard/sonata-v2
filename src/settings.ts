@@ -12,6 +12,8 @@ export interface Settings extends PlayingSettings {
   layout: Layout | "auto"
   quality: Quality
   overlay: boolean
+  /** The sounds of the Scene itself, apart from the piano. */
+  ambience: boolean
   readout: boolean
   sheetsOpen: boolean
   /** Where the player put the Sheet panel, or null until they move it. */
@@ -38,6 +40,7 @@ export const defaultSettings = (phone: boolean): Settings => ({
   layout: "auto",
   quality: phone ? "medium" : "high",
   overlay: true,
+  ambience: true,
   readout: false,
   sheetsOpen: false,
   sheetBox: null,
@@ -86,6 +89,7 @@ const VALID: Record<keyof Settings, (value: unknown) => boolean> = {
   layout: oneOf(["auto", ...LAYOUTS]),
   quality: oneOf(QUALITIES),
   overlay: isBoolean,
+  ambience: isBoolean,
   readout: isBoolean,
   sheetsOpen: isBoolean,
   sheetBox: (value) => value === null || isBox(value),

@@ -1,9 +1,8 @@
 const LOWEST_SCALE = 0.5
 const STEP_DOWN = 0.85
 const STEP_UP = 1.1
-/** Any display shows at least this many frames a second, so slower is always a missed target. */
-export const SLOWEST_DISPLAY_MS = 1000 / 58
-const FASTEST_DISPLAY_MS = 1000 / 500
+/** Frames this fast never cost sharpness, however fast the display is. Any display shows at least this many. */
+const SLOWEST_DISPLAY_MS = 1000 / 58
 
 /**
  * Lowers the 3D view's resolution while frames are missed, and carefully raises it again.
@@ -22,22 +21,16 @@ export class AutoResolution {
   /** Periods left to ignore. Starts above 0 because loading always misses frames. */
   #wait = 3
   #slow = 0
-  #smoothEnough: number
-
-  /** Frames at or under `smoothEnough` milliseconds never cost sharpness, however fast the display is. */
-  constructor(smoothEnough = 0) {
-    this.#smoothEnough = smoothEnough
-  }
 
   /** Returns true when `scale` changed. */
   update(frameMs: number): boolean {
-    this.#target = Math.max(FASTEST_DISPLAY_MS, Math.min(this.#target, frameMs))
+    this.#target = Math.min(this.#target, frameMs)
     if (this.#wait > 0) {
       this.#wait--
       return false
     }
 
-    if (frameMs <= Math.max(this.#target * 1.12, this.#smoothEnough)) {
+    if (frameMs <= Math.max(this.#target * 1.12, SLOWEST_DISPLAY_MS)) {
       this.#beforeDrop = null
       this.#raised = false
       this.#slow = 0

@@ -118,4 +118,4 @@ Two limits come from the piano itself:
 - The sky is bright, so translucent light added over it turns white however it is tinted. Cover part of the sky with the colour first, and keep white for small hot points. The glare pass was not the cause.
 - Tiny sharp dots that share a curling path look like the references. Soft round ones look like generic blobs.
 
-`node assets/infinite-horizon/stems.mjs stems/<name> [shot,shot]` renders fixed test shots into `assets/infinite-horizon/stems/`, with the dev server running. The `assets/` folder is ignored by Git and exists only on the owner's machine.
+The `assets/` folder is ignored by Git and exists only on the owner's machine.

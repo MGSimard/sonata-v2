@@ -9,8 +9,8 @@
 | Sheet reader and collections | Accepted locally, merged into master | [Closed spec #3](https://github.com/MGSimard/sonata-v2/issues/3) |
 | Open grand piano | Accepted locally | [Spec #4](https://github.com/MGSimard/sonata-v2/issues/4) |
 | Bright, Mellow and Felt Soundfonts | Accepted locally, merged into master | [Spec #5](https://github.com/MGSimard/sonata-v2/issues/5) |
-| Infinite Horizon Scene | Accepted locally, opens with `?scene=horizon` | [Infinite Horizon](#infinite-horizon) |
-| Selectable Scenes and room sound | Direction agreed, details open | [Remaining work](#remaining-work) |
+| Infinite Horizon Scene | Accepted locally, the default and only Scene | [Infinite Horizon](#infinite-horizon) |
+| More Scenes, a Scene choice and room sound | Direction agreed, details open | [Remaining work](#remaining-work) |
 | Cloudflare Workers | Deferred by the owner | [Deployment](#deployment) |
 
 Issue numbers do not set the order of later work.
@@ -29,8 +29,8 @@ The owner accepted the local playing experience and will flag issues during deve
 - **Playing.** All 88 keys by physical position. At zero Transpose, 1 through M cover C2 to C7. Shift plays available sharps. CTRL or the rebindable backquote reaches Stray notes. Transpose spans −15 to +12. Held notes retain their pitch. Layout detection has a manual fallback.
 - **Pedal and volume.** Hold and toggle modes. Losing focus releases physical inputs and preserves toggled or on-screen sustain. The numeric volume control spans 0–200%, defaults to 80% and uses squared gain. The limiter can compress dense chords at high settings.
 - **Audio.** The owner chose Accurate-Salamander 6.3, layer 10, with per-key tuning and gain. Trimmed FLAC samples decode before play, with a smaller phone set. Native Web Audio schedules notes, fades releases and steals the least audible voice. A zero-lookahead AudioWorklet limiter protects the output.
-- **Scene.** A box piano and capsule, live orbit and zoom, and a first-person view that hides the character. Both keyboards react to physical holds. The optional Overlay piano supports mouse, multitouch, sliding and navigation across the keyboard. Low, Medium and High settings and adaptive resolution control rendering cost.
-- **Stems.** One GPU batch draws the test Scene's arc, low pitches left and high right, with ripples, mist and motes. Press and release timestamps determine length, with a 100 ms minimum. Pedal sustain never extends a Stem. Each Scene can change the appearance and motion.
+- **Scene.** Live orbit and zoom, and a first-person view that hides the character. Both keyboards react to physical holds. The optional Overlay piano supports mouse, multitouch, sliding and navigation across the keyboard. Low, Medium and High settings and adaptive resolution control rendering cost.
+- **Stems.** Press and release timestamps determine length. Pedal sustain never extends a Stem. Each Scene can change the appearance and motion.
 - **Interface.** Browser-local settings, rebindable controls, credits and an optional performance readout.
 
 ## Engineering constraints and evidence
@@ -84,7 +84,7 @@ Still open: trimming Bright and Felt for phones, and checking real phones and ta
 
 ### Final piano
 
-The test Scene uses [tevy's Grand Piano v1](https://tevy.dev/models/grand-piano) under CC0 1.0. The piano and padded bench fit the approved pose. The lid stays open and opaque throughout orbit. First person hides the figure and widens the view on narrow screens. The GPU moves all 88 keys independently and the right pedal follows sustain. The Stem arc and timing are unchanged.
+Sonata uses [tevy's Grand Piano v1](https://tevy.dev/models/grand-piano) under CC0 1.0. The piano and padded bench fit the approved pose. The lid stays open and opaque throughout orbit. First person hides the figure and widens the view on narrow screens. The GPU moves all 88 keys independently and the right pedal follows sustain.
 
 The prepared files and credit live in `public/piano/`. To regenerate, save the [original LOD0 GLB](https://tevy.dev/models/grand-piano/v1/lod0.glb) as `assets/piano/tevy.glb`, install the project dependencies and run `node tools/prepare-piano.mjs` with ffmpeg on PATH. The script verifies the source SHA-256, removes the stand, pairs the key pieces and combines the geometry into one draw. Decoding the original Meshopt and Basis data happens offline.
 
@@ -94,13 +94,13 @@ On the RX 6600 XT in headless Chrome 158 at fixed 2560x1440 High, the box and op
 
 ### Scenes and room sound
 
-Offer selectable Scenes and remember the selection locally. Each has its own lighting, atmosphere and Stem treatment. Bake static lighting where possible. Provide independent background sound and light room reverb switches. Mix reverb alongside the direct piano signal so the attack stays immediate. Tune the room effect without overwhelming the chosen Soundfont.
+The owner had the original test Scene deleted, so Infinite Horizon opens for everyone. Once a second Scene exists, let players choose in Settings and remember it locally. Each has its own lighting, atmosphere and Stem treatment. Bake static lighting where possible. Background sound has its own switch in Settings. A light room reverb switch is still to come. Mix reverb alongside the direct piano signal so the attack stays immediate. Tune the room effect without overwhelming the chosen Soundfont.
 
 A winter or snow Scene is required. The brainstorm also explores sakura hills, underground spaces, a moon vista, a pavilion, forest, brutalism and a jazz lounge. Choose and prototype each Scene separately. The other Scenes and their visual designs remain open.
 
 #### Infinite Horizon
 
-A painted twilight sky over still water, with a low sun, a cherry tree and the piano. Open it with `?scene=horizon` until Scenes can be chosen in the app. Dragging up tilts the view past the horizon to the sky overhead.
+A painted twilight sky over still water, with a low sun, a cherry tree and the piano. Dragging up tilts the view past the horizon to the sky overhead.
 
 - **Sky.** Six painted cube faces in `public/horizon/`, made from generated images, with faint wisps drifting over them. To regenerate, put the five source paintings in `assets/infinite-horizon/cube/` as `0.png` to `4.png` and run `node tools/prepare-horizon.mjs` with ffmpeg on PATH. The faces download about 1.14 MB.
 - **Water.** A second camera draws the reflected piano, figure, tree and Stems. Each note sends a faint ring through the reflection, and the water is still otherwise.

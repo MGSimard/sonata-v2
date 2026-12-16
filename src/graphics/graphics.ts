@@ -1,7 +1,7 @@
 import type { PlayingEvent } from "../engine/engine"
 import type { Moment } from "../audio/ambience"
 import type { Ears } from "../audio/hearing"
-import { HORIZON_CAMERA, START_CAMERA, enterFirstPerson, firstPersonView, followPointers, orbitView } from "./camera"
+import { START_CAMERA, enterFirstPerson, firstPersonView, followPointers, orbitView } from "./camera"
 import type { CameraPlace, FromWorker, GraphicsReadout, Quality, ToWorker } from "./protocol"
 import GraphicsWorker from "./worker?worker"
 
@@ -22,10 +22,7 @@ export class Graphics {
 
   #container: HTMLElement
   #quality: Quality
-  // Until Scenes can be chosen in the app, `?scene=horizon` opens Infinite Horizon.
-  readonly horizon = new URLSearchParams(location.search).get("scene") === "horizon"
-  #start = this.horizon ? HORIZON_CAMERA : START_CAMERA
-  #camera = this.#start
+  #camera = START_CAMERA
   #measuring = false
   #covered = 0
   // Replay physical holds with their original timestamps when quality replaces the worker.
@@ -47,7 +44,7 @@ export class Graphics {
     const canvas = document.createElement("canvas")
     this.#canvas = canvas
     this.#container.append(canvas)
-    this.#stopFollowing = followPointers(canvas, (update) => this.#moveCamera(update), this.horizon)
+    this.#stopFollowing = followPointers(canvas, (update) => this.#moveCamera(update))
 
     const offscreen = canvas.transferControlToOffscreen()
     this.#worker = new GraphicsWorker()
@@ -60,8 +57,7 @@ export class Graphics {
     }
     this.#post(
       {
-        type: "init", horizon: this.horizon, canvas: offscreen, quality: this.#quality,
-        camera: this.#camera, size: this.#size(),
+        type: "init", canvas: offscreen, quality: this.#quality, camera: this.#camera, size: this.#size(),
       },
       [offscreen],
     )
@@ -110,7 +106,7 @@ export class Graphics {
   }
 
   setFirstPerson(firstPerson: boolean) {
-    this.#moveCamera((camera) => (firstPerson ? enterFirstPerson(camera) : this.#start))
+    this.#moveCamera((camera) => (firstPerson ? enterFirstPerson(camera) : START_CAMERA))
   }
 
   #end() {

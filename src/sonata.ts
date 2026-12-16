@@ -28,12 +28,11 @@ export function createSonata() {
   container.className = "scene"
   const graphics = new Graphics(container, current.quality)
 
-  const ambience = graphics.horizon ? audio.ambience() : undefined
-  if (ambience) {
-    ambience.move(graphics.ears())
-    graphics.onMove = (ears) => ambience.move(ears)
-    graphics.onMoment = (moment) => ambience.handle(moment)
-  }
+  const ambience = audio.ambience()
+  ambience.setOn(current.ambience)
+  ambience.move(graphics.ears())
+  graphics.onMove = (ears) => ambience.move(ears)
+  graphics.onMoment = (moment) => ambience.handle(moment)
 
   const [settings, setSettings] = createSignal(current)
   const [stage, setStage] = createSignal<Stage>("loading")
@@ -58,7 +57,7 @@ export function createSonata() {
   engine.on((event) => audio.handle(event))
   engine.on((event) => graphics.handle(event))
   engine.on((event) => {
-    if (event.type === "start") ambience?.play(440 * 2 ** ((event.note - 69) / 12))
+    if (event.type === "start") ambience.play(440 * 2 ** ((event.note - 69) / 12))
   })
   engine.on((event) => {
     if (event.type === "settings") change(event.change)
@@ -70,6 +69,7 @@ export function createSonata() {
     current = { ...current, ...update }
     engine.configure(update satisfies Partial<PlayingSettings>)
     if (current.volume !== before.volume) audio.setVolume(current.volume)
+    if (current.ambience !== before.ambience) ambience.setOn(current.ambience)
     if (current.quality !== before.quality) {
       setSceneLoading(true)
       setSceneFailed(false)
@@ -163,7 +163,7 @@ export function createSonata() {
   async function play({ fullscreen }: { fullscreen: boolean }) {
     // Both need the click itself, so fullscreen can't wait for sound to start.
     void audio.unlock()
-    ambience?.start()
+    ambience.start()
     if (fullscreen) await enterFullscreen().catch(() => {})
     setStage("playing")
     playing = true

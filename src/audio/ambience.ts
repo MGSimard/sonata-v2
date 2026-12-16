@@ -47,6 +47,8 @@ interface Sound { at: number; rate: number; gain: number; pan?: number; dark?: n
 export class Ambience {
   #context: BaseAudioContext
   #out: GainNode
+  /** The player's own switch. */
+  #switch: { gain: GainNode; to: AudioNode; on: boolean }
   /** Everything but the awakening. It holds its breath just before the tree ignites. */
   #world: { near: GainNode; far: GainNode }
   #layers = {} as Record<Layer, GainNode>
@@ -75,7 +77,8 @@ export class Ambience {
   constructor(context: BaseAudioContext, output: AudioNode) {
     this.#context = context
     this.#out = new GainNode(context, { gain: 0 })
-    this.#out.connect(output)
+    this.#switch = { gain: new GainNode(context, { gain: 0 }), to: output, on: false }
+    this.#out.connect(this.#switch.gain)
     // One echo serves everything, because it costs more than all the rest together.
     const space = new ConvolverNode(context, { buffer: openSpace(context), disableNormalization: true })
     space.connect(this.#out)
@@ -128,12 +131,29 @@ export class Ambience {
     this.#started = true
     const now = this.#context.currentTime
     this.#out.gain.setValueAtTime(0, now).linearRampToValueAtTime(0.4, now + ARRIVAL * 0.6).linearRampToValueAtTime(1, now + ARRIVAL * 1.6)
-    this.#nextGust = now + 14
+    this.#settle(now)
+    this.update()
+    if (this.#context instanceof AudioContext) setInterval(() => this.update(), EVERY)
+  }
+
+  /** While off, it is left out of the sound graph and costs nothing. */
+  setOn(on: boolean) {
+    const now = this.#context.currentTime, { gain, to } = this.#switch
+    if (on === this.#switch.on) return
+    this.#switch.on = on
+    gain.gain.cancelScheduledValues(now).setTargetAtTime(on ? 1 : 0, now, on ? 0.8 : 0.25)
+    if (on) {
+      gain.connect(to)
+      this.#hush(1, now, 0.1)
+      this.#settle(now)
+    } else setTimeout(() => this.#switch.on || gain.disconnect(), 2000)
+  }
+
+  #settle(now: number) {
     this.#nextStir = now + 1
     this.#nextRipple = now + 4.5
     this.#nextDrop = now + 11
-    this.update()
-    if (this.#context instanceof AudioContext) setInterval(() => this.update(), EVERY)
+    this.#nextGust = now + 14
   }
 
   /** Where the player's eye is now. */
@@ -154,6 +174,7 @@ export class Ambience {
 
   /** Schedules what comes next. Runs a few times a second. */
   update() {
+    if (!this.#switch.on) return
     const now = this.#context.currentTime, until = now + AHEAD
     const { y } = this.#ears
     const toTree = hear(this.#ears, ...TREE, 8)
@@ -263,11 +284,12 @@ export class Ambience {
 
   handle(moment: Moment) {
     if (!this.#started) return
+    if (moment.kind === "wake" || moment.kind === "dawn") this.#night = moment.kind === "wake"
+    if (!this.#switch.on) return
     const now = this.#context.currentTime
     if (moment.kind === "fuse") this.#holdBreath(now)
     else if (moment.kind === "wake") this.#awaken(now)
     else if (moment.kind === "dawn") {
-      this.#night = false
       this.#hush(1, now, 1.5)
       this.#breathe(now + 1, 0.8)
     } else if (moment.kind === "surface") this.#surface(now, moment)
@@ -287,7 +309,6 @@ export class Ambience {
   }
 
   #awaken(now: number) {
-    this.#night = true
     this.#hush(1, now + 4, 2.5)
     const context = this.#context, tree = hear(this.#ears, ...TREE, 14)
 

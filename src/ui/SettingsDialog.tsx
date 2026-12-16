@@ -106,6 +106,12 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
           </Field>
 
           <label class="switch-row">
+            Background sound
+            <Switch checked={settings().ambience} onCheckedChange={(ambience) => props.sonata.change({ ambience })}>
+              <SwitchThumb />
+            </Switch>
+          </label>
+          <label class="switch-row">
             Show the overlay piano
             <Switch checked={settings().overlay} onCheckedChange={(overlay) => props.sonata.change({ overlay })}>
               <SwitchThumb />
