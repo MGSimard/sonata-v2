@@ -3,6 +3,7 @@ import {
   InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, RawShaderMaterial, type Texture,
 } from "three"
 import { ATMOSPHERE } from "./atmosphere"
+import { SLOPE_RANGE, barkTexture } from "./bark"
 import { blossomTexture } from "./blossom"
 import type { Quality } from "./protocol"
 import { growSakura } from "./sakura-shape"
@@ -47,7 +48,7 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
   wood.setAttribute("shelter", new Float32BufferAttribute(shape.wood.shelter, 1))
   wood.setIndex(shape.wood.index)
   tree.add(new Mesh(wood, new RawShaderMaterial({
-    glslVersion: GLSL3, side: DoubleSide, uniforms: shared,
+    glslVersion: GLSL3, side: DoubleSide, uniforms: { ...shared, barkSurface: { value: barkTexture() } },
     vertexShader: `${HEAD}
       in vec3 position, normal, grain;
       in float shelter;
@@ -69,7 +70,7 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
     fragmentShader: `
       precision highp float;
       uniform vec3 cameraPosition;
-      uniform sampler2D windNoise;
+      uniform sampler2D barkSurface;
       uniform float time;
       in vec3 world, local, facing, bark;
       in float visibility, open;
@@ -79,28 +80,33 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
         float mask = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584))));
         if (mask >= visibility || world.y < 0.) discard;
         vec3 n = normalize(facing);
-        // Long, broken furrows follow the limb. They are deepest on the trunk.
-        vec2 uv = vec2(bark.x * max(1., floor(bark.z * 16.)), bark.y * .13);
-        float plate = texture(windNoise, uv * vec2(2., 1.3)).r, fine = texture(windNoise, uv * vec2(4., 5.) + .3).g;
-        float furrow = min(1., abs(plate - .5) * 4.2) * .62 + fine * .38;
-        furrow = mix(furrow, texture(windNoise, uv * vec2(9., 4.) + .7).r * 1.1, .45 * smoothstep(1.8, .3, local.y));
-        float depth = smoothstep(.015, .2, bark.z);
-        float crack = smoothstep(.50, .22, furrow) * depth;
-        vec3 px = dFdx(world), py = dFdy(world);
-        float area = dot(cross(px, py), n);
-        vec3 slope = (dFdx(furrow) * cross(py, n) + dFdy(furrow) * cross(n, px)) * sign(area) / max(abs(area), 1e-7);
-        vec3 push = slope * .085 * depth;
-        n = normalize(n - push / max(1., length(push) * .9));
+        // Keep the bark one size on every limb: blend the two nearest whole numbers of repeats around it.
+        float octave = max(0., log2(6.2832 * bark.z / .85)), whole = floor(octave);
+        vec2 turned = vec2(bark.x, bark.y / 1.9);
+        vec2 tx = dFdx(turned), ty = dFdy(turned), around = vec2(exp2(whole), 1.), twice = vec2(2., 1.) * around;
+        vec4 near = textureGrad(barkSurface, turned * around, tx * around, ty * around);
+        vec4 finer = textureGrad(barkSurface, turned * twice + vec2(0., .37), tx * twice, ty * twice);
+        float blend = smoothstep(.2, .8, octave - whole);
+        vec4 surface = mix(near, finer, blend);
+        vec2 slopes = mix((near.xy - .5) * around, (finer.xy - .5) * twice, blend) * ${SLOPE_RANGE.toFixed(2)};
+        float depth = smoothstep(.012, .16, bark.z), furrow = surface.b;
+        float crack = (1. - surface.a) * depth;
+        // Tilt the normal by the baked slopes, carried onto the limb as a surface gradient.
+        vec3 px = dFdx(world), py = dFdy(world), r1 = cross(py, n), r2 = cross(n, px);
+        float area = dot(px, r1);
+        vec2 gx = tx * sign(area) / max(abs(area), 1e-9), gy = ty * sign(area) / max(abs(area), 1e-9);
+        vec3 push = (slopes.x * (r1 * gx.x + r2 * gy.x) + slopes.y * (r1 * gx.y + r2 * gy.y)) * mix(.010, .034, depth);
+        n = normalize(n - push / max(1., length(push) / 1.6));
         vec3 fromEye = world - cameraPosition, eye = normalize(fromEye);
 
-        vec3 skin = mix(vec3(.060,.034,.040), vec3(.012,.007,.014), crack) * (.75 + .5 * furrow) * .34 * (.12 + .88 * open * open);
+        vec3 skin = mix(vec3(.060,.034,.040), vec3(.012,.007,.014), crack) * (.45 + 1.1 * furrow) * .34 * (.12 + .88 * open * open);
         // The painting is lit from the left, so the trunk is too.
         vec3 light = normalize(vec3(-.98,.05,.03));
         vec3 c = skin * mix(vec3(.10,.09,.30), vec3(.55,.45,1.1), .5 + .5 * n.y);
         // The low sun skims the side that turns toward it.
         c += skin * vec3(5.2,2.1,1.35) * max(dot(n, normalize(light + vec3(0.,.08,0.))), 0.) * 2.94;
         float graze = pow(1. - abs(dot(n, eye)), 3.);
-        c += vec3(1.,.34,.26) * graze * smoothstep(-.3, .6, dot(n, light)) * .5 * open * open;
+        c += vec3(1.,.34,.26) * graze * smoothstep(-.3, .6, dot(n, light)) * .5 * open * open * (1. - .8 * crack);
 
         // Light wells up from under the roots and climbs the furrows.
         float low = max(local.y, 0.), far = length(local.xz);
@@ -108,7 +114,7 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
         float pulse = .85 + .15 * sin(time * .8 - low * 2.6);
         vec3 glow = vec3(1.,.27,.10);
         c += skin * mix(glow, ROSE, smoothstep(0., 1.3, low)) * rising * (2.2 + 9. * max(.25 - n.y, 0.));
-        float vein = pow(1. - open, 2.5) * (.2 + .8 * smoothstep(.6, .2, furrow)) * .8;
+        float vein = pow(1. - open, 2.5) * (.15 + .85 * crack) * .8;
         c += mix(glow * 1.5, ROSE, smoothstep(.1, 1.5, low)) * vein * exp(-low * 1.3) * pulse * 1.15;
         c += glow * 1.7 * exp(-low * 24.) * exp(-max(far - 1.6, 0.) * .5) * pulse;
         color = vec4(atmosphere(toDisplay(c), fromEye), 1.);

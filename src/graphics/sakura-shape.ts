@@ -5,6 +5,7 @@ import type { Quality } from "./protocol"
 // Traced numbers are pixels of the painting, which is 2000 wide.
 
 const TAU = 2 * Math.PI
+const GOLDEN = 2.39996
 /** Thickness of the finest twigs, in metres. */
 const FINEST = .010
 const UP = new Vector3(0, 1, 0)
@@ -96,8 +97,12 @@ export function growSakura(quality: Quality): SakuraShape {
   function skin(rings: Vector3[][], grain: (ring: number) => [along: number, radius: number], open?: (ring: number, side: number) => number) {
     const first = wood.position.length / 3, sides = rings[0]!.length - 1
     const turn = new Vector3(), rise = new Vector3(), out = new Vector3(), middle = new Vector3()
+    // The grain winds slowly around, at the same slant on thick wood and thin.
+    let wound = 0, before = grain(0)[0]
     rings.forEach((ring, i) => {
       const [along, radius] = grain(i)
+      wound += ((along - before) * .10 + .05 * (Math.sin(along * 2.3) - Math.sin(before * 2.3))) / (TAU * Math.max(radius, .05))
+      before = along
       middle.set(0, 0, 0)
       for (let j = 0; j < sides; j++) middle.addScaledVector(ring[j]!, 1 / sides)
       ring.forEach((p, j) => {
@@ -107,7 +112,7 @@ export function growSakura(quality: Quality): SakuraShape {
         if (turn.dot(out.subVectors(p, middle)) < 0) turn.negate()
         wood.position.push(p.x, p.y, p.z)
         wood.normal.push(turn.x, turn.y, turn.z)
-        wood.grain.push(j / sides, along, radius)
+        wood.grain.push(j / sides + wound, along, radius)
         shelter.push(open?.(i, j) ?? 1)
         if (i && j) {
           const b = first + i * (sides + 1) + j, a = b - 1, under = sides + 1
@@ -156,30 +161,58 @@ export function growSakura(quality: Quality): SakuraShape {
   const ridges = Array.from({ length: 11 }, (_, i) => ({
     angle: (i + .38 * jitter()) / 11 * TAU, wide: .17 + .07 * random(), long: .82 + .22 * random(), phase: random() * TAU,
   }))
-  const trunkSides = 260
-  const outline = curve(TRUNK.map(([y, left, right]) => new Vector3(left, y, right)), 8)
+  const trunkSides = 320
+  const outline = curve(TRUNK.map(([y, left, right]) => new Vector3(left, y, right)), 12)
+  const lattice = (x: number, y: number, z: number) => {
+    const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453
+    return n - Math.floor(n)
+  }
+  const cloud = (x: number, y: number, z: number) => {
+    const [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)]
+    const [p, q, r] = [x - i, y - j, z - k].map(t => t * t * (3 - 2 * t)) as [number, number, number]
+    const edge = (b: number, c: number) => mix(lattice(i, j + b, k + c), lattice(i + 1, j + b, k + c), p)
+    return mix(mix(edge(0, 0), edge(1, 0), q), mix(edge(0, 1), edge(1, 1), q), r)
+  }
+  /** Burls and scars of old limbs. The first is the stub on the right of the painted trunk. */
+  const knots: readonly (readonly [angle: number, y: number, size: number, out: number])[] = [
+    [.05, 2.66, .17, .17], [2.5, 1.72, .20, .10], [1.35, 2.15, .16, .10], [1.9, 1.15, .22, .12],
+    [4.2, 2.2, .20, .13], [5.3, 1.5, .22, .12], [.75, 1.45, .18, .09],
+  ]
+  const apart = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
+  /** How far a ridge strays around the trunk at each height. It strays most near the water. */
+  const wander = (y: number, phase: number, spread: number) => .20 * Math.sin(y * 2.1 + phase) + .12 * Math.sin(y * 6.5 + phase) * spread
   const fold = (angle: number, y: number) => {
     const spread = Math.exp(-Math.max(y, 0) / .95)
+    const turn = angle + .30 * y + .16 * Math.sin(y * 1.9 + Math.sin(angle) * 1.2)
     let ridge = 0
     for (const { angle: home, wide, long, phase } of ridges) {
-      const wander = home + .16 * Math.sin(y * 1.7 + phase) * (1 - spread) + .10 * Math.sin(y * 7 + phase) * spread - y * .16
-      const off = Math.atan2(Math.sin(angle - wander), Math.cos(angle - wander))
-      ridge = Math.max(ridge, long * Math.exp(-((off / (wide * (1.25 - .45 * spread))) ** 2)))
+      const off = apart(angle, home + wander(y, phase, spread))
+      ridge = Math.max(ridge, long * Math.exp(-((off / (wide * (1.3 - .45 * spread))) ** 2)))
     }
-    const strands = .022 * Math.sin(angle * 19 + y * 3.1 + 2 * Math.sin(y * 2.3)) + .015 * Math.sin(angle * 37 - y * 4.7)
-    const cord = Math.abs(Math.sin(angle * 8.5 + y * .9 + 1.4 * Math.sin(y * 1.6 + angle * 2)))
-    return 1 - (.10 + .64 * spread) * (1 - ridge) - .07 * (1 - cord) * (.4 + .6 * Math.sin(angle * 2.7 + y * 1.9)) * (1 - .5 * spread) + strands * (1 + spread)
+    // Muscles under the bark, then cords that merge and part, all in a slow twist.
+    const x = Math.cos(turn), z = Math.sin(turn)
+    const muscle = cloud(x * 1.9 + 7, y * .9, z * 1.9)
+    const cord = 1 - Math.abs(2 * cloud(x * 4.2 + 3, y * 1.15 + 5, z * 4.2) - 1)
+    const strand = 1 - Math.abs(2 * cloud(x * 10 + 1, y * 2.4, z * 10 + 9) - 1)
+    let burl = 0
+    for (const [at, high, size, out] of knots) {
+      const off = apart(angle, at) * .5
+      const d = (off * off + (y - high) ** 2) / (size * size)
+      burl += out * (Math.exp(-d) - .55 * Math.exp(-d * 9)) * 2
+    }
+    return 1 - (.10 + .64 * spread) * (1 - ridge) + .20 * (muscle - .5) + .15 * (cord - .6) * (1 + .5 * spread) + .06 * (strand - .6) * (1 + spread) + burl
   }
   let along = 0
   const lengths = outline.map((p, i) => i ? along += p.distanceTo(outline[i - 1]!) * .8 : 0)
-  skin(outline.map(({ x: left, y, z: right }) => Array.from({ length: trunkSides + 1 }, (_, j) => {
+  const folds = outline.map(({ y }) => Array.from({ length: trunkSides }, (_, j) => fold(j / trunkSides * TAU, y)))
+  skin(outline.map(({ x: left, y, z: right }, i) => Array.from({ length: trunkSides + 1 }, (_, j) => {
     const angle = j / trunkSides * TAU, side = Math.cos(angle)
     const reach = mix(left, right, .5 + .5 * side) * (1 - .12 * Math.sin(angle) ** 2)
-    return round(angle, reach * fold(angle, y), y)
-  })), i => [lengths[i]!, .5], (i, j) => {
-    const angle = j / trunkSides * TAU, { y } = outline[i]!
-    const rim = Math.max(fold(angle - .13, y), fold(angle + .13, y), fold(angle - .26, y) * .95, fold(angle + .26, y) * .95)
-    return Math.min(1, Math.max(0, 1 - 3.2 * (rim - fold(angle, y)) / rim))
+    return round(angle, reach * folds[i]![j % trunkSides]!, y)
+  })), i => [lengths[i]!, Math.max(.3, (outline[i]!.x + outline[i]!.z) * .5 * .8)], (i, j) => {
+    const own = folds[i]!, at = (step: number) => own[(j + step + trunkSides) % trunkSides]!
+    const rim = Math.max(at(-7), at(7), at(-13) * .95, at(13) * .95)
+    return Math.min(1, Math.max(0, 1 - 3.2 * (rim - at(0)) / rim))
   })
 
   // Thin roots run on from the ridges, dipping in and out of the water.
@@ -200,19 +233,22 @@ export function growSakura(quality: Quality): SakuraShape {
     }
     if (inside) points.unshift(inside)
     const smooth = curve(points, 5)
-    limb(smooth, smooth.map((_, i) => Math.max(.005, radius * (1 - i / (smooth.length - 1)) ** .8)), 10)
+    limb(smooth, smooth.map((_, i) => Math.max(.005, radius * (1 - i / (smooth.length - 1)) ** .8 * Math.min(1, .25 + i / 7))), 10)
   }
-  for (const { angle, long } of ridges) {
+  for (const { angle: home, long, phase } of ridges) {
+    // Where the wandering ridge meets the water.
+    const angle = home + wander(0, phase, 1)
     const side = .5 + .5 * Math.cos(angle)
     const reach = mix(2.9, 2.2, side) * long * (1 - .12 * Math.sin(angle) ** 2)
-    root(round(angle, reach * .80, .13), angle, 1.5 + 1.3 * random(), .11 + .05 * random(), 1)
+    root(round(angle, reach * .66, .06), angle, 1.9 + 1.3 * random(), .11 + .05 * random(), 1)
   }
 
   const heart = place3(.3, 2.2, 0)
-  interface Joint { at: Vector3; parent: number; radius: number; path: number }
+  /** `most` keeps drawn wood from swelling under the twigs it carries. */
+  interface Joint { at: Vector3; parent: number; radius: number; path: number; most: number }
   const joints: Joint[] = []
-  const join = (at: Vector3, parent: number, radius: number) => {
-    joints.push({ at, parent, radius, path: parent < 0 ? 0 : joints[parent]!.path + at.distanceTo(joints[parent]!.at) })
+  const join = (at: Vector3, parent: number, radius: number, most = 1) => {
+    joints.push({ at, parent, radius, most, path: parent < 0 ? 0 : joints[parent]!.path + at.distanceTo(joints[parent]!.at) })
     return joints.length - 1
   }
 
@@ -241,6 +277,23 @@ export function growSakura(quality: Quality): SakuraShape {
   }
 
   const base = join(place3(0, 2.6, 0), -1, .3)
+  /** A curling branch that tapers to a twig, with smaller ones parting from it. */
+  function sprout(from: Vector3, parent: number, ahead: Vector3, sideways: Vector3, long: number, radius: number, forks: number) {
+    const reach = (forward: number, aside: number) => from.clone().addScaledVector(ahead, forward * long).addScaledVector(sideways, aside * long)
+    const points = [from, reach(.24, .07), reach(.46, .24), reach(.62, .50), reach(.70, .80)]
+    points.forEach((p, i) => { if (i) p.add(scatter(.045 * i * Math.min(1, long))) })
+    for (let i = 1; i < points.length; i++) for (let k = 0; k < 6 && depth(points[i]!) < .12; k++) points[i]!.lerp(points[i - 1]!, .3)
+    const line = curve(points, 4)
+    let last = parent
+    line.slice(1).forEach((p, i) => {
+      const t = (i + 1) / (line.length - 1), thick = Math.max(FINEST, radius * (1 - t) ** 1.1)
+      last = join(p, last, thick, thick * 1.25 + .003)
+      if (!forks || (i !== 4 && i !== 8)) return
+      const on = p.clone().sub(line[i]!).normalize()
+      const away = sideways.clone().multiplyScalar(i === 4 ? -.7 : .5).addScaledVector(on.clone().cross(sideways), jitter()).normalize()
+      sprout(p, last, on, away, long * (.55 - .1 * t), thick * .7, forks - 1)
+    })
+  }
   const traced: Vector3[] = [], shown: { p: Vector3; wide: number }[] = []
   /** Whether blossom here would hide a main bough from the opening view. */
   const hides = (p: Vector3, near: number) => {
@@ -256,24 +309,22 @@ export function growSakura(quality: Quality): SakuraShape {
     points.forEach((p, i) => {
       const t = i / (points.length - 1)
       p.add(scatter(.035 * Math.min(1, t * 4)))
-      parent = join(p, parent, radius * (1 - t) ** 1.15 + .012)
+      const thick = radius * (1 - t) ** 1.25 + .012
+      parent = join(p, parent, thick, thick * 1.12)
       if (t < .62) traced.push(p)
       if (t < .86 && Math.abs(toward) < 1.7) shown.push({ p, wide: 1 - t })
-      // Side branches fork off in pairs and bow outward.
-      if (t < .28 || t > .92 || i % 3) return
+      // Side branches leave along the bough, then curl away and thin out into the blossom.
+      if (t < .24 || t > .94 || (i + Math.round(radius * 100)) % 3) return
       const ahead = (points[i + 1] ?? p).clone().sub(points[i - 1]!).normalize()
-      const spin = random() * TAU
-      const sideways = ahead.clone().cross(UP).normalize().multiplyScalar(Math.cos(spin)).addScaledVector(UP, .35 + .75 * Math.abs(Math.sin(spin)))
-      const long = 1.1 + 1.1 * random()
-      const end = p.clone().addScaledVector(ahead, long * .75).addScaledVector(sideways, long * .75)
-      for (let shrink = 0; shrink < 8 && depth(end) < .3; shrink++) end.lerp(p, .25)
-      const bend = p.clone().lerp(end, .5).addScaledVector(sideways, .12).add(scatter(.1))
-      let last = parent
-      const branch = curve([p, bend, end], 5).slice(1)
-      branch.forEach((q, k) => { last = join(q, last, radius * .40 * (1 - t * .5) * (1 - (k + 1) / branch.length) ** .8 + .01) })
+      const flat = ahead.clone().cross(UP).normalize()
+      const spin = i * GOLDEN + random() * 1.2
+      const sideways = flat.multiplyScalar(Math.cos(spin)).addScaledVector(UP, .25 + .7 * Math.sin(spin)).normalize()
+      sprout(p, parent, ahead, sideways, 1.3 + 1.2 * random(), radius * .46 * (1 - t * .55), 2)
     })
   }
 
+  // Start the crown from a fixed seed, so reshaping the wood leaves the blossom where it is.
+  state = 1863114084
   // Twig tips crowd the surface. Tufts break the outline and tassels hang from the rim.
   const tips: { at: Vector3; off: number }[] = []
   const cell = .24, seats = new Map<string, Vector3[]>()
@@ -352,7 +403,7 @@ export function growSakura(quality: Quality): SakuraShape {
   for (let i = joints.length - 1; i > 0; i--) {
     const joint = joints[i]!
     const own = children[i]!.length ? Math.min(.16, load[i]! ** (1 / 2.5)) : FINEST
-    joint.radius = Math.max(joint.radius, own)
+    joint.radius = Math.min(joint.most, Math.max(joint.radius, own))
     load[joint.parent]! += own ** 2.5
     children[joint.parent]!.push(i)
   }
@@ -426,7 +477,7 @@ export function growSakura(quality: Quality): SakuraShape {
       const p = tip.clone().lerp(before, Math.max(0, random() * 1.15 - .25)).add(scatter(.17))
       // Blossom sits just behind its twig, which leaves the twig drawn over it.
       p.addScaledVector(outward, deep < .25 ? 0 : -.09)
-      if (bare.some(({ at, radius }) => at.distanceToSquared(p) < (radius + .13) ** 2)) continue
+      if (bare.some(({ at, radius }) => at.distanceToSquared(p) < (radius * 2.2 + .04) ** 2)) continue
       if (hides(p, .23)) continue
       const out = outward.clone().add(scatter(.8)).normalize()
       const size = (.115 + .065 * random()) * Math.sqrt(11 / each)
