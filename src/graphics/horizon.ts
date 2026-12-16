@@ -3,6 +3,7 @@ import {
   RawShaderMaterial, type Texture, WebGLRenderTarget, type Scene, type WebGLRenderer,
 } from "three"
 import { LIGHT } from "./atmosphere"
+import { SAKURA } from "./cherry-tree"
 
 // Draw sky and ground together at the far plane. Only the foreground needs
 // another camera pass. Its transparent pixels reveal the reflected sky.
@@ -70,6 +71,22 @@ export class Horizon {
           return mix(vec3(.047,.063,.096), vec3(.105,.062,.066), warmth * warmth)
             * veil * smoothstep(.06, .22, dir.y);
         }
+        // Light pours from the sakura's roots and runs outward through the water.
+        vec3 rootlight(vec2 p) {
+          vec2 q = p - vec2(${SAKURA.join(",")});
+          float far = max(length(q), .3), turn = atan(q.y, q.x) / 6.2832, outward = log(far);
+          // Follow the pixel's true footprint, so the seam behind the tree stays invisible.
+          vec2 dx = dFdx(p), dy = dFdy(p), fit = vec2(4. / 6.2832, .22);
+          vec2 gx = vec2(q.x * dx.y - q.y * dx.x, dot(q, dx)) / (far * far) * fit;
+          vec2 gy = vec2(q.x * dy.y - q.y * dy.x, dot(q, dy)) / (far * far) * fit;
+          float slow = textureGrad(windNoise, vec2(turn * 2., outward * .3 - time * .012), gx, gy).g;
+          float run = textureGrad(windNoise, vec2(turn * 4., outward * .22 - time * .022 + slow * .12), gx, gy).r;
+          float streams = smoothstep(.42, .72, run);
+          float pool = exp(-max(far - 1.2, 0.) * .46);
+          vec3 tint = mix(vec3(1.,.50,.19), vec3(1.,.16,.25), smoothstep(1.2, 4., far));
+          tint = mix(tint, vec3(.50,.14,.62), smoothstep(3.5, 8., far));
+          return tint * (pool * (.35 + 1.5 * streams) + .42 * streams * exp(-far * .21));
+        }
         void main() {
           vec3 d = normalize(ray);
           float elevation = abs(d.y);
@@ -98,6 +115,8 @@ export class Horizon {
             // At grazing angles the mirror meets the sky at full brightness.
             float depth = smoothstep(0., .25, elevation);
             c = mix(c, c * vec3(.82,.84,.91) + vec3(.042,.04,.064), depth);
+            vec2 water = cameraPosition.xz + d.xz * cameraPosition.y / max(.002, elevation);
+            c = toDisplay(toLight(c) + rootlight(water));
           }
           // Alpha tells the glare pass what is an object rather than sky.
           color = vec4(c, solid);

@@ -1,0 +1,86 @@
+# Infinite Horizon: creative direction
+
+The owner's direction for the next rounds. Work in this order: the tree first, then the notes once the tree is approved.
+
+## Verdict on the crystal Stems
+
+- **Keep the disintegration.** The owner called it extremely good. It is the way a released Stem burns away in a ragged, glowing edge and breaks into curling sparks and petals. See `dissolved` and the `burn` edge in the body shader, and the third group of sparks ("Set free as the crystal comes apart"), in `src/graphics/crystals.ts`.
+- **Drop the crystals.** The surface is still water, not glass, diamond or crystal, so a hard mineral does not belong here.
+
+## 1. The sakura tree
+
+The tree becomes far more important, almost the origin of this world. Reference: `assets/infinite-horizon/08-sakura.png`.
+
+What the reference shows:
+
+- A huge, wide crown that dominates the picture, on a thick, old trunk that flares into spreading roots.
+- Dense blossom: white-gold where the sun hits, hot pink behind that, deep mauve in the shade, with dark branches showing through.
+- Small lights glowing inside the crown, like embers among the flowers.
+- Light pouring from the roots into the water and reflecting there.
+- Petals at every depth: a fine drift in the distance, and a few large, blurred ones close to the eye.
+
+Falling petals become part of the ambience, alongside the glowing motes that already rise. Petals fall while light climbs.
+
+**The owner chose the Arc tree.** It is traced from the reference: one sweeping arc, peaked right of the trunk and low on the left, never a flat top. Its outlines are in `src/graphics/sakura-shape.ts`, its materials in `src/graphics/cherry-tree.ts` and the petals in `src/graphics/petals.ts`.
+
+**Shading is deferred.** The shaded side of the crown is lighter and more purple than the reference. The owner will decide on shading for the whole Scene later, so leave it alone until then.
+
+`node assets/infinite-horizon/overlay.mjs <name>` draws the tree flat-on over the reference, with the dev server running.
+
+## 2. The notes
+
+The text below is a recommendation the owner brought in. Read it for its intent: wonder, creativity, a little delusion. Protect that ahead of technical tidiness, and let the imagery lead before choosing a technique.
+
+> Not every note needs to produce a dramatic effect. Some should be subtle, while others can be more visually prominent.
+>
+> **Environmental interaction**
+>
+> The music should feel as though it belongs to the environment and can influence it.
+>
+> Consider how the manifestations might:
+>
+> - Drift between the branches of nearby trees.
+> - Illuminate flowers as they pass.
+> - Create luminous ripples when reaching water.
+> - Become tiny stars as they ascend into the sky.
+> - Gently disturb floating dust, mist, leaves, or other environmental elements.
+> - Leave behind temporary traces of light that gradually disappear.
+>
+> These interactions should feel magical, delicate, and natural.
+>
+> **Larger visual phenomena**
+>
+> Occasionally, music should produce something more spectacular than individual floating manifestations.
+>
+> A sequence of notes might create a beautiful flowing ribbon of light. A chord might produce several expanding translucent waves. A sustained musical passage might cause an entire portion of the environment to glow.
+>
+> These larger effects should be relatively rare, making them feel special rather than constant.
+>
+> **Overall aesthetic**
+>
+> The visual language should be ethereal, dreamlike, elegant, and fantastical.
+>
+> Favor:
+>
+> - Soft, luminous colors.
+> - Translucent forms.
+> - Delicate particle effects.
+> - Organic, flowing movement.
+> - Subtle glowing edges.
+> - Beautiful depth and atmospheric integration.
+> - A balance between intricate details and visual simplicity.
+>
+> Avoid repetitive crystal formations, generic particle explosions, rigid geometric arrangements, and continuous streams of identical objects.
+>
+> The central artistic principle: Music should feel as though it is bringing the environment to life. Individual notes should be visible as small, beautiful events, while the collective performance occasionally transforms the surrounding world into something extraordinary.
+
+The owner has also said that a Stem need not be a stem at all: it can be an entirely different idea, start anywhere, and act on the environment itself. General references for Stems and their particles are in `assets/infinite-horizon/stem-refs/`. `01.png` is about the particles only.
+
+**Open question for the owner when this starts:** should a note still show how long its key was held, and should low notes still sit left and high notes right? The glossary and the earlier brief say so, but this direction may outgrow both.
+
+## What the crystal round taught us
+
+- The sky is bright, so translucent light added over it turns white however it is tinted. Cover part of the sky with the colour first, and keep white for small hot points. The glare pass was not the cause.
+- Tiny sharp dots that share a curling path look like the references. Soft round ones look like generic blobs.
+
+`node assets/infinite-horizon/stems.mjs stems/<name> [shot,shot]` renders fixed test shots into `assets/infinite-horizon/stems/`, with the dev server running. The `assets/` folder is ignored by Git and exists only on the owner's machine.

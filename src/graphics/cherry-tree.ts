@@ -1,158 +1,265 @@
 import {
-  BufferGeometry, type CubeTexture, DoubleSide, Float32BufferAttribute, GLSL3, Mesh, RawShaderMaterial, Vector3,
+  AddEquation, BufferGeometry, type CubeTexture, CustomBlending, DoubleSide, Float32BufferAttribute, GLSL3, Group,
+  InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, RawShaderMaterial, type Texture,
 } from "three"
 import { ATMOSPHERE } from "./atmosphere"
+import { blossomTexture } from "./blossom"
+import type { Quality } from "./protocol"
+import { growSakura } from "./sakura-shape"
 
-// Build one mesh in metres. The same branches and petals are visible to
-// the orbit camera and its reflection, including from underneath the crown.
-export function cherryTree(environment: CubeTexture) {
-  let state = 1031
-  const random = () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    return state / 4294967296
-  }
-  const jitter = () => random() * 2 - 1
-  const tau = 2 * Math.PI
-  const radial = (angle: number, radius: number, y: number) =>
-    new Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius)
-  const positions: number[] = []
-  const tones: number[] = []
-  const indices: number[] = []
-  const vertex = (v: Vector3, tone: number) => {
-    positions.push(v.x, v.y, v.z)
-    tones.push(tone)
-  }
+/** Where the sakura stands on the water. */
+export const SAKURA = [-1.6, -10] as const
 
-  // Each slightly bent limb tapers through a series of connected rings.
-  function limb(points: Vector3[], radii: number[], sides = 6) {
-    let axis = new Vector3(1, 0, 0)
-    points.forEach((p, i) => {
-      const tangent = (points[i+1] ?? p).clone().sub(points[i-1] ?? p).normalize()
-      const across = tangent.clone().cross(axis).normalize()
-      axis = across.clone().cross(tangent).normalize()
-      const first = tones.length
-      for (let j = 0; j < sides; j++) {
-        const angle = tau*j/sides
-        const normal = axis.clone().multiplyScalar(Math.cos(angle)).addScaledVector(across, Math.sin(angle))
-        vertex(p.clone().addScaledVector(normal, radii[i]!), -1 + .25*normal.x + .1*normal.z)
-        if (i) {
-          const a = first+j, b = first+(j+1)%sides
-          indices.push(a-sides,b-sides,b, a-sides,b,a)
-        }
-      }
-    })
-  }
+interface Shared { environment: CubeTexture; clock: { value: number }; noise: Texture }
 
-  // Small, irregular diamonds catch the light in groups at twig tips.
-  function spray(center: Vector3, size: number) {
-    const shade = .32 + .15*(center.y-3.4) - .08*center.x - .055*center.z + .12*jitter()
-    for (let i = 0; i < 62; i++) {
-      const offset = radial(tau*random(), Math.sqrt(random()), jitter()*.68)
-      const p = center.clone().addScaledVector(offset, size)
-      const angle = tau*random()
-      const length = size*(.12+.17*random())
-      const u = radial(angle,length,length*jitter())
-      const v = radial(angle+1.57,length*.65,length*jitter()*.63)
-      const tone = Math.min(1, Math.max(.01, shade + .13*jitter() + .16*offset.y + (random()<.06 ? .23 : 0)))
-      const a = tones.length
-      vertex(p.clone().add(u), tone)
-      vertex(p.clone().add(v), tone*.89)
-      vertex(p.clone().addScaledVector(u,-.72), tone*.78)
-      vertex(p.addScaledVector(v,-.8), tone)
-      indices.push(a,a+1,a+2, a,a+2,a+3)
-    }
-  }
+const HEAD = `
+precision highp float;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
+uniform vec3 cameraPosition;
+uniform float time;
+// Open a window where the crown would hide the piano or wrap around the eye.
+// The camera below the mirror uses the same one.
+float cleared(vec3 world, float from, float to) {
+  vec3 eye = vec3(cameraPosition.x, abs(cameraPosition.y), cameraPosition.z);
+  vec3 target = vec3(0., .9, -.6), path = eye - target;
+  float t = clamp(dot(world - target, path) / dot(path, path), 0., 1.);
+  return smoothstep(from, to, length(world - target - t * path) + (1. - smoothstep(0., .12, t)) * 3.);
+}
+vec3 breeze(vec3 p, float loose) {
+  float gust = .6 + .4 * sin(time * .23 + p.x * .12);
+  return vec3(sin(time * .7 + p.x * .5 + p.y * .3), .45 * sin(time * .9 + p.z * .7), cos(time * .6 + p.z * .45)) * loose * gust;
+}`
 
-  const fork = new Vector3(.045,1.27,.02)
-  const core = new Vector3(-.12,1.88,.09)
-  const leader = new Vector3(.13,2.65,.05)
-  limb([new Vector3(), new Vector3(-.018,.17,.015), new Vector3(.01,.52,.06),
-    new Vector3(.07,1.01,.025), fork,core,leader], [.203,.154,.116,.105,.11,.083,.04], 12)
+const FIRE = `
+// Light from the roots, going from white-gold at the source to rose.
+const vec3 GOLD = vec3(1.,.50,.19), ROSE = vec3(1.,.16,.25);`
 
-  // Low spreading boughs, a staggered middle tier and a few tall leaders.
-  for (let i = 0; i < 17; i++) {
-    const angle = i * 2.39996
-    const tier = i < 8 ? 0 : i < 14 ? 1 : 2
-    const spread = [1.64,1.22,.53][tier]! + jitter()*.19
-    const height = [2.86,3.69,4.34][tier]! + jitter()*.37
-    const base = tier === 0 ? fork.clone().lerp(core, (i*3%8)*.11)
-      : core.clone().lerp(leader, (i*5%9)*.12)
-    const elbow = radial(angle+.34*jitter(),spread*.46,base.y + (height-base.y)*.48+.13*jitter())
-    const tip = radial(angle,spread,height)
-    const join = elbow.clone().lerp(tip,.55).add(radial(angle+.7,.12,.06*jitter()))
-    const crook = base.clone().lerp(elbow,.48).add(radial(angle+.8,.12,.025))
-    limb([base,crook,elbow,join,tip],[.054,.048,.034,.022,.009],8)
-    for (let j = 0; j < 6; j++) {
-      const az = angle + j*tau/6 + jitter()*.31
-      const end = tip.clone().add(radial(az,.26+random()*.3,.13+jitter()*.34))
-      const start = j%2 ? join : tip
-      const bend = start.clone().lerp(end,.58).add(radial(az,.08,-.05))
-      limb([start,bend,end],[.021,.013,.005])
-      for (let k = 0; k < 5; k++) {
-        const bud = end.clone().add(radial(az+k*tau/5,.12+random()*.23,.21*jitter()))
-        limb([k%2 ? end : bend,bud],[.009,.002],4)
-        spray(bud,.19+.17*random())
-      }
-    }
-  }
+export function cherryTree({ environment, clock, noise }: Shared, quality: Quality) {
+  const shape = growSakura(quality)
+  const tree = new Group()
+  tree.position.set(SAKURA[0], 0, SAKURA[1])
+  const shared = { environment: { value: environment }, time: clock, windNoise: { value: noise } }
 
-  const geometry = new BufferGeometry()
-  geometry.setAttribute("position", new Float32BufferAttribute(positions,3))
-  geometry.setAttribute("tone", new Float32BufferAttribute(tones,1))
-  geometry.setIndex(indices)
-  const tree = new Mesh(geometry, new RawShaderMaterial({
-    glslVersion: GLSL3,
-    side: DoubleSide,
-    uniforms: { environment: { value: environment } },
-    vertexShader: `
-      precision highp float;
-      uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
-      uniform vec3 cameraPosition;
-      in vec3 position;
-      in float tone;
-      out float light;
-      out vec3 world;
-      flat out float visibility;
-      void main(){
-        // Clear the sightline when the orbit crosses behind the tree.
-        // Use the same clearance for the camera below the mirror.
-        vec3 eye = vec3(cameraPosition.x,abs(cameraPosition.y),cameraPosition.z);
-        vec3 target = vec3(0.,.8,-.8);
-        vec3 path = eye - target;
-        vec3 crown = modelMatrix[3].xyz + vec3(0.,3.,0.);
-        float t = clamp(dot(crown-target,path)/dot(path,path),0.,1.);
-        visibility = smoothstep(3.25,4.25,length(crown-target-t*path));
-        world = (modelMatrix * vec4(position,1.)).xyz;
-        light = tone;
-        gl_Position = projectionMatrix * viewMatrix * vec4(world,1.);
+  const wood = new BufferGeometry()
+  wood.setAttribute("position", new Float32BufferAttribute(shape.wood.position, 3))
+  wood.setAttribute("normal", new Float32BufferAttribute(shape.wood.normal, 3))
+  wood.setAttribute("grain", new Float32BufferAttribute(shape.wood.grain, 3))
+  wood.setAttribute("shelter", new Float32BufferAttribute(shape.wood.shelter, 1))
+  wood.setIndex(shape.wood.index)
+  tree.add(new Mesh(wood, new RawShaderMaterial({
+    glslVersion: GLSL3, side: DoubleSide, uniforms: shared,
+    vertexShader: `${HEAD}
+      in vec3 position, normal, grain;
+      in float shelter;
+      out float open;
+      out vec3 world, local, facing, bark;
+      out float visibility;
+      void main() {
+        local = position; facing = normal; bark = grain; open = shelter;
+        world = (modelMatrix * vec4(position, 1.)).xyz;
+        world += breeze(world, .028 * smoothstep(1.8, 6., length(position.xz)));
+        // Roots lie too low to hide the piano.
+        visibility = max(cleared(world, .9, 1.9), smoothstep(1.3, 1., world.y));
+        // Draw fine twigs over the blossom just in front of them.
+        vec4 seen = viewMatrix * vec4(world, 1.);
+        gl_Position = projectionMatrix * seen;
+        vec4 nearer = projectionMatrix * (seen + vec4(0., 0., .30 * smoothstep(.06, .02, grain.z), 0.));
+        gl_Position.z = nearer.z / nearer.w * gl_Position.w;
       }`,
     fragmentShader: `
       precision highp float;
       uniform vec3 cameraPosition;
-      in vec3 world;
-      in float light;
-      flat in float visibility;
+      uniform sampler2D windNoise;
+      uniform float time;
+      in vec3 world, local, facing, bark;
+      in float visibility, open;
       out vec4 color;
-      ${ATMOSPHERE}
-      // Linear light: twilight blue in the shade, sunset on the lit side.
-      vec3 bark(float l) { return vec3(.085,.042,.040) * mix(vec3(.16,.17,.38),vec3(1.15,.82,.80),smoothstep(.65,1.35,l)); }
-      vec3 blossom(float l) {
-        vec3 shade = mix(vec3(.016,.010,.045),vec3(.23,.050,.135),smoothstep(0.,.55,l));
-        return mix(shade,vec3(1.,.43,.47),smoothstep(.36,1.,l));
-      }
-      void main(){
-        // Share a coverage mask across all leaves so their overlap doesn't
-        // make the centre of the crown opaque during the transition.
-        float mask = fract(52.982 * fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-        if (mask >= visibility) discard;
+      ${ATMOSPHERE} ${FIRE}
+      void main() {
+        float mask = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584))));
+        if (mask >= visibility || world.y < 0.) discard;
+        vec3 n = normalize(facing);
+        // Long, broken furrows follow the limb. They are deepest on the trunk.
+        vec2 uv = vec2(bark.x * max(1., floor(bark.z * 16.)), bark.y * .13);
+        float plate = texture(windNoise, uv * vec2(2., 1.3)).r, fine = texture(windNoise, uv * vec2(4., 5.) + .3).g;
+        float furrow = min(1., abs(plate - .5) * 4.2) * .62 + fine * .38;
+        furrow = mix(furrow, texture(windNoise, uv * vec2(9., 4.) + .7).r * 1.1, .45 * smoothstep(1.8, .3, local.y));
+        float depth = smoothstep(.015, .2, bark.z);
+        float crack = smoothstep(.50, .22, furrow) * depth;
+        vec3 px = dFdx(world), py = dFdy(world);
+        float area = dot(cross(px, py), n);
+        vec3 slope = (dFdx(furrow) * cross(py, n) + dFdy(furrow) * cross(n, px)) * sign(area) / max(abs(area), 1e-7);
+        vec3 push = slope * .085 * depth;
+        n = normalize(n - push / max(1., length(push) * .9));
+        vec3 fromEye = world - cameraPosition, eye = normalize(fromEye);
+
+        vec3 skin = mix(vec3(.060,.034,.040), vec3(.012,.007,.014), crack) * (.75 + .5 * furrow) * .34 * (.12 + .88 * open * open);
+        // The painting is lit from the left, so the trunk is too.
+        vec3 light = normalize(vec3(-.98,.05,.03));
+        vec3 c = skin * mix(vec3(.10,.09,.30), vec3(.55,.45,1.1), .5 + .5 * n.y);
+        // The low sun skims the side that turns toward it.
+        c += skin * vec3(5.2,2.1,1.35) * max(dot(n, normalize(light + vec3(0.,.08,0.))), 0.) * 2.94;
+        float graze = pow(1. - abs(dot(n, eye)), 3.);
+        c += vec3(1.,.34,.26) * graze * smoothstep(-.3, .6, dot(n, light)) * .5 * open * open;
+
+        // Light wells up from under the roots and climbs the furrows.
+        float low = max(local.y, 0.), far = length(local.xz);
+        float rising = exp(-low * 1.15) * exp(-max(far - 1.2, 0.) * .32);
+        float pulse = .85 + .15 * sin(time * .8 - low * 2.6);
+        vec3 glow = vec3(1.,.27,.10);
+        c += skin * mix(glow, ROSE, smoothstep(0., 1.3, low)) * rising * (2.2 + 9. * max(.25 - n.y, 0.));
+        float vein = pow(1. - open, 2.5) * (.2 + .8 * smoothstep(.6, .2, furrow)) * .8;
+        c += mix(glow * 1.5, ROSE, smoothstep(.1, 1.5, low)) * vein * exp(-low * 1.3) * pulse * 1.15;
+        c += glow * 1.7 * exp(-low * 24.) * exp(-max(far - 1.6, 0.) * .5) * pulse;
+        color = vec4(atmosphere(toDisplay(c), fromEye), 1.);
+      }`,
+  })))
+
+  const { place, facing, light, count } = shape.sprays
+  const blossoms = new Mesh(squares({ place, facing, light }, count), new RawShaderMaterial({
+    glslVersion: GLSL3, side: DoubleSide, alphaToCoverage: quality !== "low",
+    uniforms: { ...shared, sprays: { value: blossomTexture() } },
+    vertexShader: `${HEAD}
+      in vec3 position;
+      in vec4 place, facing, light;
+      out vec3 world;
+      out vec2 uv;
+      flat out vec4 lit;
+      flat out vec3 normal;
+      flat out float seed;
+      void main() {
+        vec3 centre = (modelMatrix * vec4(place.xyz, 1.)).xyz;
+        centre += breeze(centre, .028 * smoothstep(1.8, 6., length(place.xz)));
+        centre += vec3(sin(time * 1.7 + facing.w * 40.), cos(time * 1.4 + facing.w * 70.), 0.) * .007;
+        float size = place.w * cleared(centre, 1.5, 2.7);
+        // Sprays keep their own facing but never turn edge-on to the eye.
+        vec3 toEye = normalize(cameraPosition - centre);
+        vec3 n = facing.xyz * (dot(facing.xyz, toEye) < 0. ? -1. : 1.);
+        n = normalize(n + toEye * 1.1);
+        vec3 side = normalize(cross(n, vec3(.02, 1., .01))), up = cross(side, n);
+        float turn = facing.w * 6.283 + .07 * sin(time * 1.1 + facing.w * 50.);
+        vec2 p = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * position.xy;
+        world = centre + (side * p.x + up * p.y) * size;
+        float tile = floor(fract(facing.w * 17.3) * 4.);
+        uv = (position.xy * .5 + .5 + vec2(mod(tile, 2.), floor(tile * .5))) * .5;
+        lit = light; normal = facing.xyz; seed = facing.w;
+        gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
+      }`,
+    fragmentShader: `
+      precision highp float;
+      uniform sampler2D sprays;
+      uniform vec3 cameraPosition;
+      uniform float time;
+      in vec3 world;
+      in vec2 uv;
+      flat in vec4 lit;
+      flat in vec3 normal;
+      flat in float seed;
+      out vec4 color;
+      ${ATMOSPHERE} ${FIRE}
+      void main() {
+        vec4 spray = texture(sprays, uv);
+        // Keep edges one pixel wide at every distance.
+        float alpha = clamp((spray.a - .42) / max(fwidth(spray.a), .0001) + .5, 0., 1.);
+        ${quality === "low" ? "if (alpha < .5) discard; alpha = 1.;" : "if (alpha < .02) discard;"}
+        float value = spray.r / max(spray.a, .01), throat = spray.g / max(spray.a, .01);
         vec3 fromEye = world - cameraPosition;
+
+        // Sunlight soaks in from one side: white-gold, then hot pink, then deep mauve.
+        float facingSun = .5 + .5 * dot(normal, SUN);
+        float sun = clamp(lit.x, 0., 1.) * (.62 + .38 * facingSun) * (.55 + .6 * value) + (seed - .5) * .07;
+        vec3 c = mix(vec3(.185,.036,.165), vec3(.58,.055,.235), smoothstep(0., .24, sun));
+        c = mix(c, vec3(1.18,.110,.250), smoothstep(.20, .50, sun));
+        c = mix(c, vec3(1.95,.84,.50), smoothstep(.54, .92, sun));
+        c *= .30 + .95 * value * value;
+        // Cool light from the open sky settles on top.
+        c += vec3(.26,.17,.44) * lit.y * (.45 + .55 * normal.y) * value * value * .62;
+        c = mix(c, c * vec3(.95,.34,.48), throat * .75);
         // Thin petals glow when the low sun is behind them.
-        float toward = max(dot(normalize(vec3(fromEye.x,abs(fromEye.y),fromEye.z)),SUN),0.);
-        float through = .45*pow(toward,5.) + 1.5*pow(toward,60.);
-        vec3 c = light < 0. ? bark(-light) : blossom(light) * (1. + through);
-        color = vec4(atmosphere(toDisplay(c),fromEye),1.);
+        float toward = max(dot(normalize(vec3(fromEye.x, abs(fromEye.y), fromEye.z)), SUN), 0.);
+        c *= 1. + .3 * pow(toward, 4.) + 1.1 * pow(toward, 50.);
+        // Embers and the glow from the roots.
+        float flicker = .8 + .2 * sin(time * (.9 + lit.w) + lit.w * 40.);
+        c += mix(ROSE * .8, vec3(1.45,.44,.20), smoothstep(.3, 1.2, lit.z)) * min(lit.z, 1.6) * flicker * (.25 + value) * 1.283;
+        c += ROSE * .24 * exp(-max(world.y - 1.5, 0.) * .62) * (.6 - .4 * normal.y) * value;
+        color = vec4(atmosphere(toDisplay(c), fromEye), alpha);
       }`,
   }))
-  tree.position.set(-.8,0,-8.8)
+  blossoms.frustumCulled = false
+  tree.add(blossoms)
+
+  const glow = (geometry: BufferGeometry, vertexShader: string, fragmentShader: string) => {
+    const mesh = new Mesh(geometry, new RawShaderMaterial({
+      glslVersion: GLSL3, side: DoubleSide, transparent: true, depthWrite: false,
+      blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor,
+      uniforms: shared, vertexShader: HEAD + vertexShader, fragmentShader,
+    }))
+    mesh.frustumCulled = false
+    tree.add(mesh)
+  }
+
+  glow(squares({ place: shape.embers }, shape.embers.length / 4), `
+    in vec3 position;
+    in vec4 place;
+    out vec2 p;
+    flat out float power;
+    void main() {
+      vec3 centre = (modelMatrix * vec4(place.xyz, 1.)).xyz;
+      centre += breeze(centre, .028 * smoothstep(1.8, 6., length(place.xz)));
+      power = (.75 + .25 * sin(time * (.9 + place.w) + place.w * 40.)) * cleared(centre, 1.5, 2.7);
+      p = position.xy;
+      vec4 v = viewMatrix * vec4(centre, 1.);
+      v.xy += p * (.24 + .22 * fract(place.w * 7.));
+      v.z += .35;
+      gl_Position = projectionMatrix * v;
+    }`, `
+    precision highp float;
+    in vec2 p;
+    flat in float power;
+    out vec4 color;
+    ${FIRE}
+    void main() {
+      float d = length(p), f = max(1. - d, 0.);
+      color = vec4((vec3(1.8,1.25,.75) * exp(-d * d * 60.) + GOLD * f * f * f * .55 + ROSE * f * f * .16) * power * .55, 0.);
+    }`)
+
+  // Lit mist gathers where the roots meet the water.
+  const veil = new BufferGeometry()
+  veil.setAttribute("position", new Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3))
+  veil.setIndex([0, 1, 2, 0, 2, 3])
+  glow(veil, `
+    in vec3 position;
+    out vec2 p;
+    void main() {
+      p = position.xy;
+      vec3 centre = vec3(modelMatrix[3].x, 0., modelMatrix[3].z);
+      vec2 toEye = normalize(cameraPosition.xz - centre.xz);
+      centre.xz += toEye * .9 + vec2(toEye.y, -toEye.x) * position.x * 6.5;
+      centre.y = position.y * 3.2;
+      gl_Position = projectionMatrix * viewMatrix * vec4(centre, 1.);
+    }`, `
+    precision highp float;
+    uniform sampler2D windNoise;
+    uniform float time;
+    in vec2 p;
+    out vec4 color;
+    ${FIRE}
+    void main() {
+      vec2 uv = vec2(p.x * .55, p.y * .22 - time * .006);
+      float mist = texture(windNoise, uv + .08 * texture(windNoise, uv * 1.7 + time * .004).g).r;
+      float wide = max(1. - p.x * p.x, 0.), a = wide * wide * wide * (.35 + 1.1 * smoothstep(.3, .75, mist));
+      float body = exp(-p.y * (5. + 9. * abs(p.x))) * (1. - p.y);
+      color = vec4((GOLD * exp(-p.y * 26.) * .8 + ROSE * body * .55) * a, 0.);
+    }`)
   return tree
+}
+
+/** One square per instance, with four numbers per instance in each attribute. */
+function squares(instances: Record<string, Float32Array>, count: number) {
+  const geometry = new InstancedBufferGeometry()
+  geometry.setAttribute("position", new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
+  geometry.setIndex([0, 1, 2, 0, 2, 3])
+  for (const [name, data] of Object.entries(instances)) geometry.setAttribute(name, new InstancedBufferAttribute(data, 4))
+  geometry.instanceCount = count
+  return geometry
 }

@@ -58,7 +58,7 @@ export class View {
       const samples = quality === "low" ? 0 : 4
       this.#horizon = new Horizon(this.#scene, this.#shared.uTime, this.#shared.uEnergy, samples, noise)
       this.#glare = new Glare(samples)
-      this.#scene.add(cherryTree(this.#horizon.environment))
+      this.#scene.add(cherryTree({ environment: this.#horizon.environment, clock: this.#shared.uTime, noise }, quality))
       // The figure stands against the light: cool and dim toward the eye, warm along the sunlit edge.
       this.#sunlight = 9
       this.#rim.color.set(0xff9f78)
@@ -86,7 +86,7 @@ export class View {
 
     spec.meshes.forEach((mesh, order) => {
       // Infinite Horizon brings its own ground and air.
-      if (!horizon || ["stems", "sparks", "motes"].includes(mesh.name)) this.#add(mesh, order)
+      if (!horizon || ["stems", "sparks", "motes", "petals"].includes(mesh.name)) this.#add(mesh, order)
     })
   }
 

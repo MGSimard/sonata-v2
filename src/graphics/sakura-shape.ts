@@ -1,0 +1,450 @@
+import { Vector3 } from "three"
+import type { Quality } from "./protocol"
+
+// The sakura of the reference painting, grown from outlines traced off it.
+// Traced numbers are pixels of the painting, which is 2000 wide.
+
+const TAU = 2 * Math.PI
+/** Thickness of the finest twigs, in metres. */
+const FINEST = .010
+const UP = new Vector3(0, 1, 0)
+/** Across the painting and out of it, in the Scene. The tree faces the opening view. */
+export const ACROSS = new Vector3(.845, 0, -.535)
+export const TOWARD = new Vector3(.535, 0, .845)
+/** Metres per pixel, and the pixel at the foot of the trunk. */
+export const METRE = .0105
+export const FOOT = [1145, 880] as const
+
+type Trace = readonly (readonly [number, number])[]
+const trace = (points: Trace): Trace => points.map(([x, y]) => [(x - FOOT[0]) * METRE, (FOOT[1] - y) * METRE])
+const CROWN_TOP = trace([
+  [432, 478], [465, 430], [500, 394], [560, 330], [620, 285], [680, 250], [740, 212], [800, 184], [860, 158], [920, 138], [980, 124],
+  [1040, 112], [1100, 100], [1160, 88], [1220, 76], [1290, 68], [1350, 74], [1400, 86], [1460, 112], [1520, 148], [1580, 196],
+  [1640, 262], [1690, 336], [1725, 390], [1745, 420],
+])
+const CROWN_UNDER = trace([
+  [432, 482], [500, 545], [560, 600], [620, 640], [680, 680], [740, 702], [800, 706], [850, 704], [885, 676], [910, 630], [945, 580],
+  [1000, 545], [1060, 525], [1145, 510], [1200, 520], [1250, 556], [1290, 590], [1340, 580], [1400, 560], [1460, 572], [1520, 600],
+  [1580, 596], [1630, 545], [1690, 500], [1745, 424],
+])
+/** Sprigs that break the outline: where each ends, and the way it points. */
+const SPRIGS: readonly (readonly [x: number, y: number, dx: number, dy: number])[] = [
+  [925, 88, -.2, 1], [948, 108, .3, 1], [1035, 112, -.1, 1], [1082, 108, .3, 1], [850, 138, -.3, 1], [720, 196, -.5, 1], [790, 178, -.2, 1],
+  [1165, 92, -.2, 1], [1235, 64, -.1, 1], [1292, 56, .1, 1], [1392, 78, .4, 1], [1490, 126, .9, .6], [1560, 148, 1, .4], [1545, 240, 1, .3],
+  [1632, 272, .7, 1], [1660, 325, .8, .8], [1738, 408, 1, .3], [1700, 372, 1, .6], [1712, 492, 1, -.3], [1650, 330, .6, 1],
+  [438, 478, -1, .2], [470, 520, -1, -.5], [512, 398, -.7, .8], [600, 340, -.7, .8], [655, 285, -.6, .9], [455, 440, -1, .5],
+  [1285, 632, -.1, -1], [1245, 600, 0, -1], [1330, 612, .4, -1], [1505, 612, -.1, -1], [1545, 606, .3, -1], [1595, 600, .6, -1], [1400, 572, .1, -1],
+  [850, 722, .2, -1], [800, 716, 0, -1], [742, 712, -.1, -1], [890, 690, .5, -1], [690, 700, -.3, -1], [630, 655, -.3, -1],
+  [560, 620, -.5, -1], [520, 590, -.6, -1],
+]
+/** Height, then how far the trunk reaches left and right of the foot, in metres. */
+const TRUNK = [
+  [3.75, .03, .03], [3.6, .20, .16], [3.35, .33, .27], [2.95, .48, .40], [2.5, .49, .48], [2.0, .52, .47], [1.68, .62, .50],
+  [1.26, .92, .72], [.95, 1.32, 1.06], [.66, 1.95, 1.50], [.42, 2.60, 1.95], [.2, 3.15, 2.40], [.04, 3.65, 2.85], [-.12, 3.95, 3.10],
+] as const
+/** Radius in metres, how far the tip ends toward the eye, then the traced line. */
+const BOUGHS: [radius: number, toward: number, line: Trace][] = [
+  [.215, .5, [[1135, 625], [1092, 594], [1030, 573], [960, 567], [890, 572], [830, 600], [775, 632], [700, 640]]],
+  [.175, 1.6, [[1135, 605], [1085, 562], [1040, 536], [985, 526], [900, 490], [800, 455], [690, 425]]],
+  [.20, -1.4, [[1135, 590], [1108, 520], [1070, 478], [1020, 430], [930, 350], [830, 290]]],
+  [.20, 1.2, [[1140, 590], [1118, 515], [1102, 465], [1085, 370], [1040, 260], [1000, 190]]],
+  [.18, -.8, [[1150, 590], [1150, 510], [1185, 410], [1240, 280], [1290, 170]]],
+  [.185, .9, [[1155, 610], [1186, 556], [1214, 510], [1275, 496], [1340, 490], [1410, 505], [1480, 535], [1560, 560]]],
+  [.15, -1.8, [[1155, 600], [1195, 530], [1260, 450], [1360, 380], [1480, 330], [1590, 300]]],
+  [.17, 4.6, [[1145, 600], [1135, 520], [1120, 440], [1105, 380], [1090, 350]]],
+  [.17, -4.6, [[1150, 600], [1165, 520], [1190, 430], [1215, 370], [1235, 345]]],
+  [.14, 3.9, [[1155, 600], [1200, 500], [1280, 400], [1370, 350], [1430, 340]]],
+  [.14, -3.9, [[1140, 600], [1080, 500], [990, 410], [890, 370], [820, 360]]],
+]
+
+export interface SakuraShape {
+  /** `shelter` is how open each point lies, from 0 in a crease to 1. */
+  wood: { position: number[]; normal: number[]; grain: number[]; index: number[]; shelter: number[] }
+  /**
+   * Per spray: centre and half size, then facing and random seed, then light
+   * from the sun, the sky and the embers with the nearest ember's phase.
+   */
+  sprays: { place: Float32Array; facing: Float32Array; light: Float32Array; count: number }
+  /** Per ember: centre and random seed. */
+  embers: Float32Array
+}
+
+const read = (line: Trace, x: number) => {
+  let i = 1
+  while (i < line.length - 1 && line[i]![0] < x) i++
+  const [a, b] = [line[i - 1]!, line[i]!]
+  return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])))
+}
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+
+export function growSakura(quality: Quality): SakuraShape {
+  let state = 4711
+  const random = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+  const jitter = () => random() * 2 - 1
+  const scatter = (reach: number) => new Vector3(jitter(), jitter(), jitter()).multiplyScalar(reach)
+  /** From across, up and toward the eye to the tree's own space. */
+  const place3 = (x: number, y: number, d: number) =>
+    new Vector3(0, y, 0).addScaledVector(ACROSS, x).addScaledVector(TOWARD, d)
+  const round = (angle: number, radius: number, y: number) => place3(Math.cos(angle) * radius, y, Math.sin(angle) * radius)
+  const shelter: number[] = []
+  const wood: SakuraShape["wood"] = { position: [], normal: [], grain: [], index: [], shelter }
+
+  /** Joins rings of points into a skin with smooth normals. */
+  function skin(rings: Vector3[][], grain: (ring: number) => [along: number, radius: number], open?: (ring: number, side: number) => number) {
+    const first = wood.position.length / 3, sides = rings[0]!.length - 1
+    const turn = new Vector3(), rise = new Vector3(), out = new Vector3(), middle = new Vector3()
+    rings.forEach((ring, i) => {
+      const [along, radius] = grain(i)
+      middle.set(0, 0, 0)
+      for (let j = 0; j < sides; j++) middle.addScaledVector(ring[j]!, 1 / sides)
+      ring.forEach((p, j) => {
+        turn.subVectors(ring[(j + 1) % sides]!, ring[(j + sides - 1) % sides]!)
+        rise.subVectors((rings[i + 1] ?? ring)[j]!, (rings[i - 1] ?? ring)[j]!)
+        turn.cross(rise).normalize()
+        if (turn.dot(out.subVectors(p, middle)) < 0) turn.negate()
+        wood.position.push(p.x, p.y, p.z)
+        wood.normal.push(turn.x, turn.y, turn.z)
+        wood.grain.push(j / sides, along, radius)
+        shelter.push(open?.(i, j) ?? 1)
+        if (i && j) {
+          const b = first + i * (sides + 1) + j, a = b - 1, under = sides + 1
+          wood.index.push(a - under, b - under, b, a - under, b, a)
+        }
+      })
+    })
+  }
+
+  function limb(points: Vector3[], radii: number[], sides: number) {
+    let axis = new Vector3(1, 0, 0)
+    let along = random() * 9
+    const lines = points.map((p, i) => {
+      if (i) along += p.distanceTo(points[i - 1]!)
+      return along
+    })
+    const gnarl = random() * 9
+    skin(points.map((p, i) => {
+      const tangent = (points[i + 1] ?? p).clone().sub(points[i - 1] ?? p).normalize()
+      const across = tangent.clone().cross(axis).normalize()
+      axis = across.clone().cross(tangent).normalize()
+      return Array.from({ length: sides + 1 }, (_, j) => {
+        const angle = TAU * j / sides
+        const knots = sides > 8 ? 1 + .09 * Math.sin(angle * 3 + lines[i]! * 2.2 + gnarl) + .06 * Math.sin(angle * 5 - lines[i]! * 3.7) : 1
+        return p.clone().addScaledVector(axis, Math.cos(angle) * radii[i]! * knots).addScaledVector(across, Math.sin(angle) * radii[i]! * knots)
+      })
+    }), i => [lines[i]!, radii[i]!])
+  }
+
+  const curve = (points: Vector3[], steps: number) => {
+    const out: Vector3[] = []
+    for (let i = 0; i < points.length - 1; i++) {
+      const b = points[i]!, c = points[i + 1]!, a = points[i - 1] ?? b, d = points[i + 2] ?? c
+      for (let s = 0; s < steps; s++) {
+        const t = s / steps, t2 = t * t, t3 = t2 * t
+        out.push(new Vector3()
+          .addScaledVector(a, -.5 * t3 + t2 - .5 * t).addScaledVector(b, 1.5 * t3 - 2.5 * t2 + 1)
+          .addScaledVector(c, -1.5 * t3 + 2 * t2 + .5 * t).addScaledVector(d, .5 * t3 - .5 * t2))
+      }
+    }
+    out.push(points.at(-1)!.clone())
+    return out
+  }
+
+  // The trunk melts into its roots: one skin whose folds deepen into ridges as it spreads over the water.
+  const ridges = Array.from({ length: 11 }, (_, i) => ({
+    angle: (i + .38 * jitter()) / 11 * TAU, wide: .17 + .07 * random(), long: .82 + .22 * random(), phase: random() * TAU,
+  }))
+  const trunkSides = 260
+  const outline = curve(TRUNK.map(([y, left, right]) => new Vector3(left, y, right)), 8)
+  const fold = (angle: number, y: number) => {
+    const spread = Math.exp(-Math.max(y, 0) / .95)
+    let ridge = 0
+    for (const { angle: home, wide, long, phase } of ridges) {
+      const wander = home + .16 * Math.sin(y * 1.7 + phase) * (1 - spread) + .10 * Math.sin(y * 7 + phase) * spread - y * .16
+      const off = Math.atan2(Math.sin(angle - wander), Math.cos(angle - wander))
+      ridge = Math.max(ridge, long * Math.exp(-((off / (wide * (1.25 - .45 * spread))) ** 2)))
+    }
+    const strands = .022 * Math.sin(angle * 19 + y * 3.1 + 2 * Math.sin(y * 2.3)) + .015 * Math.sin(angle * 37 - y * 4.7)
+    const cord = Math.abs(Math.sin(angle * 8.5 + y * .9 + 1.4 * Math.sin(y * 1.6 + angle * 2)))
+    return 1 - (.10 + .64 * spread) * (1 - ridge) - .07 * (1 - cord) * (.4 + .6 * Math.sin(angle * 2.7 + y * 1.9)) * (1 - .5 * spread) + strands * (1 + spread)
+  }
+  let along = 0
+  const lengths = outline.map((p, i) => i ? along += p.distanceTo(outline[i - 1]!) * .8 : 0)
+  skin(outline.map(({ x: left, y, z: right }) => Array.from({ length: trunkSides + 1 }, (_, j) => {
+    const angle = j / trunkSides * TAU, side = Math.cos(angle)
+    const reach = mix(left, right, .5 + .5 * side) * (1 - .12 * Math.sin(angle) ** 2)
+    return round(angle, reach * fold(angle, y), y)
+  })), i => [lengths[i]!, .5], (i, j) => {
+    const angle = j / trunkSides * TAU, { y } = outline[i]!
+    const rim = Math.max(fold(angle - .13, y), fold(angle + .13, y), fold(angle - .26, y) * .95, fold(angle + .26, y) * .95)
+    return Math.min(1, Math.max(0, 1 - 3.2 * (rim - fold(angle, y)) / rim))
+  })
+
+  // Thin roots run on from the ridges, dipping in and out of the water.
+  function root(start: Vector3, angle: number, length: number, radius: number, depth: number, inside?: Vector3) {
+    const points = [start]
+    let heading = angle
+    const steps = 6
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps
+      heading += jitter() * .34
+      const p = points.at(-1)!.clone().add(round(heading, length / steps, 0))
+      p.y = start.y * (1 - t) ** 2 + .03 * Math.sin(i * 2.1 + angle * 3) * (1 - t) - .12 * t * t
+      points.push(p)
+      if (depth && (i === 2 || i === 3)) {
+        const turn = (i === 2 ? .5 : -.5) * (random() > .5 ? 1 : -1)
+        root(p.clone(), heading + turn, length * .55, radius * (1 - t) * .8, depth - 1, points.at(-2)!.clone().setY(p.y - .04))
+      }
+    }
+    if (inside) points.unshift(inside)
+    const smooth = curve(points, 5)
+    limb(smooth, smooth.map((_, i) => Math.max(.005, radius * (1 - i / (smooth.length - 1)) ** .8)), 10)
+  }
+  for (const { angle, long } of ridges) {
+    const side = .5 + .5 * Math.cos(angle)
+    const reach = mix(2.9, 2.2, side) * long * (1 - .12 * Math.sin(angle) ** 2)
+    root(round(angle, reach * .80, .13), angle, 1.5 + 1.3 * random(), .11 + .05 * random(), 1)
+  }
+
+  const heart = place3(.3, 2.2, 0)
+  interface Joint { at: Vector3; parent: number; radius: number; path: number }
+  const joints: Joint[] = []
+  const join = (at: Vector3, parent: number, radius: number) => {
+    joints.push({ at, parent, radius, path: parent < 0 ? 0 : joints[parent]!.path + at.distanceTo(joints[parent]!.at) })
+    return joints.length - 1
+  }
+
+  // The crown: traced on both sides of the trunk and turned around it, with a gentler arch front and back.
+  const lump = (x: number, y: number, z: number) =>
+    (Math.sin(x * 1.9 + 1.3 * Math.sin(z * 1.1)) + Math.sin(z * 2.3 + y * 1.4 + 1.1 * Math.sin(x * 1.3)) + Math.sin(y * 2.6 + x * .9)) / 3
+  const LEFT = -CROWN_TOP[0]![0], RIGHT = CROWN_TOP.at(-1)![0]
+  const rim = .26
+  const local = new Vector3()
+  const envelope = (p: Vector3) => {
+    local.set(p.dot(ACROSS), p.y, p.dot(TOWARD))
+    const far = Math.hypot(local.x, local.z * 1.1) + 1e-4
+    const side = local.x / far, w = .5 + .5 * side, reach = mix(LEFT, RIGHT, w) - rim
+    const u = far / reach, flat = Math.min(u, 1)
+    const bumps = lump(p.x, p.y * .5, p.z)
+    const top = mix(read(CROWN_TOP, -flat * LEFT), read(CROWN_TOP, flat * RIGHT), w) - .36 + .20 * bumps
+    const traced = mix(read(CROWN_UNDER, -flat * LEFT), read(CROWN_UNDER, flat * RIGHT), w)
+    const arch = mix(4.35, 4.5, flat * flat)
+    const under = mix(Math.max(arch, traced), traced, Math.abs(side) ** 1.5) + .14 - .22 * lump(p.z * 1.5, 0, p.x * 1.5)
+    return { top, under, u, reach }
+  }
+  /** Metres below the surface of the crown. Negative outside it. */
+  const depth = (p: Vector3) => {
+    const { top, under, u, reach } = envelope(p)
+    return Math.min(top - p.y, p.y - under, (1 - u) * reach)
+  }
+
+  const base = join(place3(0, 2.6, 0), -1, .3)
+  const traced: Vector3[] = [], shown: { p: Vector3; wide: number }[] = []
+  /** Whether blossom here would hide a main bough from the opening view. */
+  const hides = (p: Vector3, near: number) => {
+    const x = p.dot(ACROSS), z = p.dot(TOWARD)
+    return shown.some(({ p: q, wide }) => z > q.dot(TOWARD) - .1 && Math.hypot(q.y - p.y, q.dot(ACROSS) - x) < near * Math.min(1, .15 + wide * 1.5))
+  }
+  for (const [radius, toward, line] of BOUGHS) {
+    const points = curve(trace(line).map(([x, y], i) => {
+      const t = i / (line.length - 1)
+      return place3(x, y, toward * (t * .55 + t * t * .45))
+    }), 5)
+    let parent = base
+    points.forEach((p, i) => {
+      const t = i / (points.length - 1)
+      p.add(scatter(.035 * Math.min(1, t * 4)))
+      parent = join(p, parent, radius * (1 - t) ** 1.15 + .012)
+      if (t < .62) traced.push(p)
+      if (t < .86 && Math.abs(toward) < 1.7) shown.push({ p, wide: 1 - t })
+      // Side branches fork off in pairs and bow outward.
+      if (t < .28 || t > .92 || i % 3) return
+      const ahead = (points[i + 1] ?? p).clone().sub(points[i - 1]!).normalize()
+      const spin = random() * TAU
+      const sideways = ahead.clone().cross(UP).normalize().multiplyScalar(Math.cos(spin)).addScaledVector(UP, .35 + .75 * Math.abs(Math.sin(spin)))
+      const long = 1.1 + 1.1 * random()
+      const end = p.clone().addScaledVector(ahead, long * .75).addScaledVector(sideways, long * .75)
+      for (let shrink = 0; shrink < 8 && depth(end) < .3; shrink++) end.lerp(p, .25)
+      const bend = p.clone().lerp(end, .5).addScaledVector(sideways, .12).add(scatter(.1))
+      let last = parent
+      const branch = curve([p, bend, end], 5).slice(1)
+      branch.forEach((q, k) => { last = join(q, last, radius * .40 * (1 - t * .5) * (1 - (k + 1) / branch.length) ** .8 + .01) })
+    })
+  }
+
+  // Twig tips crowd the surface. Tufts break the outline and tassels hang from the rim.
+  const tips: { at: Vector3; off: number }[] = []
+  const cell = .24, seats = new Map<string, Vector3[]>()
+  const seat = (p: Vector3) => [Math.floor(p.x / cell), Math.floor(p.y / cell), Math.floor(p.z / cell)] as const
+  const crowded = (p: Vector3) => {
+    const [x, y, z] = seat(p)
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) {
+      if (seats.get(`${x + i},${y + j},${z + k}`)?.some(q => q.distanceToSquared(p) < cell * cell)) return true
+    }
+    return false
+  }
+  const wanted = 3300
+  for (let tries = 0; tries < 60000 && tips.length < wanted; tries++) {
+    const angle = random() * TAU, u = random() ** .46
+    const p = round(angle, u * (mix(LEFT, RIGHT, .5 + .5 * Math.cos(angle)) - rim) * (1 - .09 * Math.sin(angle) ** 2), 0)
+    const { top, under } = envelope(p)
+    if (top <= under) continue
+    const pick = random()
+    p.y = pick < .60 ? top - 1.3 * random() ** 1.6 : pick < .84 ? under + .9 * random() ** 1.5 : mix(under, top, random())
+    const tuft = lump(p.x * 2.4, p.y * 2, p.z * 2.4)
+    if (tuft > .12 && random() < .4) {
+      const reach = (.12 + .42 * random()) * Math.min(1, tuft * 2.4)
+      if (pick < .60) p.add(place3(p.dot(ACROSS) * .07, 1, p.dot(TOWARD) * .07).multiplyScalar(reach))
+      else if (pick < .84 && u > .4) p.y -= reach * .8
+    } else if (depth(p) < 0) continue
+    if (p.y < 1.6 || crowded(p)) continue
+    // Leave the arch under the boughs open.
+    if (traced.some(q => p.y < q.y + .15 && Math.hypot(p.x - q.x, p.z - q.z) < .5 && Math.hypot(q.x, q.z) < 2.6)) continue
+    if (hides(p, .22)) continue
+    let off = 1e9
+    for (const joint of joints) off = Math.min(off, joint.at.distanceToSquared(p))
+    const key = seat(p).join()
+    seats.set(key, [...seats.get(key) ?? [], p])
+    tips.push({ at: p, off })
+  }
+  for (const [x, y, dx, dy] of SPRIGS) {
+    for (let copy = 0; copy < 2; copy++) {
+      const foot = place3((x - FOOT[0]) * METRE, (FOOT[1] - y) * METRE, jitter() * .9)
+      const back = place3(-dx, -dy, 0).normalize()
+      const long = .55 + .35 * random()
+      if (copy) foot.addScaledVector(back, .15).add(place3(dy * jitter() * .3, dx * jitter() * .3, 0))
+      for (let k = 0; k < 6; k++) {
+        const at = foot.clone().addScaledVector(back, long * k / 5).add(scatter(.03 + .02 * k))
+        tips.push({ at, off: 50 - k * .01 + copy })
+      }
+    }
+  }
+  tips.sort((a, b) => a.off - b.off)
+
+  // Each tip joins the nearest wood that already leads its way, so twigs fan outward.
+  const twigs: number[] = []
+  const reach = new Vector3(), lead = new Vector3()
+  for (const { at } of tips) {
+    let best = 1e9, parent = base
+    for (let i = 1; i < joints.length; i++) {
+      const joint = joints[i]!
+      reach.subVectors(at, joint.at)
+      const squared = reach.lengthSq()
+      if (squared > best * best) continue
+      const far = Math.sqrt(squared)
+      lead.subVectors(joint.at, joints[joint.parent]!.at)
+      const forward = lead.lengthSq() > 1e-6 ? lead.dot(reach) / (lead.length() * far) : 1
+      const cost = far * (1.7 - .7 * forward) + joint.path * .03
+      if (cost < best) { best = cost; parent = i }
+    }
+    const from = joints[parent]!.at, gap = from.distanceTo(at)
+    const steps = gap > .5 ? Math.ceil(gap / .35) : 1
+    let last = parent
+    for (let s = 1; s < steps; s++) last = join(from.clone().lerp(at, s / steps).add(scatter(.045)), last, .004)
+    twigs.push(join(at, last, .004))
+  }
+
+  // Wood is as thick as everything it carries.
+  const children: number[][] = joints.map(() => [])
+  const load = joints.map(() => 0)
+  for (let i = joints.length - 1; i > 0; i--) {
+    const joint = joints[i]!
+    const own = children[i]!.length ? Math.min(.16, load[i]! ** (1 / 2.5)) : FINEST
+    joint.radius = Math.max(joint.radius, own)
+    load[joint.parent]! += own ** 2.5
+    children[joint.parent]!.push(i)
+  }
+  const starts: [from: number, next: number][] = children[base]!.map(kid => [base, kid])
+  while (starts.length) {
+    const [from, next] = starts.pop()!
+    const chain = from === base ? [] : [from]
+    let at: number | undefined = next
+    while (at !== undefined) {
+      chain.push(at)
+      const kids: number[] = children[at]!.sort((a, b) => joints[b]!.radius - joints[a]!.radius)
+      for (const kid of kids.slice(1)) starts.push([at, kid])
+      at = kids[0]
+    }
+    if (chain.length < 2) continue
+    const radius = joints[next]!.radius
+    const radii = chain.map((i, k) => k || from === base ? joints[i]!.radius : Math.min(radius * 1.2, joints[i]!.radius))
+    const steps = radius > .05 ? 3 : 2
+    const points = curve(chain.map(i => joints[i]!.at), steps)
+    limb(points, points.map((_, i) => {
+      const k = Math.min(Math.floor(i / steps), radii.length - 2)
+      return mix(radii[k]!, radii[k + 1]!, i / steps - k)
+    }), radius > .1 ? 16 : radius > .05 ? 8 : radius > .02 ? 5 : 3)
+  }
+
+  // A lace of finest twigs over the blossom, fanning the way each twig grew.
+  if (quality !== "low") for (const twig of twigs) {
+    const { at, parent } = joints[twig]!
+    const ahead = at.clone().sub(joints[parent]!.at).normalize().addScaledVector(at.clone().sub(heart).normalize(), .5)
+    for (let k = 0; k < 2; k++) {
+      const start = at.clone().lerp(joints[parent]!.at, .55 * random())
+      const bend = start.clone().addScaledVector(ahead, .10).add(scatter(.07))
+      const end = bend.clone().addScaledVector(ahead, .12).add(scatter(.11))
+      limb([start, bend, end], [FINEST * .9, FINEST * .7, FINEST * .35], 3)
+    }
+  }
+
+  // Embers smoulder a little way inside the crown, in loose groups.
+  const lights: Vector3[] = []
+  for (let i = 0; i < 2500 && lights.length < 150; i++) {
+    const p = joints[twigs[Math.floor(random() * twigs.length)]!]!.at
+    const inside = depth(p)
+    if (inside < .02 || inside > .4 || random() < (p.y - 2.5) / 8.5) continue
+    const group = 1 + Math.floor(random() * 3)
+    for (let k = 0; k < group; k++) lights.push(p.clone().add(scatter(.08 + .3 * k)))
+  }
+  const embers = new Float32Array(lights.flatMap(({ x, y, z }) => [x, y, z, random()]))
+
+  const density = (p: Vector3) => Math.min(1, Math.max(0, (depth(p) + .1) / .3))
+  const buried = (p: Vector3, toward: Vector3) => {
+    const at = p.clone()
+    let sum = 0
+    for (let step = .22; step < 5; step *= 1.35) {
+      at.addScaledVector(toward, step)
+      sum += density(at) * step
+    }
+    return sum
+  }
+  // The painting's sun: low on the left and a little behind.
+  const sun = new Vector3(0, .05, 0).addScaledVector(ACROSS, -.85).addScaledVector(TOWARD, -.5).normalize()
+  const each = { low: 5, medium: 8, high: 11 }[quality]
+  const bare = joints.filter(({ radius }, i) => i && radius > .035)
+  const place: number[] = [], facing: number[] = [], light: number[] = []
+  for (const twig of twigs) {
+    const tip = joints[twig]!.at, before = joints[joints[twig]!.parent]!.at
+    const tone = jitter() * .06
+    const outward = tip.clone().sub(heart).normalize()
+    const soaked = buried(tip, sun), shaded = buried(tip, UP)
+    const deep = depth(tip)
+    for (let k = 0; k < each; k++) {
+      const p = tip.clone().lerp(before, Math.max(0, random() * 1.15 - .25)).add(scatter(.17))
+      // Blossom sits just behind its twig, which leaves the twig drawn over it.
+      p.addScaledVector(outward, deep < .25 ? 0 : -.09)
+      if (bare.some(({ at, radius }) => at.distanceToSquared(p) < (radius + .13) ** 2)) continue
+      if (hides(p, .23)) continue
+      const out = outward.clone().add(scatter(.8)).normalize()
+      const size = (.115 + .065 * random()) * Math.sqrt(11 / each)
+      let warm = 0, phase = 0, nearest = 1e9
+      lights.forEach((ember, n) => {
+        const d = ember.distanceToSquared(p)
+        warm += 1 / (1 + d * 17) ** 2
+        if (d < nearest) { nearest = d; phase = embers[n * 4 + 3]! }
+      })
+      place.push(p.x, p.y, p.z, size)
+      facing.push(out.x, out.y, out.z, random())
+      light.push(Math.exp(-soaked * .72) + tone, Math.exp(-shaded * .9), warm, phase)
+    }
+  }
+  return {
+    wood, embers,
+    sprays: {
+      place: new Float32Array(place), facing: new Float32Array(facing), light: new Float32Array(light), count: place.length / 4,
+    },
+  }
+}

@@ -1,6 +1,7 @@
 import { HIGHEST_NOTE, LOWEST_NOTE } from "../engine/keymap"
 import { crystals } from "./crystals"
 import { ARC, FRAGMENT, MAX_STEMS, VERTEX, instanced, type Geometry, type MeshSpec } from "./mesh"
+import { petals } from "./petals"
 import type { Quality } from "./protocol"
 
 // Stems, ripples and key movement are computed on the GPU from press and release times alone.
@@ -130,6 +131,8 @@ void main(){ float s = aMote.w, h = fract(aMote.y + uTime * (.02 + s * .03)); ve
     fragment: `${FRAGMENT}
 in vec2 P; in vec3 C; void main(){ float h = max(1. - length(P), 0.); o = vec4(max(C, 0.) * (h * h + smoothstep(.65, .9, h)), 0.); }`,
   })
+
+  if (twilight) meshes.push(petals(quality))
 
   return { meshes, stems, presses, noise: noise(256) }
 }

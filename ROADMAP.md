@@ -109,7 +109,7 @@ A painted twilight sky over still water, with a low sun, a cherry tree and the p
 
 In headless Chrome on the owner's machine at 2560x1440 with 20 held keys and constant replacements, the slowest 1% of frames in one second took 5.9 ms GPU on High, 5.4 on Medium and 4.2 on Low, with 1.1 to 1.5 ms CPU. The display still reached 165 frames per second and note delay was unchanged. This is above the 3.33 ms that calls for investigation in ADR 0001. The owner deferred optimization.
 
-Still open: optimization, Stem colours washing out to white in the glow, and grainy blossoms up close.
+Still open: new note visuals to replace the crystal Stems, then shading across the whole Scene, both described in the [creative direction](docs/scenes/infinite-horizon.md). Optimization comes after the design is approved.
 
 ### Deployment
 
