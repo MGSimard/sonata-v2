@@ -6,7 +6,7 @@
 
 The name is written Sonata. In the logo it is set as SONATA. All three files are filled shapes in one colour and need no font.
 
-Colours, placement and a stacked lockup are not decided.
+The colours are in `DESIGN.md`. Placement and a stacked lockup are not decided.
 
 ## Logomark
 
