@@ -1,6 +1,6 @@
 # Sonata design
 
-This file holds only what the owner has settled: the colours, the typeface roles, the sizing rules and the logo. Anything missing is undecided, so ask the owner instead of filling it in.
+This file holds only what the owner has settled: the colours, the typeface roles, the sizing rules, the logo and the icons. Anything missing is undecided, so ask the owner instead of filling it in.
 
 The colours and styles in `src/` and `index.html` are placeholders. Never copy them into this file or treat them as design decisions.
 
@@ -16,7 +16,7 @@ There are five colours. Nothing else is in the palette.
 | Blossom pink | `#D8658A` | Concept sheet's flowers and sunset |
 | Blush | `#F1D5D4` | Concept sheet's SONATA lettering |
 
-Settled use: the logo and text are blush.
+Settled use: the logo, text and icons are blush.
 
 Never use these rejected colours. They still appear on the original concept sheet:
 
@@ -121,3 +121,25 @@ The formulas, pair gaps and rejected versions are in `docs/logo.md`.
 The lockup goes at the top left of the screen, followed by a short horizontal line.
 
 Undecided: a stacked lockup.
+
+## Icons
+
+Every icon is a **silhouette**: a solid shape with light cutting through it, like the player at the piano against the sun.
+
+Use the files in `docs/icons/` as they are. Before drawing or changing one, load the `sonata-icons` skill.
+
+| File | Shows |
+| --- | --- |
+| `sheets.svg` | An open score |
+| `camera.svg` | An old film camera with two reels |
+| `overlay-piano.svg` | Three white keys, with the sharps cut out |
+| `fullscreen-enter.svg` | Two corners pulling apart |
+| `fullscreen-leave.svg` | Two corners drawing together |
+| `settings.svg` | Two switches, one on and one off |
+
+| Part | Settled value |
+| --- | --- |
+| Size | `1.5rem`, drawn on a 24 by 24 grid so one unit is one pixel |
+| Shape | Solid. Details are cut out, never drawn as outlines |
+| Gaps | 1 unit between parts of one object; the two switches in Settings are 2 apart |
+| Colour | One, taken from the text colour around it |

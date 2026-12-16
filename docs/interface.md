@@ -45,13 +45,29 @@ Controls that affect the piano go on the Overlay piano. The others go in the top
 | Place | Contents |
 | --- | --- |
 | Top bar, left | Logo lockup with the short horizontal line after it |
-| Top bar, right | Sheets (text), then icons for camera (first or third person), Overlay piano, fullscreen and Settings. Probable, not final |
+| Top bar, right | Icons for Sheets, camera (first or third person), Overlay piano, fullscreen and Settings. Probable, not final |
 | Overlay piano | Transpose, Volume, Sustain, Soundfont, and whether the Sustain key is held or pressed on and off |
 | Settings | Keyboard layout, control keys, background sound, and the rest of what is there now |
 
 ### Behaviour
 
+- The top bar has no glass: its logo and icons sit straight on the Scene. Separate bordered buttons and one glass strip were tried and rejected.
+- Top bar controls aren't underlined while on, because what they toggle already shows on screen.
 - The top bar, logo included, fades while the player plays, as it does now. The Overlay piano's controls stay visible.
 - Hiding the Overlay piano hides its controls too. Their keyboard shortcuts still work, and changing Volume or Transpose that way briefly shows the new value.
 - For now, Sustain lights up whenever it is active, whether clicked or held by key, and shows its key.
 - Only the look of the piano keys changes, not how they work.
+
+### Top bar
+
+| Part | Value |
+| --- | --- |
+| Bar height | `3.5rem` |
+| Space at the sides | `1rem` |
+| Logo height | `1.5rem` |
+| Gap between the logo and the line | `1.5rem` |
+| Line length | `10rem` |
+| Buttons | `2.5rem` square, `0.75rem` apart |
+| Corners of the fill on hover and press | `0.5rem` |
+| Navy shade behind the bar, fading downwards | 60% |
+| Shadow of the logo and icons | 20% |

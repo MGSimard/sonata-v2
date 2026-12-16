@@ -18,6 +18,10 @@ While the owner is still judging how something looks, feels or sounds, the only 
 
 Optimization, benchmarks, regression proofs, tests and builds wait until the owner says the design is approved, even when the brief lists them as checks. Then run them all in one pass. If a change visibly stutters, say so in one line and keep iterating.
 
+## Icons
+
+Load the `sonata-icons` skill before creating, changing or choosing any icon.
+
 ## UI SDK
 
 Before using ui-sdk, follow the ui-sdk skill if it's installed, and read `node_modules/@ui-sdk/solid/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/solid/docs/core.md` by heading, and read `rendering.md` next to it.

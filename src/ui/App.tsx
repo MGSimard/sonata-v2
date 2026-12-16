@@ -5,14 +5,15 @@ import {
 import { Show, createSignal, onSettled } from "solid-js"
 import { createSheets, type Question } from "../sheets/sheets"
 import type { Sonata } from "../sonata"
-import { ControlBar } from "./ControlBar"
 import { OverlayPiano } from "./OverlayPiano"
+import { PianoControls } from "./PianoControls"
 import { Readout } from "./Readout"
 import { SettingsDialog } from "./SettingsDialog"
 import { SheetPanel } from "./SheetPanel"
 import { SheetPopout } from "./SheetPopout"
 import { SoundfontStatus } from "./SoundfontStatus"
 import { StartScreen } from "./StartScreen"
+import { TopBar } from "./TopBar"
 
 /** How long after the last note the controls come back on their own. */
 const QUIET_MS = 2500
@@ -63,7 +64,7 @@ export function App(props: { sonata: Sonata }) {
         when={props.sonata.stage() === "playing"}
         fallback={<StartScreen sonata={props.sonata} onSettings={() => openSettings(true)} />}
       >
-        <ControlBar sonata={props.sonata} sheets={sheets} onSettings={() => openSettings(true)} />
+        <TopBar sonata={props.sonata} sheets={sheets} onSettings={() => openSettings(true)} />
         <SoundfontStatus sonata={props.sonata} class="notice" />
         <Show when={props.sonata.sceneLoading()}>
           <p class="notice">Loading the 3D piano…</p>
@@ -82,6 +83,7 @@ export function App(props: { sonata: Sonata }) {
           )}
         </Show>
         <Show when={props.sonata.settings().overlay || props.sonata.sceneFailed() || props.sonata.sceneLoading()}>
+          <PianoControls sonata={props.sonata} />
           <OverlayPiano sonata={props.sonata} />
         </Show>
       </Show>
