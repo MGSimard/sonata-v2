@@ -1,37 +1,15 @@
 import { HIGHEST_NOTE, LOWEST_NOTE } from "../engine/keymap"
+import { crystals } from "./crystals"
+import { ARC, FRAGMENT, MAX_STEMS, VERTEX, instanced, type Geometry, type MeshSpec } from "./mesh"
 import type { Quality } from "./protocol"
 
 // Stems, ripples and key movement are computed on the GPU from press and release times alone.
 
-export const MAX_STEMS = 256
 /** Seconds a stem stays visible after its key is released. */
 const STEM_LIFE = 3
 /** Press time of a stem slot that was never used. */
 const UNUSED = -1e4
 const NOTES = HIGHEST_NOTE - LOWEST_NOTE + 1
-
-interface Attribute {
-  size: number
-  data: Float32Array
-  /** One value per instance instead of per vertex. */
-  instanced?: boolean
-}
-
-interface Geometry {
-  attributes: Record<string, Attribute>
-  index: number[]
-}
-
-export interface MeshSpec extends Geometry {
-  name: string
-  vertex: string
-  fragment: string
-  uniforms?: Record<string, number | number[]>
-  position?: [number, number, number]
-  instances?: number
-  /** Adds its light to what is behind it. */
-  glow?: boolean
-}
 
 export interface SceneSpec {
   meshes: MeshSpec[]
@@ -48,12 +26,6 @@ const DETAIL: Record<Quality, { mistLayers: number; motes: number; ripples: bool
   high: { mistLayers: 3, motes: 170, ripples: true },
 }
 
-const VERTEX = `precision highp float; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 cameraPosition; uniform float uTime, uEnergy;`
-const FRAGMENT = `precision highp float; uniform float uTime, uEnergy; uniform vec3 cameraPosition; out vec4 o;`
-const ARC = `
-vec3 arc(float p, float s){ float a = mix(-1.95, 1.95, p), r = 5.4 + (fract(s * 7.13) - .5) * 1.3; return vec3(sin(a) * r, 0., -cos(a) * r * .82); }
-// x: seconds held (never below the 100 ms minimum), y: seconds since release
-vec2 life(vec4 a){ return a.z < 0. ? vec2(max(uTime - a.y, .1), 0.) : vec2(max(a.z - a.y, .1), uTime - a.z); }`
 const BACKGROUND = `const vec3 BG = vec3(.052, .036, .098);`
 
 export function buildScene(quality: Quality, twilight = false): SceneSpec {
@@ -126,7 +98,8 @@ void main(){ float d = length(P / vec2(1., .9)), m = smoothstep(10.5, 6., d) * s
     })
   }
 
-  meshes.push({
+  if (twilight) meshes.push(...crystals(quality, stems))
+  else meshes.push({
     name: "stems",
     ...instanced(quad(), { aStem: { size: 4, data: stems } }),
     instances: MAX_STEMS,
@@ -138,24 +111,7 @@ void main(){ vec2 l = life(aStem); if (l.y > ${STEM_LIFE}. || aStem.y < -9e3) { 
   float len = l.x * 1.4, H = .26; vec3 c = arc(aStem.x, aStem.w); c.y = .5 + l.y * .55; vec2 t = normalize(cameraPosition.xz - c.xz);
   P = vec2(position.x * H, mix(-H, len + H, position.y * .5 + .5)); L = vec2(len, exp(-l.y * 1.5) * smoothstep(${STEM_LIFE}., 2.2, l.y));
   gl_Position = projectionMatrix * viewMatrix * vec4(c + vec3(t.y, 0., -t.x) * P.x + vec3(0., P.y, 0.), 1.); }`,
-    fragment: twilight ? `${FRAGMENT}
-in vec2 P; in vec2 L; in float seed;
-void main() {
-  float y = clamp(P.y, 0., L.x);
-  float taper = sin(3.14159 * y / L.x);
-  float phase = 6.28 * seed + y * 3.1 - uTime * 1.4;
-  float bend = min(1., y) * .06 * sin(phase);
-  float x = P.x - bend;
-  float d = length(vec2(x, P.y - y));
-  float width = .009 + .015 * taper;
-  float aa = max(fwidth(P.x), .001);
-  float core = 1. - smoothstep(width, width + aa, d);
-  float thread = abs(x + .052 * taper * cos(phase * 1.4));
-  float silk = (1. - smoothstep(.003, .003 + aa, thread)) * taper;
-  vec3 tint = mix(vec3(.32,.65,1.), vec3(1.,.48,.68), seed);
-  vec3 light = mix(tint,vec3(1.),.58) * core + tint * (.61 * silk + .38 * exp(-d*23.));
-  o = vec4(light * L.y, 0.);
-}` : `${FRAGMENT}
+    fragment: `${FRAGMENT}
 in vec2 P; in vec2 L;
 void main(){ float v = clamp(P.y / L.x, 0., 1.), w = .016 + .050 * pow(max(sin(3.1416 * v), 0.), .75) * min(1., .45 + L.x), d = length(vec2(P.x, P.y - clamp(P.y, 0., L.x)));
   float core = smoothstep(w, w * .35, d), h = max(1. - d / .26, 0.); o = vec4((vec3(.86, .93, 1.) * core + vec3(.20, .30, 1.) * h * h * h * .75) * L.y, 0.); }`,
@@ -176,12 +132,6 @@ in vec2 P; in vec3 C; void main(){ float h = max(1. - length(P), 0.); o = vec4(m
   })
 
   return { meshes, stems, presses, noise: noise(256) }
-}
-
-function instanced(geometry: Geometry, perInstance: Record<string, Attribute>): Geometry {
-  const attributes = { ...geometry.attributes }
-  for (const [name, attribute] of Object.entries(perInstance)) attributes[name] = { ...attribute, instanced: true }
-  return { attributes, index: geometry.index }
 }
 
 const QUAD_INDEX = [0, 1, 2, 0, 2, 3]

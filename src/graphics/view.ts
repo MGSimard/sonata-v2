@@ -1,16 +1,17 @@
 import {
   AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DataTexture, DirectionalLight, DoubleSide, GLSL3, Group, HemisphereLight,
   InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending,
-  OneFactor, PerspectiveCamera, RawShaderMaterial, RepeatWrapping, Scene, WebGLRenderer,
+  OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, RawShaderMaterial, RepeatWrapping, Scene, WebGLRenderer,
 } from "three"
 import { addAtmosphere, SUN } from "./atmosphere"
 import { cherryTree } from "./cherry-tree"
 import { Glare } from "./glare"
 import { Horizon } from "./horizon"
 import { seatedMannequin } from "./mannequin"
+import type { MeshSpec } from "./mesh"
 import { loadPiano } from "./piano"
 import type { Quality } from "./protocol"
-import type { MeshSpec, SceneSpec } from "./scene"
+import type { SceneSpec } from "./scene"
 
 export type Point = [number, number, number]
 
@@ -85,7 +86,7 @@ export class View {
 
     spec.meshes.forEach((mesh, order) => {
       // Infinite Horizon brings its own ground and air.
-      if (!horizon || mesh.name === "stems" || mesh.name === "motes") this.#add(mesh, order)
+      if (!horizon || ["stems", "sparks", "motes"].includes(mesh.name)) this.#add(mesh, order)
     })
   }
 
@@ -150,18 +151,19 @@ export class View {
     }
 
     const own = Object.fromEntries(Object.entries(spec.uniforms ?? {}).map(([name, value]) => [name, { value }]))
+    const blended = Boolean(spec.glow || spec.blend)
     const material = new RawShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: spec.vertex,
       fragmentShader: spec.fragment,
-      uniforms: { ...this.#shared, ...own },
+      uniforms: { ...this.#shared, ...own, environment: { value: this.#horizon?.environment ?? null } },
       side: DoubleSide,
-      blending: spec.glow ? CustomBlending : NoBlending,
+      blending: blended ? CustomBlending : NoBlending,
       blendEquation: AddEquation,
       blendSrc: OneFactor,
-      blendDst: OneFactor,
-      transparent: Boolean(spec.glow),
-      depthWrite: !spec.glow,
+      blendDst: spec.blend ? OneMinusSrcAlphaFactor : OneFactor,
+      transparent: blended,
+      depthWrite: !blended,
     })
 
     const mesh = new Mesh(geometry, material)

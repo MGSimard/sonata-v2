@@ -1,9 +1,10 @@
 import { HIGHEST_NOTE, LOWEST_NOTE } from "../engine/keymap"
 import { GpuTimer } from "./gpu-timer"
 import type { FromWorker, ToWorker } from "./protocol"
+import { MAX_STEMS } from "./mesh"
 import { PerformanceMotion } from "./motion"
 import { AutoResolution } from "./resolution"
-import { MAX_STEMS, buildScene } from "./scene"
+import { buildScene } from "./scene"
 import { View, type Point } from "./view"
 
 const ORIGIN = performance.now()
