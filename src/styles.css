@@ -1,4 +1,4 @@
-@layer reset, ui-sdk, base, components;
+@layer ui-sdk, base, components;
 
 @import "./reset.css";
 @import "./fonts.css";

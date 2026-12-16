@@ -4,7 +4,8 @@
   Copyright (c) Tailwind Labs, Inc. — MIT License (https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE)
 */
 
-@layer reset {
+/* Inside ui-sdk's layer: its scripts declare that layer first, so a layer of our own would override its styles. */
+@layer ui-sdk.reset {
   *,
   ::after,
   ::before,
