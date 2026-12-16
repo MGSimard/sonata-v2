@@ -1,12 +1,20 @@
-# Sonata logomark
+# Sonata logo
+
+- `logo.svg`: the logomark on its own
+- `logo-wordmark.svg`: the word on its own
+- `logo-lockup.svg`: both, side by side
+
+The name is written Sonata. In the logo it is set as SONATA. All three files are filled shapes in one colour and need no font.
+
+Colours, placement and a stacked lockup are not decided.
+
+## Logomark
 
 `logo.svg` is the approved mark: three filled shapes, one colour. There is one drawing for every size. It represents Sonata itself, not any one Scene.
 
 **Concept:** a sheet of music curving in the wind. Three lines are drawn on it (upper edge, middle, lower edge), and each gets a stylized taper.
 
-Wordmark, colours and placement are not decided.
-
-## Construction
+### Construction
 
 Lengths are in the SVG's units and y points down. `s` is the distance along the sheet from its steepest point, negative towards the lower left.
 
@@ -25,7 +33,7 @@ Lengths are in the SVG's units and y points down. `s` is the distance along the 
 
 The tips are points, so they fade at about 32 px wide and below.
 
-## Rejected
+### Rejected
 
 The owner kept the ribbon over these without giving reasons.
 
@@ -35,3 +43,26 @@ The owner kept the ribbon over these without giving reasons.
 - **Three separate curves:** replaced because the mark should be one sheet. It also matched the reference less closely.
 
 Lines that cross were dropped earlier, because they are unreadable when small.
+
+## Wordmark
+
+SONATA in Cormorant Garamond Medium (500), an openly licensed typeface (OFL 1.1), converted to outlines. The letters are unmodified.
+
+The spacing is by shape, not the font's own. Each gap is treated as a soft light centred between the two letters, and the letters move until every gap holds the same amount of light. The reference is two straight stems 107% of the capital height apart. The light is a Gaussian with a standard deviation of 0.35 of that distance across and 0.6 of a capital high.
+
+| Pair | Gap, % of capital height |
+| --- | --- |
+| S O | 90.6 |
+| O N | 86.8 |
+| N A | 67.9 |
+| A T | 55.4 |
+| T A | 54.9 |
+
+### Rejected
+
+- **Other directions:** a light sans (Outfit), a flared sans (Belleza) and a wide bold sans (Encode Sans Expanded).
+- **Custom A's:** no crossbar, a crossbar drawn as a ribbon line, and the same line reaching past the left leg.
+
+## Lockup
+
+Divide the capital height into three segments. The logomark is five segments tall, one above and one below the word, so both share a centre line. The gap between them is two segments.
