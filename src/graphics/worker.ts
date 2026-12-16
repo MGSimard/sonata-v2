@@ -1,12 +1,12 @@
 import { HIGHEST_NOTE, LOWEST_NOTE } from "../engine/keymap"
-import { firstPersonView } from "./camera"
+import { firstPersonView, orbitView } from "./camera"
 import { GpuTimer } from "./gpu-timer"
 import type { FromWorker, ToWorker } from "./protocol"
 import { MAX_STEMS } from "./mesh"
 import { PerformanceMotion } from "./motion"
 import { AutoResolution, SLOWEST_DISPLAY_MS } from "./resolution"
 import { buildScene } from "./scene"
-import { View, type Point } from "./view"
+import { View } from "./view"
 
 const ORIGIN = performance.now()
 /** Seconds on this worker's clock, from epoch milliseconds. Small numbers keep GPU precision. */
@@ -19,6 +19,7 @@ const slowest1Percent = (values: number[]) =>
 function run({ horizon, canvas, quality, camera: firstCamera, size: firstSize }: Extract<ToWorker, { type: "init" }>) {
   const scene = buildScene(quality, horizon)
   const view = new View(canvas, scene, quality, horizon)
+  if (view.conductor) view.conductor.onMoment = (moment) => send({ type: "moment", moment })
   const gpu = new GpuTimer(view.gl)
   // Infinite Horizon would rather stay sharp at 60 frames a second than blur to reach more.
   const resolution = new AutoResolution(horizon ? SLOWEST_DISPLAY_MS : 0)
@@ -73,13 +74,8 @@ function run({ horizon, canvas, quality, camera: firstCamera, size: firstSize }:
       const { eye, target } = firstPersonView(camera)
       return view.draw(time, energy, eye, target, null)
     }
-    // Below the normal orbit limit, tilt the view up from a fixed eye.
-    const pitch = Math.max(.06, camera.pitch)
-    const flat = Math.cos(pitch) * camera.distance
-    const height = 0.7 + Math.sin(pitch) * camera.distance
-    const eye: Point = [Math.sin(camera.yaw) * flat, height, Math.cos(camera.yaw) * flat]
-    const aim = camera.pitch < .06 ? height - Math.tan(camera.pitch) * flat : .7
-    view.draw(time, energy, eye, [0, aim, -0.8], motion.amount(time))
+    const { eye, target } = orbitView(camera)
+    view.draw(time, energy, eye, target, motion.amount(time))
   }
 
   function moveCamera(elapsed: number) {

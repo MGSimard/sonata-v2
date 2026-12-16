@@ -1,4 +1,5 @@
 import type { PlayingEvent } from "../engine/engine"
+import { Ambience } from "./ambience"
 import limiterUrl from "./limiter.worklet.js?url&no-inline"
 import { leastAudible, measureEnvelope, type Envelope, type RingingVoice } from "./voices"
 import { SOUNDFONTS, type SoundfontId, type Variant } from "./soundfonts"
@@ -79,6 +80,11 @@ export class Audio {
       // Once one recording fails, the others are no use.
       loading.abort()
     }
+  }
+
+  /** The sounds of the Scene itself. They share the piano's volume. */
+  ambience() {
+    return new Ambience(this.#context, this.#master)
   }
 
   cancelLoad() {

@@ -2,8 +2,7 @@
 
 The owner's direction for this Scene, and what was chosen along the way.
 
-- **Approved:** the tree and the notes. Change how they look only when the owner asks. Speed work must render the same picture.
-- **In progress:** ambient audio. See section 4.
+- **Approved:** the tree, the notes and the ambient audio. Change how they look or sound only when the owner asks. Speed work must render the same picture.
 
 ## Verdict on the crystal Stems
 
@@ -98,7 +97,18 @@ Three still concepts were compared: Silk, Sap and Spirits. The owner picked part
 
 ## 4. Ambient audio
 
-Nothing is chosen yet. Two limits come from the piano itself:
+The owner's guiding principle: "Make the player feel like they've entered a memory they don't want to leave." Not a beautiful location or a fantasy world, but a memory, and the piano is the only thing reminding them why they are there. References: the restraint of Your Lie in April, the intimacy of Journey, the spatial atmosphere of ABZÛ.
+
+- **Silence is part of it.** Arriving is wind and subtle water, and almost nothing else.
+- **Water matters most:** barely audible movement, tiny ripples under the player's feet, an occasional droplet, and ripples when the tree awakens and when spirits leave the water. Playing a note makes no ripple sound.
+- **When idle, the water remembers.** It faintly rings with notes the player just played, and forgets them over about a minute.
+- **Wind and leaves stay gentle:** a wide, almost imperceptible breeze, an airy tone of enormous open space, and leaves that swell with the breeze.
+- **Never** shore sounds, crashing waves, aggressive wind or a busy forest.
+- **It responds to where the player is.**
+
+**The owner approved the first version as "perfect".** Every sound is generated in `src/audio/ambience.ts`, with its levels.
+
+Two limits come from the piano itself:
 
 - The player can play in any key, so a fixed pitch or chord in the background will clash with some of them. Use unpitched sound, or take the pitches from what is being played.
 - The piano stays in front. The ambience may never mask a soft note.

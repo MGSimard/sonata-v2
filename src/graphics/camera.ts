@@ -39,6 +39,16 @@ export function firstPersonView({ lookYaw, lookPitch }: CameraPlace): { eye: [nu
   return { eye: [x, y, z], target: [x + Math.sin(lookYaw) * flat, y + Math.sin(lookPitch), z - Math.cos(lookYaw) * flat] }
 }
 
+/** The eye and a point it looks at, in third person. */
+export function orbitView(camera: CameraPlace): { eye: [number, number, number]; target: [number, number, number] } {
+  // Below the normal orbit limit, tilt the view up from a fixed eye.
+  const pitch = Math.max(.06, camera.pitch)
+  const flat = Math.cos(pitch) * camera.distance
+  const height = 0.7 + Math.sin(pitch) * camera.distance
+  const aim = camera.pitch < .06 ? height - Math.tan(camera.pitch) * flat : .7
+  return { eye: [Math.sin(camera.yaw) * flat, height, Math.cos(camera.yaw) * flat], target: [0, aim, -0.8] }
+}
+
 /** `allowSky` lets the view tilt up past the horizon. */
 export function orbit(camera: CameraPlace, dx: number, dy: number, allowSky = false): CameraPlace {
   return { ...camera, yaw: camera.yaw - dx * 0.005, pitch: clamp(camera.pitch + dy * 0.004, allowSky ? -1.48 : 0.06, 1.45) }

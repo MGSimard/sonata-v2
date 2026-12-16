@@ -1,4 +1,5 @@
 import { Group, Vector3 } from "three"
+import type { Moment } from "../audio/ambience"
 import { MAX_LAMPS, MAX_RINGS, MUSIC, SAPS } from "./music"
 import { GOLD, ICE, IRIS, PEARL, ROSE, between, blend, clamp01, jitter, linear, mix, smooth, type Tint } from "./palette"
 import { fuseRoute, koiRoute, noteRoute, ribbonRoute, Routes, strings, whaleRoute, type Route } from "./routes"
@@ -72,6 +73,8 @@ const crownPoint = () => {
 
 export class Conductor {
   readonly group = new Group()
+  /** Told when something happens that can be heard. */
+  onMoment: (moment: Moment) => void = () => {}
   #routes = new Routes(WHALE_ROW + 1)
   #silk: Silk
   #sparks: Sparks
@@ -240,6 +243,7 @@ export class Conductor {
     const row = this.#ribbons.some(ribbon => ribbon.row === RIBBON_ROW) ? RIBBON_ROW + 1 : RIBBON_ROW
     const route = this.#routes.write(row, fuse ? fuseRoute() : ribbonRoute())
     this.#ribbonAt = time
+    if (fuse) this.onMoment({ kind: "fuse" })
     this.#ribbons.push({
       row, route, total: route.length, start: time, fuse, head: 0, tail: 0, from: GOLD, to: ICE, width: 1, alpha: .95,
       seed: Math.random(), burnt: 0, dusted: 0, lamped: 0, landed: false,
@@ -307,6 +311,7 @@ export class Conductor {
 
   #wake(time: number) {
     this.#woke = time
+    this.onMoment({ kind: "wake" })
     this.#dawn = undefined
     this.#released = 0
     this.#passage = 0
@@ -331,7 +336,10 @@ export class Conductor {
     if (this.#woke === undefined) return
     const t = time - this.#woke, sparks = this.#sparks
     const playing = time - this.#lastNote < NIGHT.silence
-    if (this.#dawn === undefined && t > NIGHT.least && (!playing || t > NIGHT.most)) this.#dawn = time
+    if (this.#dawn === undefined && t > NIGHT.least && (!playing || t > NIGHT.most)) {
+      this.#dawn = time
+      this.onMoment({ kind: "dawn" })
+    }
     const d = this.#dawn === undefined ? -1 : time - this.#dawn
 
     // Light climbs the furrows, then bursts through the crown from its heart.
@@ -425,6 +433,7 @@ export class Conductor {
     route.at(being.nose, p)
     if (!being.surfaced && p.y > 0) {
       being.surfaced = true
+      this.onMoment({ kind: "surface", whale, x: p.x, z: p.z })
       this.#ring(p.x, p.z, time, whale ? 1.6 : .9, whale ? [.66, .80, 1] : being.to, whale ? 3.6 : 2.2)
       if (whale) this.#ring(p.x, p.z, time + .6, 1.2, [.72, .66, 1], 3)
       for (let i = 0; i < (whale ? 60 : 9); i++) {
@@ -437,6 +446,7 @@ export class Conductor {
     route.at(being.nose - L * 1.02, p)
     if (being.surfaced && !being.left && p.y > 0) {
       being.left = true
+      this.onMoment({ kind: "leave", whale, x: p.x, z: p.z })
       this.#ring(p.x, p.z, time, whale ? 1.2 : .6, tint, 2.4)
     }
     if (being.surfaced) {

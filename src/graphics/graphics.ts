@@ -1,5 +1,7 @@
 import type { PlayingEvent } from "../engine/engine"
-import { HORIZON_CAMERA, START_CAMERA, enterFirstPerson, followPointers } from "./camera"
+import type { Moment } from "../audio/ambience"
+import type { Ears } from "../audio/hearing"
+import { HORIZON_CAMERA, START_CAMERA, enterFirstPerson, firstPersonView, followPointers, orbitView } from "./camera"
 import type { CameraPlace, FromWorker, GraphicsReadout, Quality, ToWorker } from "./protocol"
 import GraphicsWorker from "./worker?worker"
 
@@ -14,12 +16,15 @@ export class Graphics {
   onFailure: (reason: string) => void = () => {}
   onReady: () => void = () => {}
   onCamera: (camera: CameraPlace) => void = () => {}
+  onMoment: (moment: Moment) => void = () => {}
+  /** The player's eye moved, and with it what they hear. */
+  onMove: (ears: Ears) => void = () => {}
 
   #container: HTMLElement
   #quality: Quality
   // Until Scenes can be chosen in the app, `?scene=horizon` opens Infinite Horizon.
-  #horizon = new URLSearchParams(location.search).get("scene") === "horizon"
-  #start = this.#horizon ? HORIZON_CAMERA : START_CAMERA
+  readonly horizon = new URLSearchParams(location.search).get("scene") === "horizon"
+  #start = this.horizon ? HORIZON_CAMERA : START_CAMERA
   #camera = this.#start
   #measuring = false
   #covered = 0
@@ -42,7 +47,7 @@ export class Graphics {
     const canvas = document.createElement("canvas")
     this.#canvas = canvas
     this.#container.append(canvas)
-    this.#stopFollowing = followPointers(canvas, (update) => this.#moveCamera(update), this.#horizon)
+    this.#stopFollowing = followPointers(canvas, (update) => this.#moveCamera(update), this.horizon)
 
     const offscreen = canvas.transferControlToOffscreen()
     this.#worker = new GraphicsWorker()
@@ -51,10 +56,11 @@ export class Graphics {
       if (data.type === "failed") this.#fail(data.reason)
       else if (data.type === "ready") this.onReady()
       else if (data.type === "readout") this.onReadout(data.readout)
+      else if (data.type === "moment") this.onMoment(data.moment)
     }
     this.#post(
       {
-        type: "init", horizon: this.#horizon, canvas: offscreen, quality: this.#quality,
+        type: "init", horizon: this.horizon, canvas: offscreen, quality: this.#quality,
         camera: this.#camera, size: this.#size(),
       },
       [offscreen],
@@ -85,6 +91,11 @@ export class Graphics {
     if (quality === this.#quality) return
     this.#quality = quality
     this.start()
+  }
+
+  ears(): Ears {
+    const { eye, target } = this.#camera.firstPerson ? firstPersonView(this.#camera) : orbitView(this.#camera)
+    return { x: eye[0], y: eye[1], z: eye[2], yaw: Math.atan2(target[0] - eye[0], eye[2] - target[2]) }
   }
 
   setMeasuring(on: boolean) {
@@ -123,6 +134,7 @@ export class Graphics {
     const switched = camera.firstPerson !== this.#camera.firstPerson
     this.#camera = camera
     this.#post({ type: "camera", camera })
+    this.onMove(this.ears())
     if (switched) this.onCamera(camera)
   }
 

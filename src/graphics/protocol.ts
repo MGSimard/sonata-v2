@@ -1,3 +1,5 @@
+import type { Moment } from "../audio/ambience"
+
 export type Quality = "low" | "medium" | "high"
 
 /** Where the camera sits: angles in radians and distance in metres around the piano. */
@@ -41,3 +43,4 @@ export type FromWorker =
   | { type: "ready" }
   | { type: "failed"; reason: string }
   | { type: "readout"; readout: GraphicsReadout }
+  | { type: "moment"; moment: Moment }
