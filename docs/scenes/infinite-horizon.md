@@ -1,6 +1,9 @@
 # Infinite Horizon: creative direction
 
-The owner's direction for the next rounds. Work in this order: the tree first, then the notes once the tree is approved.
+The owner's direction for this Scene, and what was chosen along the way.
+
+- **Approved:** the tree and the notes. Change how they look only when the owner asks. Speed work must render the same picture.
+- **In progress:** ambient audio. See section 4.
 
 ## Verdict on the crystal Stems
 
@@ -87,6 +90,18 @@ Three still concepts were compared: Silk, Sap and Spirits. The owner picked part
 - **Once the front has passed the piano, the spirits are freed:** koi first, then the whale. The night lasts while the music does, and the sunset mends it from the roots outward.
 
 `src/graphics/conductor.ts` decides when each of these happens.
+
+## 3. The view
+
+- **Sharpness comes before a high frame rate.** The Scene keeps full resolution for as long as it holds about 60 frames a second, even on a faster display.
+- **First person starts at the keys, and dragging turns the head** within what a seated player could do. Looking down stops before the empty bench shows. The limits are in `src/graphics/camera.ts`.
+
+## 4. Ambient audio
+
+Nothing is chosen yet. Two limits come from the piano itself:
+
+- The player can play in any key, so a fixed pitch or chord in the background will clash with some of them. Use unpitched sound, or take the pitches from what is being played.
+- The piano stays in front. The ambience may never mask a soft note.
 
 ## What the crystal round taught us
 
