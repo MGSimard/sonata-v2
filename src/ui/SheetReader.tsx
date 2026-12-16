@@ -3,6 +3,7 @@ import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } fro
 import { For, Show, createEffect, createMemo, onSettled } from "solid-js"
 import { MAX_SHEET_COLUMNS, MAX_SHEET_TEXT, MIN_SHEET_TEXT } from "../settings"
 import type { StoredSheet } from "../sheets/library"
+import { readLine } from "../sheets/sheet"
 import type { Sheets } from "../sheets/sheets"
 import type { Sonata } from "../sonata"
 
@@ -114,7 +115,35 @@ export function SheetReader(props: { sonata: Sonata; sheets: Sheets; sheet: Stor
         data-columns={columns() > 1 ? "" : undefined}
         style={{ "font-size": `${settings().sheetText}px`, "--columns": columns() }}
       >
-        <For each={lines()} keyed={false}>{(line) => <div class="sheet-line">{line()}</div>}</For>
+        <For each={lines()} keyed={false}>
+          {(line) => (
+            <div class="sheet-line">
+              <For each={readLine(line())}>
+                {(word) =>
+                  word.some(({ stray }) => stray) ? (
+                    <span class="stray-word">
+                      <For each={word}>
+                        {({ text, stray }) =>
+                          stray ? (
+                            <span class={/[gjpqy]/.test(text) ? "stray tail" : "stray"}>
+                              {/* Invisible, but copied with the note. */}
+                              <span class="stray-prefix">_</span>
+                              {text}
+                            </span>
+                          ) : (
+                            text
+                          )
+                        }
+                      </For>
+                    </span>
+                  ) : (
+                    word[0]!.text
+                  )
+                }
+              </For>
+            </div>
+          )}
+        </For>
       </div>
 
       <div class="sheet-tools">

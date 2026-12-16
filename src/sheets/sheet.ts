@@ -76,6 +76,21 @@ export function readSheet(values: object): Sheet {
   }
 }
 
+export interface NotePart {
+  text: string
+  /** True for the key of a Stray note, shown underlined. */
+  stray: boolean
+}
+
+/** Splits a line into words and the spaces between them. In each, "_h" becomes h as a Stray note. */
+export function readLine(line: string): NotePart[][] {
+  return line.split(/(\s+)/).filter(Boolean).map((word) =>
+    word.split(/(_[a-z0-9])/).filter(Boolean).map((text) =>
+      /^_[a-z0-9]$/.test(text) ? { text: text[1]!, stray: true } : { text, stray: false },
+    ),
+  )
+}
+
 /** Who wrote it and when, as far as known. */
 export const creditOf = ({ author, year }: Sheet) => [author, year].filter(Boolean).join(" · ")
 

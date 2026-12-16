@@ -1,6 +1,6 @@
 # Sonata design
 
-This file holds only what the owner has settled: the colours and the logo. Anything missing is undecided, so ask the owner instead of filling it in.
+This file holds only what the owner has settled: the colours, the typeface roles, the sizing rules and the logo. Anything missing is undecided, so ask the owner instead of filling it in.
 
 The colours and styles in `src/` and `index.html` are placeholders. Never copy them into this file or treat them as design decisions.
 
@@ -27,6 +27,60 @@ Never use these rejected colours. They still appear on the original concept shee
 | `#FFD6B0` | Blush `#F1D5D4` |
 
 Undecided: what the other four colours are for, tints and shades, and token names.
+
+## Look
+
+Sonata has one look in every Scene.
+
+## Type
+
+| Typeface | Use |
+| --- | --- |
+| Serif: Newsreader | Sheet titles |
+| Sans: Figtree | Labels and regular text, dates included |
+| Mono: Fira Code | Sheet notes, and interface numbers such as Transpose and Volume, with tabular numbers and a slashed zero |
+
+Never use a font weight above 500.
+
+Stray notes are underlined.
+
+| Text | Typeface | Size | Weight | Letter spacing | Line height |
+| --- | --- | --- | --- | --- | --- |
+| Open Sheet's title | Newsreader | `1.25rem` | 300 | `0.014em` | 1.2 |
+| Titles in the Sheet list | Newsreader | `1rem` | 300 | `0.014em` | |
+| Labels | Figtree | `0.875rem` | 300 | `0.009em` | 1.5 |
+| Author and year | Figtree | `0.75rem` | 300 | `0.009em` | 1.5 |
+| Sheet notes | Fira Code | `1rem` | 400 | 0 | 1.5 |
+| Numbers | Fira Code | `0.875rem` | 400 | 0 | |
+
+Author and year are at 55% opacity. Text on glass has a 20% shadow.
+
+## Sizing
+
+These rules cover every explicit size: text, padding, margins, gaps, icons, widths, heights and the rest.
+
+**Use `rem` or `em`, never `px`,** so the interface scales with the player's browser text size. The only exception is a line meant to be a few pixels thick, such as a border or separator: write those in `px`, because they should stay thin at any text size.
+
+- `rem` is the default.
+- `em` is for sizes that must follow the text they sit in, such as letter spacing or an icon inside a line of text.
+
+**Aim for steps of 4px, as Tailwind's spacing does.** One step is `0.25rem`, with the root font size at the browser default of 16px.
+
+| Equals | 4px | 8px | 12px | 16px | 20px | 24px | 32px |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Write | `0.25rem` | `0.5rem` | `0.75rem` | `1rem` | `1.25rem` | `1.5rem` | `2rem` |
+
+Larger sizes continue in the same steps. Go off the steps only when the nearest one visibly doesn't work, as with letter spacing. Lines written in `px` don't follow the steps.
+
+```css
+/* Correct */
+gap: 0.5rem;
+border: 1px solid var(--ui-input);
+
+/* Incorrect: 9.6px is off the steps, and padding is never in px */
+gap: 0.6rem;
+padding: 8px;
+```
 
 ## Logo
 
@@ -64,4 +118,6 @@ The logo is always one colour. The files are filled black; change the `fill` on 
 
 The formulas, pair gaps and rejected versions are in `docs/logo.md`.
 
-Undecided: a stacked lockup and where the logo goes.
+The lockup goes at the top left of the screen, followed by a short horizontal line.
+
+Undecided: a stacked lockup.

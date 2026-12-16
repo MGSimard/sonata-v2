@@ -1,8 +1,8 @@
 import { expect, it } from "vitest"
 import { sheetFromMarkdown } from "./markdown"
-import { fileNameFor, readSheet, searchSheets, sheetFromJson, sheetToJson } from "./sheet"
+import { fileNameFor, readLine, readSheet, searchSheets, sheetFromJson, sheetToJson } from "./sheet"
 
-const notes = "[TEMP160 | TRAN0]\n{[^g]jl} q  e\n\n\tŜ v xȖ --"
+const notes = "[TEMP160 | TRAN0]\n{[^g]jl} q  e\n\n\t_s v x_1 --"
 const full = { title: "Song", author: "Someone", year: 2015, transpose: -3, youtube: "https://youtu.be/abc?t=4", notes }
 
 it("comes back unchanged from an exported file", () => {
@@ -53,6 +53,17 @@ it("says what is wrong with Markdown details", () => {
   expect(() => sheetFromMarkdown("a s d")).toThrow("---")
   expect(() => sheetFromMarkdown("---\ntempo: 3\n---\na")).toThrow("tempo: 3")
   expect(() => sheetFromMarkdown("---\ntitle: a\ntitle: b\n---\na")).toThrow("twice")
+})
+
+it("marks Stray notes and leaves the rest of a line as written", () => {
+  const plain = (text: string) => ({ text, stray: false })
+  const stray = (text: string) => ({ text, stray: true })
+  expect(readLine("  [a_s_1]  S ^ _")).toEqual([
+    [plain("  ")],
+    [plain("[a"), stray("s"), stray("1"), plain("]")],
+    [plain("  ")], [plain("S")], [plain(" ")], [plain("^")], [plain(" ")], [plain("_")],
+  ])
+  expect(readLine("")).toEqual([])
 })
 
 it("names files after the title", () => {

@@ -43,11 +43,10 @@ export function nameOfKey(code: string, names: KeyNames): string {
 /** What Shift makes of each digit. Sheets write sharps on the number keys this way. */
 const SHIFTED_DIGITS = ")!@#$%^&*("
 
-/** A key as Sheets write it: "a" for a natural, "A" or "!" for a sharp, "â" for a stray note. */
+/** A key as Sheets write it: "a" for a natural, "A" or "!" for a sharp. Stray notes are underlined. */
 export function pressLabel({ code, sharp, stray }: KeyPress, names: KeyNames): string {
   const name = nameOfKey(code, names)
-  if (stray) return `${name}\u0302`.normalize("NFC")
-  if (!sharp) return name
+  if (stray || !sharp) return name
   if (code.startsWith("Digit")) return SHIFTED_DIGITS[Number(name)]!
   const upper = name.toUpperCase()
   return upper === name ? `⇧${name}` : upper

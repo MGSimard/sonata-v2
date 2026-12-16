@@ -13,7 +13,7 @@ Line breaks and spacing are kept exactly. Nothing here is treated as Markdown.
 
 a 1     Naturals are lowercase letters and digits
 S !     Sharps are capitals and ! @ $ % ^ * (
-ŝ 1̂     Stray notes have a circumflex (CTRL + the key)
+_s _1   Stray notes start with _ and are shown underlined (CTRL + the key)
 [asd]   Chord
 {asd}   Roll
 - |     Pauses

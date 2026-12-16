@@ -27,7 +27,7 @@ A note beyond either end of the range the normal keys cover, played by holding C
 _Avoid_: Extended note, outer note, CTRL note
 
 **Overlay piano**:
-The flat, on-screen keyboard that can be clicked or tapped to play. It can be hidden, unlike the 3D piano in the **Scene**.
+The flat, on-screen keyboard that can be clicked or tapped to play, together with the controls that affect playing. It can be hidden, unlike the 3D piano in the **Scene**.
 _Avoid_: 2D piano, virtual keyboard, HUD piano
 
 **Sheet**:

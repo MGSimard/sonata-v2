@@ -10,6 +10,7 @@
 | Open grand piano | Accepted locally | [Spec #4](https://github.com/MGSimard/sonata-v2/issues/4) |
 | Bright, Mellow and Felt Soundfonts | Accepted locally, merged into master | [Spec #5](https://github.com/MGSimard/sonata-v2/issues/5) |
 | Infinite Horizon Scene | Accepted locally, the default and only Scene | [Infinite Horizon](#infinite-horizon) |
+| Interface redesign | Typefaces settled, glass provisional, top bar next | [Interface](docs/interface.md) |
 | More Scenes, a Scene choice and room sound | Direction agreed, details open | [Remaining work](#remaining-work) |
 | Cloudflare Workers | Deferred by the owner | [Deployment](#deployment) |
 
@@ -51,7 +52,7 @@ The graphics worker blends a six-second sway with a 4.5-second lean and a delaye
 
 The 1K wood texture looked similar to 4K at close orbit. The complete 1K runtime model downloads about 891 KB before HTTP compression. Allow roughly 5.33 MiB for an RGBA8 texture with mipmaps (4K would take 85.33 MiB), plus 244 KiB of geometry buffers. These estimates exclude driver and browser overhead.
 
-Before the independent hand movement was added, in a local headless Chrome run on the RX 6600 XT at fixed 2560�1440 High, 20 held keys and 60 replacements per second kept about 200 Stems visible. Capsule and animated 1K p99 drawing times were respectively 0.44 and 0.94 ms CPU, 2.19 and 2.23 ms GPU. Both browser delay estimates were about 51.85 ms p99 with scripted note events and silent gain. This comparison does not establish physical keyboard or wired output latency.
+Before the independent hand movement was added, in a local headless Chrome run on the RX 6600 XT at fixed 2560×1440 High, 20 held keys and 60 replacements per second kept about 200 Stems visible. Capsule and animated 1K p99 drawing times were respectively 0.44 and 0.94 ms CPU, 2.19 and 2.23 ms GPU. Both browser delay estimates were about 51.85 ms p99 with scripted note events and silent gain. This comparison does not establish physical keyboard or wired output latency.
 
 ### Sheets
 
@@ -59,7 +60,7 @@ One floating panel holds the collection, the reader and the editor, between the 
 
 To add a Preset, copy `collection/_template.md` and name the copy after the song. The details go between the `---` lines and everything below is the notes, kept as written. Sheets exported from Sonata (`.json`) can go in the same folder. The build leaves out files starting with `_` and stops at an invalid one, naming it. The repository is public, so check that a transcription may be shared before committing it.
 
-Sheets mark Stray notes with a circumflex (`ŝ`), and the Overlay piano labels match. A plain `^` is Shift+6.
+Sheets write a Stray note as `_s` and show it as an underlined s. The Overlay piano labels are underlined too. A `^` is Shift+6.
 
 Still open: the owner's Presets, adjusting the notation if it proves ambiguous, and showing Sheets in other keyboard layouts.
 
