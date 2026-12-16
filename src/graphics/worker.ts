@@ -1,4 +1,5 @@
 import { HIGHEST_NOTE, LOWEST_NOTE } from "../engine/keymap"
+import { firstPersonView } from "./camera"
 import { GpuTimer } from "./gpu-timer"
 import type { FromWorker, ToWorker } from "./protocol"
 import { MAX_STEMS } from "./mesh"
@@ -68,7 +69,10 @@ function run({ horizon, canvas, quality, camera: firstCamera, size: firstSize }:
   }
 
   function draw(time: number) {
-    if (camera.firstPerson) return view.draw(time, energy, [0, 1.52, .94], [0, .90, -.39], null)
+    if (camera.firstPerson) {
+      const { eye, target } = firstPersonView(camera)
+      return view.draw(time, energy, eye, target, null)
+    }
     // Below the normal orbit limit, tilt the view up from a fixed eye.
     const pitch = Math.max(.06, camera.pitch)
     const flat = Math.cos(pitch) * camera.distance
@@ -79,9 +83,14 @@ function run({ horizon, canvas, quality, camera: firstCamera, size: firstSize }:
   }
 
   function moveCamera(elapsed: number) {
+    // Sitting down starts from the resting gaze, not from where the player last looked.
+    if (camera.firstPerson !== target.firstPerson) {
+      camera.lookYaw = target.lookYaw
+      camera.lookPitch = target.lookPitch
+    }
     camera.firstPerson = target.firstPerson
     const ease = 1 - Math.exp(-elapsed * 14)
-    for (const key of ["yaw", "pitch", "distance"] as const) camera[key] += (target[key] - camera[key]) * ease
+    for (const key of ["yaw", "pitch", "distance", "lookYaw", "lookPitch"] as const) camera[key] += (target[key] - camera[key]) * ease
   }
 
   let measuring = false

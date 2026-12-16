@@ -1,5 +1,5 @@
 import type { PlayingEvent } from "../engine/engine"
-import { HORIZON_CAMERA, START_CAMERA, followPointers } from "./camera"
+import { HORIZON_CAMERA, START_CAMERA, enterFirstPerson, followPointers } from "./camera"
 import type { CameraPlace, FromWorker, GraphicsReadout, Quality, ToWorker } from "./protocol"
 import GraphicsWorker from "./worker?worker"
 
@@ -99,7 +99,7 @@ export class Graphics {
   }
 
   setFirstPerson(firstPerson: boolean) {
-    this.#moveCamera((camera) => (firstPerson ? { ...camera, firstPerson } : this.#start))
+    this.#moveCamera((camera) => (firstPerson ? enterFirstPerson(camera) : this.#start))
   }
 
   #end() {

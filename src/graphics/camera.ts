@@ -1,18 +1,46 @@
 import type { CameraPlace } from "./protocol"
 
-export const START_CAMERA: CameraPlace = { yaw: 0.55, pitch: 0.62, distance: 11.5, firstPerson: false }
+/** Down at the keys. */
+const START_LOOK = { lookYaw: 0, lookPitch: -0.436 }
+export const START_CAMERA: CameraPlace = { yaw: 0.55, pitch: 0.62, distance: 11.5, firstPerson: false, ...START_LOOK }
 /** Low and to the side, tilted up, with the sun, the piano and the whole tree in frame. */
 export const HORIZON_CAMERA: CameraPlace = { ...START_CAMERA, yaw: 0.86, pitch: -0.15, distance: 14.5 }
 const NEAREST = 3
 const FARTHEST = 18
 /** Distance to return to when leaving first person by zooming out. */
 const FIRST_PERSON_EXIT = 3.6
+/**
+ * How far a seated player can comfortably turn their head: 80° to each side and 60° up.
+ * Down stops at 43°, before the empty bench under them shows.
+ */
+const LOOK = { side: 1.4, up: 1.05, down: -0.75 }
+/** The eyes of a player seated at the piano. */
+const SEAT = [0, 1.52, 0.94] as const
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
+/** Turns the player's head, the same way a drag turns the view while orbiting. */
+export function look(camera: CameraPlace, dx: number, dy: number): CameraPlace {
+  return {
+    ...camera,
+    lookYaw: clamp(camera.lookYaw + dx * 0.003, -LOOK.side, LOOK.side),
+    lookPitch: clamp(camera.lookPitch - dy * 0.003, LOOK.down, LOOK.up),
+  }
+}
+
+export function enterFirstPerson(camera: CameraPlace): CameraPlace {
+  return { ...camera, ...START_LOOK, firstPerson: true }
+}
+
+/** The eye and a point it looks at, in first person. */
+export function firstPersonView({ lookYaw, lookPitch }: CameraPlace): { eye: [number, number, number]; target: [number, number, number] } {
+  const [x, y, z] = SEAT
+  const flat = Math.cos(lookPitch)
+  return { eye: [x, y, z], target: [x + Math.sin(lookYaw) * flat, y + Math.sin(lookPitch), z - Math.cos(lookYaw) * flat] }
+}
+
 /** `allowSky` lets the view tilt up past the horizon. */
 export function orbit(camera: CameraPlace, dx: number, dy: number, allowSky = false): CameraPlace {
-  if (camera.firstPerson) return camera
   return { ...camera, yaw: camera.yaw - dx * 0.005, pitch: clamp(camera.pitch + dy * 0.004, allowSky ? -1.48 : 0.06, 1.45) }
 }
 
@@ -22,13 +50,13 @@ export function zoom(camera: CameraPlace, factor: number): CameraPlace {
     return factor > 1 ? { ...camera, firstPerson: false, distance: FIRST_PERSON_EXIT } : camera
   }
   const distance = camera.distance * factor
-  if (distance < NEAREST) return { ...camera, distance: NEAREST, firstPerson: true }
+  if (distance < NEAREST) return enterFirstPerson({ ...camera, distance: NEAREST })
   return { ...camera, distance: Math.min(FARTHEST, distance) }
 }
 
 type Change = (update: (camera: CameraPlace) => CameraPlace) => void
 
-/** Drag or one finger orbits; scroll or two fingers zoom. Returns a function that stops listening. */
+/** Drag or one finger orbits, or turns the head in first person; scroll or two fingers zoom. Returns a function that stops listening. */
 export function followPointers(element: HTMLElement, change: Change, allowSky = false) {
   const pointers = new Map<number, { x: number; y: number }>()
   const spread = () => {
@@ -47,7 +75,8 @@ export function followPointers(element: HTMLElement, change: Change, allowSky = 
     if (!before) return
     const spreadBefore = spread()
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    if (pointers.size === 1) change((camera) => orbit(camera, event.clientX - before.x, event.clientY - before.y, allowSky))
+    const dx = event.clientX - before.x, dy = event.clientY - before.y
+    if (pointers.size === 1) change((camera) => (camera.firstPerson ? look(camera, dx, dy) : orbit(camera, dx, dy, allowSky)))
     else if (pointers.size === 2 && spread() > 0) change((camera) => zoom(camera, spreadBefore / spread()))
   }
   const up = (event: PointerEvent) => void pointers.delete(event.pointerId)

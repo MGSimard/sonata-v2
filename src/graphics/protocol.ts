@@ -6,6 +6,9 @@ export interface CameraPlace {
   pitch: number
   distance: number
   firstPerson: boolean
+  /** Where the player's head points in first person: right and up are positive, straight ahead is 0. */
+  lookYaw: number
+  lookPitch: number
 }
 
 /** In device pixels. `covered` is how much of the bottom lies behind the overlay piano. */
