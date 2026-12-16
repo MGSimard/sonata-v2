@@ -106,10 +106,11 @@ A painted twilight sky over still water, with a low sun, a cherry tree and the p
 - **Water.** A second camera draws the reflected piano, figure, tree and Stems. Each note sends a faint ring through the reflection, and the water is still otherwise.
 - **Light.** The sun is far brighter than white. `glare.ts` draws the Scene in high dynamic range and spills that light over the edges of whatever stands in front of it, with a ceiling that keeps silhouettes readable. `atmosphere.ts` holds the sun's direction and the haze shared by every object.
 - **Tree.** Built in code as one mesh, about 9 m from the piano. It fades when it would hide the piano.
+- **Ambience.** Wind, leaves, water and the awakening, all generated in `src/audio/ambience.ts`. It follows the player's position and shares the piano's volume. It uses about 12% of one processor core on the owner's machine, almost all of it reverb. Phones are untested.
 
 In headless Chrome on the owner's machine at 2560x1440 with 20 held keys and constant replacements, the slowest 1% of frames in one second took 5.9 ms GPU on High, 5.4 on Medium and 4.2 on Low, with 1.1 to 1.5 ms CPU. The display still reached 165 frames per second and note delay was unchanged. This is above the 3.33 ms that calls for investigation in ADR 0001. The owner deferred optimization.
 
-Still open: new note visuals to replace the crystal Stems, then shading across the whole Scene, both described in the [creative direction](docs/scenes/infinite-horizon.md). Optimization comes after the design is approved.
+The notes and the ambience are approved. Still open: shading across the whole Scene, described in the [creative direction](docs/scenes/infinite-horizon.md). Optimization comes after the design is approved.
 
 ### Deployment
 

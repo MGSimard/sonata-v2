@@ -19,7 +19,8 @@ const LAYERS = {
   leaves: 0.3,
   water: 0.45,
   droplets: 0.9,
-  echo: 1,
+  // A pure tone comes out of the echo far louder at some pitches than others, so little of it goes in.
+  afterglow: 0.15,
   awakening: 0.6,
 }
 type Layer = keyof typeof LAYERS
@@ -30,8 +31,8 @@ const ARRIVAL = 7
 const AHEAD = 1.2, EVERY = 400
 /** While the piano plays, everything gives way by this much. */
 const GIVE_WAY = 0.55
-/** Seconds of silence before the water starts to give notes back, and how long it remembers them. */
-const IDLE = 6, MEMORY = 75
+/** Seconds after the last note between which the water may give one back. Later than that, it would come from nowhere. */
+const IDLE = 4, MEMORY = 14
 /** Where the sakura stands, as in `graphics/stage.ts`. */
 const TREE = [-1.8, -8.8] as const
 
@@ -60,7 +61,7 @@ export class Ambience {
   #tones = new Set<GainNode>()
 
   #ears: Ears = { x: 0, y: 1.5, z: 1, yaw: 0 }
-  #start = 0
+  #started = false
   #gust = { start: 0, rise: 1, hold: 0, fall: 1, power: 0 }
   #nextGust = 0
   #nextRipple = 0
@@ -123,11 +124,11 @@ export class Ambience {
 
   /** Lets the world in, from silence. */
   start() {
-    if (this.#start) return
+    if (this.#started) return
+    this.#started = true
     const now = this.#context.currentTime
-    this.#start = now + 0.001
     this.#out.gain.setValueAtTime(0, now).linearRampToValueAtTime(0.4, now + ARRIVAL * 0.6).linearRampToValueAtTime(1, now + ARRIVAL * 1.6)
-    this.#nextGust = now + 5
+    this.#nextGust = now + 14
     this.#nextStir = now + 1
     this.#nextRipple = now + 4.5
     this.#nextDrop = now + 11
@@ -164,10 +165,11 @@ export class Ambience {
     if (now >= this.#nextGust) this.#breathe(now, this.#night ? between(0.15, 0.4) : between(0.45, 1))
     const breeze = this.#breezeAt(now)
     const slowly = (param: AudioParam, value: number, speed = 0.9) => param.setTargetAtTime(value, now, speed)
-    const strength = (0.12 + 0.88 * breeze) * room * (this.#night ? 0.6 : 1) * (0.8 + 0.6 * high)
+    // Only a little stronger than the calm: after near silence, even a modest gust sounds like a gale.
+    const strength = (0.12 + 0.2 * breeze) * room * (this.#night ? 0.6 : 1) * (0.8 + 0.6 * high)
     slowly(this.#breeze.gain.gain, 0.125 * strength)
-    slowly(this.#breeze.high.gain, 0.025 * strength * breeze)
-    slowly(this.#breeze.tone.frequency, 200 + 330 * breeze)
+    slowly(this.#breeze.high.gain, 0.02 * strength * breeze)
+    slowly(this.#breeze.tone.frequency, 200 + 110 * breeze)
 
     slowly(this.#air.gain.gain, 0.035 * room * (0.55 + 0.75 * high) * (this.#night ? 1.5 : 1), 2.5)
     slowly(this.#air.low.frequency, 520 + 90 * Math.sin(now * 0.11) + 50 * Math.sin(now * 0.071), 2)
@@ -176,9 +178,9 @@ export class Ambience {
     // The breeze crosses the water first, then the crown answers.
     const stirred = this.#breezeAt(now - 1.3) * (this.#night ? 0.7 : 1)
     const near = toTree.gain * room
-    slowly(this.#leaves.few.gain, 0.11 * near * (0.04 + 0.96 * stirred ** 1.4))
-    slowly(this.#leaves.many.gain, 0.12 * near * stirred ** 3)
-    slowly(this.#leaves.tone.frequency, (2400 + 3600 * stirred) * toTree.clear)
+    slowly(this.#leaves.few.gain, 0.035 * near * (0.13 + 0.87 * stirred ** 1.4))
+    slowly(this.#leaves.many.gain, 0.012 * near * stirred ** 3)
+    slowly(this.#leaves.tone.frequency, (2400 + 1600 * stirred) * toTree.clear)
     slowly(this.#leaves.pan.pan, toTree.pan * 0.75, 0.12)
 
     const wet = room * (0.35 + 0.65 * low)
@@ -206,7 +208,7 @@ export class Ambience {
 
   /** One slow breath of wind, then a long stillness. */
   #breathe(now: number, power: number) {
-    const gust = (this.#gust = { start: now, rise: between(4, 7), hold: between(0.5, 3), fall: between(6, 10), power })
+    const gust = (this.#gust = { start: now, rise: between(7, 11), hold: between(0.5, 3), fall: between(9, 14), power })
     this.#nextGust = now + gust.rise + gust.hold + gust.fall + between(5, 16)
   }
 
@@ -237,19 +239,16 @@ export class Ambience {
     const context = this.#context, length = between(7, 9)
     const tone = new GainNode(context, { gain: 0 })
     const pan = new StereoPannerNode(context, { pan: between(-0.6, 0.6) })
-    tone.connect(pan).connect(this.#layers.echo)
-    tone.gain.setValueAtTime(0, now).linearRampToValueAtTime(0.004 * strength, now + length * 0.4).linearRampToValueAtTime(0, now + length)
-    // Two tones a hair apart and a slow shimmer, the way a wet glass sounds.
-    const shimmer = new GainNode(context, { gain: 0.7 })
-    shimmer.connect(tone)
-    const sway = new OscillatorNode(context, { frequency: between(0.5, 1.1) })
-    sway.connect(new GainNode(context, { gain: 0.3 })).connect(shimmer.gain)
-    const parts = [[1, 1, -2], [1, 0.8, 2.5], [2, 0.12, 0]].map(([times, gain, detune]) => {
-      const part = new OscillatorNode(context, { frequency: pitch * times!, detune: detune! })
-      part.connect(new GainNode(context, { gain: gain! })).connect(shimmer)
-      return part
-    })
-    for (const part of [sway, ...parts]) {
+    tone.connect(pan).connect(this.#layers.afterglow)
+    tone.gain.setValueAtTime(0, now).linearRampToValueAtTime(0.0018 * strength, now + length * 0.4).linearRampToValueAtTime(0, now + length)
+    // One plain tone that barely sways. Two tones a hair apart beat like a singing bowl.
+    const swaying = new GainNode(context)
+    swaying.connect(tone)
+    const sway = new OscillatorNode(context, { frequency: between(0.15, 0.3) })
+    sway.connect(new GainNode(context, { gain: 0.12 })).connect(swaying.gain)
+    const ring = new OscillatorNode(context, { frequency: pitch })
+    ring.connect(swaying)
+    for (const part of [sway, ring]) {
       part.start(now)
       part.stop(now + length + 0.1)
     }
@@ -263,7 +262,7 @@ export class Ambience {
   // ----- What the music sets loose ----------------------------------------------
 
   handle(moment: Moment) {
-    if (!this.#start) return
+    if (!this.#started) return
     const now = this.#context.currentTime
     if (moment.kind === "fuse") this.#holdBreath(now)
     else if (moment.kind === "wake") this.#awaken(now)

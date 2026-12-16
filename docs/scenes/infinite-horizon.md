@@ -101,12 +101,12 @@ The owner's guiding principle: "Make the player feel like they've entered a memo
 
 - **Silence is part of it.** Arriving is wind and subtle water, and almost nothing else.
 - **Water matters most:** barely audible movement, tiny ripples under the player's feet, an occasional droplet, and ripples when the tree awakens and when spirits leave the water. Playing a note makes no ripple sound.
-- **When idle, the water remembers.** It faintly rings with notes the player just played, and forgets them over about a minute.
-- **Wind and leaves stay gentle:** a wide, almost imperceptible breeze, an airy tone of enormous open space, and leaves that swell with the breeze.
+- **When idle, the water remembers.** It may softly give back a note or two right after a phrase, then stays quiet. The owner rejected resonance that went on long after the last note and sounded like a singing bowl.
+- **Wind and leaves stay gentle:** a wide, almost imperceptible breeze, an airy tone of enormous open space, and leaves that swell with the breeze. The owner rejected gusts about 14 dB above the calm: after near silence they sounded like a gale. A gust may rise only a few dB above it.
 - **Never** shore sounds, crashing waves, aggressive wind or a busy forest.
 - **It responds to where the player is.**
 
-**The owner approved the first version as "perfect".** Every sound is generated in `src/audio/ambience.ts`, with its levels.
+**Approved by the owner**, after the gusts and the resonance were calmed. Every sound is generated in `src/audio/ambience.ts`, with its levels.
 
 Two limits come from the piano itself:
 
