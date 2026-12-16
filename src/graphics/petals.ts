@@ -1,7 +1,9 @@
 import { ATMOSPHERE } from "./atmosphere"
-import { SAKURA } from "./cherry-tree"
 import { FRAGMENT, VERTEX, instanced, type MeshSpec } from "./mesh"
 import type { Quality } from "./protocol"
+import { SAKURA, SAKURA_SCALE } from "./stage"
+
+const S = SAKURA_SCALE.toFixed(3)
 
 // Petals fall while the motes rise. Most leave the crown, ride the wind past the piano and
 // settle on the water. Others cross the far distance, and a few pass right by the eye.
@@ -31,8 +33,8 @@ void main() {
   if (aPetal.w < .62) {
     // From the crown to the water, where a petal floats for a while.
     float life = mix(15., 25., hash(s + 2.)), age = fract(uTime / life + hash(s + 3.)) * life;
-    float angle = aPetal.x * 6.2832, reach = sqrt(aPetal.y) * 6.6, speed = mix(.42, .72, hash(s + 4.));
-    float height = mix(2.9, 6.4 - reach * .35, aPetal.z), landed = height / speed;
+    float angle = aPetal.x * 6.2832, reach = sqrt(aPetal.y) * 6.6 * ${S}, speed = mix(.42, .72, hash(s + 4.));
+    float height = mix(2.9, 6.4 - reach * .35 / ${S}, aPetal.z) * ${S}, landed = height / speed;
     float air = min(age, landed), afloat = max(age - landed, 0.);
     at = vec3(${SAKURA[0]}, height - air * speed, ${SAKURA[1].toFixed(1)}) + vec3(cos(angle) * reach, 0., sin(angle) * reach);
     at += wind * air * mix(.5, 1.5, hash(s + 5.)) + wind * .12 * afloat;
@@ -79,7 +81,7 @@ void main() {
   float lit = .45 + .55 * abs(dot(cross(u, v), normalize(vec3(-.8, .5, -.4))));
   vTint = mix(vec3(.50,.045,.15), vec3(1.,.24,.36), lit * mix(.55, 1., hash(s + 9.))) * (1. + .9 * through);
   // Gold near the roots.
-  vTint += vec3(.9,.34,.12) * exp(-length(at - vec3(${SAKURA[0]}, 0., ${SAKURA[1].toFixed(1)})) * .55);
+  vTint += vec3(.9,.34,.12) * exp(-length(at - vec3(${SAKURA[0]}, 0., ${SAKURA[1].toFixed(1)})) * .55 / ${S});
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.);
 }`,
     fragment: `${FRAGMENT} ${ATMOSPHERE}

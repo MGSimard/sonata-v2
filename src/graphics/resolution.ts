@@ -2,7 +2,7 @@ const LOWEST_SCALE = 0.5
 const STEP_DOWN = 0.85
 const STEP_UP = 1.1
 /** Any display shows at least this many frames a second, so slower is always a missed target. */
-const SLOWEST_DISPLAY_MS = 1000 / 58
+export const SLOWEST_DISPLAY_MS = 1000 / 58
 const FASTEST_DISPLAY_MS = 1000 / 500
 
 /**
@@ -22,6 +22,12 @@ export class AutoResolution {
   /** Periods left to ignore. Starts above 0 because loading always misses frames. */
   #wait = 3
   #slow = 0
+  #smoothEnough: number
+
+  /** Frames at or under `smoothEnough` milliseconds never cost sharpness, however fast the display is. */
+  constructor(smoothEnough = 0) {
+    this.#smoothEnough = smoothEnough
+  }
 
   /** Returns true when `scale` changed. */
   update(frameMs: number): boolean {
@@ -31,7 +37,7 @@ export class AutoResolution {
       return false
     }
 
-    if (frameMs <= this.#target * 1.12) {
+    if (frameMs <= Math.max(this.#target * 1.12, this.#smoothEnough)) {
       this.#beforeDrop = null
       this.#raised = false
       this.#slow = 0

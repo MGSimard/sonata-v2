@@ -3,7 +3,7 @@ import { GpuTimer } from "./gpu-timer"
 import type { FromWorker, ToWorker } from "./protocol"
 import { MAX_STEMS } from "./mesh"
 import { PerformanceMotion } from "./motion"
-import { AutoResolution } from "./resolution"
+import { AutoResolution, SLOWEST_DISPLAY_MS } from "./resolution"
 import { buildScene } from "./scene"
 import { View, type Point } from "./view"
 
@@ -19,7 +19,8 @@ function run({ horizon, canvas, quality, camera: firstCamera, size: firstSize }:
   const scene = buildScene(quality, horizon)
   const view = new View(canvas, scene, quality, horizon)
   const gpu = new GpuTimer(view.gl)
-  const resolution = new AutoResolution()
+  // Infinite Horizon would rather stay sharp at 60 frames a second than blur to reach more.
+  const resolution = new AutoResolution(horizon ? SLOWEST_DISPLAY_MS : 0)
   let size = firstSize
   let covered = firstSize.covered
   let resized = true
@@ -49,6 +50,7 @@ function run({ horizon, canvas, quality, camera: firstCamera, size: firstSize }:
     growing.set(id, nextSlot)
     motion.play(time)
     view.ripple(place, time)
+    view.conductor?.press(id, place, time)
     nextSlot = (nextSlot + 1) % MAX_STEMS
     setPress(note, true, time)
     energy = Math.min(1, energy + 0.1)
@@ -60,6 +62,7 @@ function run({ horizon, canvas, quality, camera: firstCamera, size: firstSize }:
     growing.delete(id)
     if (!growing.size) motion.release(time)
     scene.stems[slot * 4 + 2] = time
+    view.conductor?.release(id, time)
     view.changed(scene.stems)
     if (lifted) setPress(note, false, time)
   }

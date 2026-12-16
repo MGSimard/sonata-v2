@@ -1,5 +1,4 @@
 import { HIGHEST_NOTE, LOWEST_NOTE } from "../engine/keymap"
-import { crystals } from "./crystals"
 import { ARC, FRAGMENT, MAX_STEMS, VERTEX, instanced, type Geometry, type MeshSpec } from "./mesh"
 import { petals } from "./petals"
 import type { Quality } from "./protocol"
@@ -99,8 +98,8 @@ void main(){ float d = length(P / vec2(1., .9)), m = smoothstep(10.5, 6., d) * s
     })
   }
 
-  if (twilight) meshes.push(...crystals(quality, stems))
-  else meshes.push({
+  // Infinite Horizon draws its Stems as silk, see silk.ts.
+  if (!twilight) meshes.push({
     name: "stems",
     ...instanced(quad(), { aStem: { size: 4, data: stems } }),
     instances: MAX_STEMS,

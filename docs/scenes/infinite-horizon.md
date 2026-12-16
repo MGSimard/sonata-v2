@@ -4,7 +4,7 @@ The owner's direction for the next rounds. Work in this order: the tree first, t
 
 ## Verdict on the crystal Stems
 
-- **Keep the disintegration.** The owner called it extremely good. It is the way a released Stem burns away in a ragged, glowing edge and breaks into curling sparks and petals. See `dissolved` and the `burn` edge in the body shader, and the third group of sparks ("Set free as the crystal comes apart"), in `src/graphics/crystals.ts`.
+- **Keep the disintegration.** The owner called it extremely good. It is the way a released Stem burns away in a ragged, glowing edge and breaks into curling sparks and petals. See `dissolved` and the `burn` edge in the body shader, and the third group of sparks ("Set free as the crystal comes apart"), in `src/graphics/crystals.ts` at commit `1d46c57`.
 - **Drop the crystals.** The surface is still water, not glass, diamond or crystal, so a hard mineral does not belong here.
 
 ## 1. The sakura tree
@@ -76,7 +76,17 @@ The text below is a recommendation the owner brought in. Read it for its intent:
 
 The owner has also said that a Stem need not be a stem at all: it can be an entirely different idea, start anywhere, and act on the environment itself. General references for Stems and their particles are in `assets/infinite-horizon/stem-refs/`. `01.png` is about the particles only.
 
-**Open question for the owner when this starts:** should a note still show how long its key was held, and should low notes still sit left and high notes right? The glossary and the earlier brief say so, but this direction may outgrow both.
+### What the owner chose
+
+Three still concepts were compared: Silk, Sap and Spirits. The owner picked parts of each. All three are backed up in `assets/infinite-horizon/old/note-concepts/`.
+
+- **A note is a thread of silk.** It is tied to the strings while its key is held, so its length still shows the hold. Then it drifts through the branches, lights the blossom it brushes, burns from its tail the way the crystals did, and rises as stars. Low notes tend left and high notes right.
+- **Nothing may look trapped on the ground, or like a progress bar** that fills the tree. The build-up to a large moment stays invisible.
+- **A run weaves a ribbon** that circles the crown and leaves for the sky.
+- **A long passage wakes the tree.** A ribbon dives into the roots and the tree ignites. Night then bursts outward across the water, fast, as one unbroken front with a ragged, glowing edge and stars behind it. The owner rejected a slow version that broke the water into shards.
+- **Once the front has passed the piano, the spirits are freed:** koi first, then the whale. The night lasts while the music does, and the sunset mends it from the roots outward.
+
+`src/graphics/conductor.ts` decides when each of these happens.
 
 ## What the crystal round taught us
 

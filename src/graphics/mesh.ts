@@ -29,10 +29,11 @@ export interface MeshSpec extends Geometry {
 
 export const VERTEX = `precision highp float; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 cameraPosition; uniform float uTime, uEnergy;`
 export const FRAGMENT = `precision highp float; uniform float uTime, uEnergy; uniform vec3 cameraPosition; out vec4 o;`
-export const ARC = `
-vec3 arc(float p, float s){ float a = mix(-1.95, 1.95, p), r = 5.4 + (fract(s * 7.13) - .5) * 1.3; return vec3(sin(a) * r, 0., -cos(a) * r * .82); }
+export const LIFE = `
 // x: seconds held (never below the 100 ms minimum), y: seconds since release
 vec2 life(vec4 a){ return a.z < 0. ? vec2(max(uTime - a.y, .1), 0.) : vec2(max(a.z - a.y, .1), uTime - a.z); }`
+export const ARC = `
+vec3 arc(float p, float s){ float a = mix(-1.95, 1.95, p), r = 5.4 + (fract(s * 7.13) - .5) * 1.3; return vec3(sin(a) * r, 0., -cos(a) * r * .82); }${LIFE}`
 
 export function instanced(geometry: Geometry, perInstance: Record<string, Attribute>): Geometry {
   const attributes = { ...geometry.attributes }

@@ -127,7 +127,7 @@ export class Glare {
   #composite = pass(COMPOSITE, { glow: null, shafts: null, core: null, sun: this.#sun, aspect: 1 })
 
   constructor(samples: number) {
-    this.#scene = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples })
+    this.#scene = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples, resolveDepthBuffer: false })
     this.#quad.frustumCulled = false
     this.#stage.add(this.#quad)
   }

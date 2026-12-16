@@ -7,9 +7,10 @@ import { SLOPE_RANGE, barkTexture } from "./bark"
 import { blossomTexture } from "./blossom"
 import type { Quality } from "./protocol"
 import { growSakura } from "./sakura-shape"
+import { MUSIC } from "./music"
+import { SAKURA, SAKURA_SCALE } from "./stage"
 
-/** Where the sakura stands on the water. */
-export const SAKURA = [-1.6, -10] as const
+const S = SAKURA_SCALE.toFixed(3)
 
 interface Shared { environment: CubeTexture; clock: { value: number }; noise: Texture }
 
@@ -26,6 +27,26 @@ float cleared(vec3 world, float from, float to) {
   float t = clamp(dot(world - target, path) / dot(path, path), 0., 1.);
   return smoothstep(from, to, length(world - target - t * path) + (1. - smoothstep(0., .12, t)) * 3.);
 }
+uniform vec4 uLamp[64]; uniform vec4 uLampTint[64]; uniform highp int uLamps; uniform float uAwake; uniform float uFront; uniform sampler2D windNoise;
+vec3 lamps(vec3 p) {
+  vec3 sum = vec3(0.);
+  for (int i = 0; i < uLamps; i++) { vec3 d = (p - uLamp[i].xyz) / uLamp[i].w; float burnt = uLampTint[i].w, near = exp(-dot(d, d) * 2.), left = 1.;
+    if (dot(d, d) > 6.5) continue;
+    // It goes out the way the crystals did: raggedly, behind a hot edge.
+    if (burnt > 0.) { left = texture(windNoise, p.xy * .23 + p.z * .31).r * 1.5 - .25 + (dot(d, d) * -.35) - burnt + .35; near *= smoothstep(-.02, .05, left) * (1. + 2.2 * exp(-left * left * 160.)); }
+    sum += uLampTint[i].rgb * near; }
+  // Many notes in one place keep their colour instead of going white.
+  sum /= 1. + .20 * max(sum.r, max(sum.g, sum.b));
+  if (uAwake > 0.) {
+    // Light bursts outward from the heart of the tree behind a ragged, burning edge.
+    float d = length(p - vec3(${SAKURA[0].toFixed(1)}, 4., ${SAKURA[1].toFixed(1)})) + 2.2 * (texture(windNoise, p.xy * .09 + p.z * .05).r - .5) * 2.;
+    float lit = smoothstep(uFront, uFront - 1.2, d), edge = exp(-pow((d - uFront + .5) / .75, 2.));
+    float deep = texture(windNoise, p.xy * .13 + p.z * .07 + .4).g, breath = .88 + .12 * sin(time * 1.1 - d * .55);
+    sum += uAwake * lit * breath * mix(vec3(1.9,.16,.42), vec3(2.8,.92,.78), smoothstep(.36, .66, deep)) * mix(.75, 1.25, smoothstep(14., 4., p.y));
+    sum += uAwake * edge * vec3(3.4,1.25,1.);
+  }
+  return sum;
+}
 vec3 breeze(vec3 p, float loose) {
   float gust = .6 + .4 * sin(time * .23 + p.x * .12);
   return vec3(sin(time * .7 + p.x * .5 + p.y * .3), .45 * sin(time * .9 + p.z * .7), cos(time * .6 + p.z * .45)) * loose * gust;
@@ -39,7 +60,8 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
   const shape = growSakura(quality)
   const tree = new Group()
   tree.position.set(SAKURA[0], 0, SAKURA[1])
-  const shared = { environment: { value: environment }, time: clock, windNoise: { value: noise } }
+  tree.scale.setScalar(SAKURA_SCALE)
+  const shared = { environment: { value: environment }, time: clock, windNoise: { value: noise }, ...MUSIC }
 
   const wood = new BufferGeometry()
   wood.setAttribute("position", new Float32BufferAttribute(shape.wood.position, 3))
@@ -47,7 +69,7 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
   wood.setAttribute("grain", new Float32BufferAttribute(shape.wood.grain, 3))
   wood.setAttribute("shelter", new Float32BufferAttribute(shape.wood.shelter, 1))
   wood.setIndex(shape.wood.index)
-  tree.add(new Mesh(wood, new RawShaderMaterial({
+  const timber = new Mesh(wood, new RawShaderMaterial({
     glslVersion: GLSL3, side: DoubleSide, uniforms: { ...shared, barkSurface: { value: barkTexture() } },
     vertexShader: `${HEAD}
       in vec3 position, normal, grain;
@@ -74,6 +96,7 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
       uniform float time;
       in vec3 world, local, facing, bark;
       in float visibility, open;
+      uniform vec4 uLamp[64]; uniform vec4 uLampTint[64]; uniform highp int uLamps; uniform vec4 uSap[7]; uniform vec3 uSapTint[7]; uniform highp int uSaps; uniform sampler2D windNoise;
       out vec4 color;
       ${ATMOSPHERE} ${FIRE}
       void main() {
@@ -116,10 +139,25 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
         c += skin * mix(glow, ROSE, smoothstep(0., 1.3, low)) * rising * (2.2 + 9. * max(.25 - n.y, 0.));
         float vein = pow(1. - open, 2.5) * (.15 + .85 * crack) * .8;
         c += mix(glow * 1.5, ROSE, smoothstep(.1, 1.5, low)) * vein * exp(-low * 1.3) * pulse * 1.15;
+        for (int i = 0; i < uLamps; i++) { vec3 d = uLamp[i].xyz - world; if (dot(d, d) > 8. * uLamp[i].w * uLamp[i].w) continue; float l = length(d); c += skin * uLampTint[i].rgb * (1. - uLampTint[i].w) * 16. * max(dot(n, d / l) * .7 + .3, 0.) * exp(-l * l / (uLamp[i].w * uLamp[i].w) * 1.4); }
+        for (int i = 0; i < uSaps; i++) {
+          // Light climbing the furrows: a bright head and a fading tail.
+          float high = local.y - .22 * max(length(local.xz) - .6, 0.), behind = uSap[i].y - high;
+          if (behind < -.12 || uSap[i].w == 0.) continue;
+          float turn = atan(local.z, local.x) + .35 * sin(local.y * 1.7 + uSap[i].x * 3.);
+          float off = atan(sin(turn - uSap[i].x), cos(turn - uSap[i].x));
+          float wide = .34 + .25 * exp(-local.y * 1.2), across = exp(-off * off / (wide * wide));
+          float trail = smoothstep(-.12, .10, behind) * exp(-max(behind, 0.) / uSap[i].z);
+          float line = pow(1. - open, 1.6) * (.25 + .75 * crack) * 1.6 + smoothstep(.55, .95, crack) * .8;
+          c += uSapTint[i] * uSap[i].w * across * trail * (line * 2.2 + .035);
+        }
         c += glow * 1.7 * exp(-low * 24.) * exp(-max(far - 1.6, 0.) * .5) * pulse;
         color = vec4(atmosphere(toDisplay(c), fromEye), 1.);
       }`,
-  })))
+  }))
+  // After the blossom, which hides most of it.
+  timber.renderOrder = 2
+  tree.add(timber)
 
   const { place, facing, light, count } = shape.sprays
   const blossoms = new Mesh(squares({ place, facing, light }, count), new RawShaderMaterial({
@@ -133,11 +171,13 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
       flat out vec4 lit;
       flat out vec3 normal;
       flat out float seed;
+      flat out vec3 lamp;
       void main() {
         vec3 centre = (modelMatrix * vec4(place.xyz, 1.)).xyz;
         centre += breeze(centre, .028 * smoothstep(1.8, 6., length(place.xz)));
         centre += vec3(sin(time * 1.7 + facing.w * 40.), cos(time * 1.4 + facing.w * 70.), 0.) * .007;
-        float size = place.w * cleared(centre, 1.5, 2.7);
+        float size = place.w * ${S} * cleared(centre, 1.5, 2.7);
+        lamp = lamps(centre);
         // Sprays keep their own facing but never turn edge-on to the eye.
         vec3 toEye = normalize(cameraPosition - centre);
         vec3 n = facing.xyz * (dot(facing.xyz, toEye) < 0. ? -1. : 1.);
@@ -161,6 +201,7 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
       flat in vec4 lit;
       flat in vec3 normal;
       flat in float seed;
+      flat in vec3 lamp;
       out vec4 color;
       ${ATMOSPHERE} ${FIRE}
       void main() {
@@ -188,10 +229,16 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
         float flicker = .8 + .2 * sin(time * (.9 + lit.w) + lit.w * 40.);
         c += mix(ROSE * .8, vec3(1.45,.44,.20), smoothstep(.3, 1.2, lit.z)) * min(lit.z, 1.6) * flicker * (.25 + value) * 1.283;
         c += ROSE * .24 * exp(-max(world.y - 1.5, 0.) * .62) * (.6 - .4 * normal.y) * value;
+        { // Music colours the petals from inside; it replaces their own pink instead of piling on top.
+          float most = max(lamp.r, max(lamp.g, lamp.b)), lit_ = 1. - exp(-most * most * 1.8 - most * .3);
+          vec3 inner = lamp * (.10 + 1.05 * value * value) * (1. - .55 * throat);
+          inner *= .50 + .85 * smoothstep(.05, .75, sun) + .25 * lit.y; inner += mix(lamp, vec3(most), .55) * pow(value, 7.) * .9;
+          c = c * (1. - .86 * lit_) + inner; }
         color = vec4(atmosphere(toDisplay(c), fromEye), alpha);
       }`,
   }))
   blossoms.frustumCulled = false
+  blossoms.renderOrder = 1
   tree.add(blossoms)
 
   const glow = (geometry: BufferGeometry, vertexShader: string, fragmentShader: string) => {
@@ -215,7 +262,7 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
       power = (.75 + .25 * sin(time * (.9 + place.w) + place.w * 40.)) * cleared(centre, 1.5, 2.7);
       p = position.xy;
       vec4 v = viewMatrix * vec4(centre, 1.);
-      v.xy += p * (.24 + .22 * fract(place.w * 7.));
+      v.xy += p * ${S} * (.24 + .22 * fract(place.w * 7.));
       v.z += .35;
       gl_Position = projectionMatrix * v;
     }`, `
@@ -240,8 +287,8 @@ export function cherryTree({ environment, clock, noise }: Shared, quality: Quali
       p = position.xy;
       vec3 centre = vec3(modelMatrix[3].x, 0., modelMatrix[3].z);
       vec2 toEye = normalize(cameraPosition.xz - centre.xz);
-      centre.xz += toEye * .9 + vec2(toEye.y, -toEye.x) * position.x * 6.5;
-      centre.y = position.y * 3.2;
+      centre.xz += toEye * .9 + vec2(toEye.y, -toEye.x) * position.x * 6.5 * ${S};
+      centre.y = position.y * 3.2 * ${S};
       gl_Position = projectionMatrix * viewMatrix * vec4(centre, 1.);
     }`, `
     precision highp float;

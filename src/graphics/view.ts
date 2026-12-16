@@ -5,6 +5,7 @@ import {
 } from "three"
 import { addAtmosphere, SUN } from "./atmosphere"
 import { cherryTree } from "./cherry-tree"
+import { Conductor } from "./conductor"
 import { Glare } from "./glare"
 import { Horizon } from "./horizon"
 import { seatedMannequin } from "./mannequin"
@@ -19,6 +20,8 @@ export type Point = [number, number, number]
 export class View {
   readonly gl: WebGL2RenderingContext
   readonly ready: Promise<void>
+  /** What the music does to Infinite Horizon. */
+  readonly conductor?: Conductor
   #horizon?: Horizon
   #glare?: Glare
   #renderer: WebGLRenderer
@@ -58,7 +61,9 @@ export class View {
       const samples = quality === "low" ? 0 : 4
       this.#horizon = new Horizon(this.#scene, this.#shared.uTime, this.#shared.uEnergy, samples, noise)
       this.#glare = new Glare(samples)
-      this.#scene.add(cherryTree({ environment: this.#horizon.environment, clock: this.#shared.uTime, noise }, quality))
+      const around = { environment: this.#horizon.environment, clock: this.#shared.uTime, noise }
+      this.conductor = new Conductor(around)
+      this.#scene.add(cherryTree(around, quality), this.conductor.group)
       // The figure stands against the light: cool and dim toward the eye, warm along the sunlit edge.
       this.#sunlight = 9
       this.#rim.color.set(0xff9f78)
@@ -86,7 +91,7 @@ export class View {
 
     spec.meshes.forEach((mesh, order) => {
       // Infinite Horizon brings its own ground and air.
-      if (!horizon || ["stems", "sparks", "motes", "petals"].includes(mesh.name)) this.#add(mesh, order)
+      if (!horizon || ["motes", "petals"].includes(mesh.name)) this.#add(mesh, order)
     })
   }
 
@@ -118,7 +123,8 @@ export class View {
 
   /** Sends changed instance data to the GPU with the next frame. */
   changed(data: Float32Array) {
-    this.#live.get(data)!.needsUpdate = true
+    const attribute = this.#live.get(data)
+    if (attribute) attribute.needsUpdate = true
   }
 
   draw(time: number, energy: number, eye: Point, target: Point, playing: number | null) {
@@ -128,6 +134,7 @@ export class View {
     }
     this.#shared.uTime.value = time
     this.#shared.uEnergy.value = energy
+    this.conductor?.update(time)
     this.#character.visible = playing !== null
     if (playing !== null) this.#animate?.(time, playing)
     this.#rim.intensity = this.#sunlight || 1.1 + energy * 2.5

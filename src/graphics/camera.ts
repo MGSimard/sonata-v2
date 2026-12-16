@@ -1,8 +1,8 @@
 import type { CameraPlace } from "./protocol"
 
 export const START_CAMERA: CameraPlace = { yaw: 0.55, pitch: 0.62, distance: 11.5, firstPerson: false }
-/** Low and to the side, with the sun, the piano and the tree in frame. */
-export const HORIZON_CAMERA: CameraPlace = { ...START_CAMERA, yaw: 0.92, pitch: 0.005 }
+/** Low and to the side, tilted up, with the sun, the piano and the whole tree in frame. */
+export const HORIZON_CAMERA: CameraPlace = { ...START_CAMERA, yaw: 0.86, pitch: -0.15, distance: 14.5 }
 const NEAREST = 3
 const FARTHEST = 18
 /** Distance to return to when leaving first person by zooming out. */
