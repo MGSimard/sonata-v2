@@ -1,0 +1,13 @@
+---
+title: Mice on Venus (Minecraft)
+author: C418
+year: 2011
+transpose: 0
+youtube: https://www.youtube.com/watch?v=KdOD0fZs_XU
+---
+[x8] z [whv] [egl] j [x8] z [ef]jl
+x [qgl] j [wadh] [wa] [5r] [efj]
+[gl] [whl] j [qgjl] [gj9] l [wkh] h [gd9] [qe] [wh0]
+f [qs] d s [esf] g h [qf] [qd] sd [esf] [h8] f [5d] [0f]
+[80x] zl [wh] z [gil] j
+[x8] z [fjl] [gl] [whl] j [qgl] [gj9] l [whk] h [gd9] [qe]

@@ -25,6 +25,8 @@ NOCT_SFZ = 'sfz_live/Noct-SalamanderGrandPiano_treble2.0db.Recommended.sfz'
 
 STEINWAY = range(22, 105, 2)
 SALAMANDER = range(21, 109, 3)
+# Noct's velocity layer for Mellow, of 16. Lower layers are played more gently: less hammer, darker.
+MELLOW_LAYER = 3
 
 
 def name(note, sharp):
@@ -38,7 +40,7 @@ def steinway_file(note):
 
 def noct_file(note):
     letter, octave = name(note, '#')
-    return f'{note:03}_{letter}{octave}v07.flac'
+    return f'{note:03}_{letter}{octave}v{MELLOW_LAYER:02}.flac'
 
 
 def felt_file(note):
@@ -49,7 +51,7 @@ def felt_file(note):
 # sha256 covers every recording used, in note order.
 SOURCES = {
     'bright': {'notes': STEINWAY, 'file': steinway_file, 'url': VCSL, 'seconds': 13, 'sha256': '62e70ad63230f82c75a2d0071e873e4156437ebb517264341ef22ee11038d5a8'},
-    'mellow': {'notes': SALAMANDER, 'file': noct_file, 'zip': NOCT, 'seconds': 20, 'sha256': '56047ed5795a8ba028b7d1c96b2266ed9c048f75ddec656764d99c5e84d4d014'},
+    'mellow': {'notes': SALAMANDER, 'file': noct_file, 'zip': NOCT, 'seconds': 20, 'sha256': '995aaa698a60f8e0cb38ba216b9b6189a5115de9731be21daf63d9104675e11c'},
     'felt': {'notes': SALAMANDER, 'file': felt_file, 'url': FELT, 'seconds': 20, 'sha256': 'b90d49d7803529be7038317017b8eedec5725b2983f045dde3a1dd2f09450a6b'},
 }
 
@@ -58,7 +60,7 @@ CREDITS = {
     'bright': '''Steinway B (close microphones, no pedal, layer 4) from the Versilian Community Sample Library (https://github.com/sgossner/VCSL), CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 Trimmed, shortened, levelled, retuned where needed and converted for Sonata.
 ''',
-    'mellow': '''Noct-Salamander Grand Piano 6.3, layer 7, by Chisato Yamauchi (https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+    'mellow': f'''Noct-Salamander Grand Piano 6.3, layer {MELLOW_LAYER}, by Chisato Yamauchi (https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 Based on the Salamander Grand Piano by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
 Trimmed, shortened, levelled and converted for Sonata.
 ''',
@@ -237,7 +239,7 @@ def published_tuning(path):
         if line.startswith('<group>'):
             match = re.search(r'tune=([+-]?\d+)', line)
             cents = int(match[1]) if match else 0
-        match = re.match(r'<region> sample=.*v07\.flac .*?lokey=(\d+) ', line)
+        match = re.match(r'<region> sample=.*v' + f'{MELLOW_LAYER:02}' + r'\.flac .*?lokey=(\d+) ', line)
         if match:
             tuning[int(match[1])] = cents
     assert len(tuning) == 88, f'expected 88 keys in the SFZ, found {len(tuning)}'

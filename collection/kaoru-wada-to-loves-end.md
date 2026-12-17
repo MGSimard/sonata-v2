@@ -1,0 +1,86 @@
+---
+title: To Love's End (Inuyasha)
+author: Kaoru Wada
+year: 2001
+transpose: -2
+youtube:
+---
+f|h|[spji]||
+j|l|[zoda]||
+x|v|[xspf]||
+z|l|[ojda]||
+x|z|[spji]||
+x|z|[ojda]||h||
+[f6]|0|e|r|t||
+f|h|[qj]|t|
+[ji]|l|[zw]|y|
+[xo]|v|[xe]|u|
+[zp]|l|[wj]|y|
+[xo]|z|[qj]|t|
+[xi]|z|[wj]|y|[oh]||
+[je]|u|p|a|s||u|o|
+[p4]|8|q|[o8]|
+[p5]|9|[wa]|[o9]|
+[p6]|0|[oe]|[y0]|
+[u5]|9|[wu]|[o9]|
+[p4]|8|q|[o8]|
+[p5]|[s9]|[wa]|[o9]|
+[u6]|0|[ye]|0|
+[te]|0|[uf]|[oh]|
+[pj4]|8|q|[oh8]|
+[pj5]|9|[wka]|[oh9]|
+[pj6]|0|[ohe]|[yd0]|
+[uf5]|9|[wf]|[d9]|
+[p4]|8|[qf]|[d8]|
+[p5]|9|[wo]|9|
+[p6]|0|e|r|t||f|h|
+[j4]|8|[qj]|[l8]|
+[z5]|9|[xw]|[v9]|
+[x6]|0|[ze]|[l0]|
+[j5]|9|[xw]|[z9]|
+[j4]|8|[xq]|[z8]|
+[j5]|9|[wh]|9|
+[f6]|0|e|r|t||[uf]|[oh]|
+[pj4]|8|[qpj]|[sl8]|
+[zd5]|9|[xwf]|[vh9]|
+[xf6]|0|[zed]|[sl0]|
+[pj5]|9|[xwf]|[zd9]|
+[pj4]|8|[xqf]|[zd8]|
+[pj5]|9|[woh]|9|
+[pj6]|0|e|r|t||f|h|
+[qp]sj t|i|[th]|
+[wp]sj y|[ok]|[yh]|
+[je]|u|[ph]|[ud]|
+[wf]|y|[of]|[yh]|
+[qp]sj t|i|[th]|
+[wj]|[yl]|[ok]|[yh]|
+[f6]|0|[ed]|0|
+[se]|0|[uf]|[oh]|
+[pj4]|8|q|[oh8]|
+[pj5]|9|[wka]|[oh9]|
+[pj6]|0|[ohe]|[yd0]|
+[uf5]|9|[wf]|[d9]|
+[p4]|8|[qf]|[d8]|
+[p5]|9|[wo]|9|
+[p6]|0|e|r|t||[xf]|[vh]|
+[qjb]|t|i|[vth]|
+[wjb]|y|[onk]|[yvh]|
+[jeb]|u|[vph]|[zud]|
+[xwf]|y|[xof]|[yvh]|
+[qjb]|t|[vih]|t|
+[wjb]|[yml]|[onk]|[yvh]|
+[xfe]|u|[zpd]|u|
+[sp]|u|f|h|
+[qj]|t|i|[th]|
+[wj]|y|[ok]|[yh]|
+[je]|u|[ph]|[ud]|
+[wf]|y|[of]|[yd]|
+[qp]|t|[if]|[td]|
+[wp]|y|o|y|
+[p6]|0|e|r|t||x|z|
+[qj]|t|[xi]|z|
+[wj]|y|[oh]||
+[j9]|w|e|w|y||x|z|
+[ib]|s|[xg]|[zs]|
+[ob]|d|[vh]|d|
+[eb]|u|p|a|s

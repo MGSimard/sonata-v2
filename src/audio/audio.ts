@@ -143,7 +143,8 @@ export class Audio {
       if (this.#reactions.length > 100) this.#reactions.shift()
     } else if (event.type === "damp") {
       const voice = this.#voices.get(event.note)
-      if (voice) this.#fade(event.note, voice, DAMP)
+      const { release = DAMP } = SOUNDFONTS[this.#soundfont] as { release?: number }
+      if (voice) this.#fade(event.note, voice, release)
     }
   }
 
