@@ -32,17 +32,6 @@ export function TopBar(props: { sonata: Sonata; sheets: Sheets; onSettings: () =
           )}
         </Tip>
         <Show when={!props.sonata.sceneFailed()}>
-          <Tip label="First person" side="bottom">
-            {(trigger) => (
-              <Toggle
-                {...trigger}
-                pressed={props.sonata.firstPerson()}
-                onPressedChange={(on) => props.sonata.setFirstPerson(on)}
-              >
-                <Icon svg={camera} />
-              </Toggle>
-            )}
-          </Tip>
           <Tip label="Overlay piano" side="bottom">
             {(trigger) => (
               <Toggle
@@ -51,6 +40,17 @@ export function TopBar(props: { sonata: Sonata; sheets: Sheets; onSettings: () =
                 onPressedChange={(overlay) => props.sonata.change({ overlay })}
               >
                 <Icon svg={overlayPiano} />
+              </Toggle>
+            )}
+          </Tip>
+          <Tip label="First person" side="bottom">
+            {(trigger) => (
+              <Toggle
+                {...trigger}
+                pressed={props.sonata.firstPerson()}
+                onPressedChange={(on) => props.sonata.setFirstPerson(on)}
+              >
+                <Icon svg={camera} />
               </Toggle>
             )}
           </Tip>
