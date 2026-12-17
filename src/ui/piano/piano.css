@@ -1,0 +1,641 @@
+/*
+ * The Overlay piano and what shows of it while it is hidden.
+ * Imported into the components layer by src/styles.css.
+ */
+
+:root {
+  --navy: #17142d;
+  --indigo: #2b2256;
+  --violet: #6f5ca8;
+  --blossom: #d8658a;
+  --blush: #f1d5d4;
+  --halo: rgb(23 20 45 / 0.2);
+
+  /* Glass */
+  --tint: 35%;
+  --blur: 6px;
+  --line-top: 20%;
+  --floor: 70%;
+  --edge: 1rem;
+  --bottom: 1rem;
+
+  /* Keys */
+  --key-height: 11rem;
+  --key-top: 40%;
+  --key-bottom: 92%;
+  --key-haze: 80%;
+  --key-corners: 0.25rem;
+  --key-glow: 0rem;
+  --key-font: var(--font-mono);
+  --sharp-length: 0.62;
+  --sharp-indigo: 60%;
+  --sharp-taper: 0.12;
+  --sharp-shine: 80%;
+  --angle: 11deg;
+  --depth: 0.7;
+  --press-time: 50ms;
+  --press: var(--blush);
+  --wall: 75%;
+  --stray: 0.76;
+
+  /* Controls */
+  --wheel-width: 2.75rem;
+  --pad-height: 3.25rem;
+  /* Transpose's object: read by its canvas. */
+  --size: 1;
+  --lift: 1.25rem;
+  --menu-fill: 24%;
+  --menu-fade: 500ms;
+
+  /* While the piano is hidden, the line's height above the bottom. */
+  --rest: 1.5rem;
+
+  /* The miniature, and its press area above and below. */
+  --mini-height: 1.25rem;
+  --mini-reach: 0.5rem;
+}
+:root[data-touch] { --mini-reach: 0.75rem; }
+
+/*
+ * ui-sdk's own look, undone where the piano draws its controls itself.
+ * Each control's rules below set what it needs.
+ */
+:where(.piano, .ghost) [data-slot="slider"] { display: block; gap: 0; width: auto; min-width: 0; }
+:where(.piano, .ghost) [data-slot="slider-control"] { display: block; align-items: normal; justify-content: normal; width: auto; height: auto; }
+:where(.piano, .ghost) [data-slot="slider-track"] { width: auto; height: auto; border-radius: 0; background: none; }
+:where(.piano, .ghost) [data-slot="slider-thumb"] { width: auto; height: auto; border: 0; border-radius: 0; background: none; }
+:where(.pad, .soundfont, .again) { gap: 0; height: auto; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; white-space: inherit; }
+.soundfont-menu { border: 0; }
+.soundfont-item { gap: 0; }
+.dot::before { content: none; }
+
+/* Darkens the Scene behind the piano, starting at the glass's top line. */
+.floor { position: fixed; inset: auto 0 0; height: var(--covered, 0px); opacity: var(--floor); pointer-events: none; background: linear-gradient(rgb(23 20 45 / 0.8), var(--navy)); }
+/* With the piano hidden there is no line, so behind a new value it fades in. */
+body:not(:has(.piano)) .floor {
+  height: 10rem;
+  opacity: 0;
+  background: linear-gradient(transparent, rgb(23 20 45 / 0.36) 2.25rem, rgb(23 20 45 / 0.92) 4.75rem, var(--navy) 6rem);
+  transition: opacity 250ms var(--ease-out-cubic);
+}
+
+/* The glass is the bottom of the screen, with one thin line along its top. */
+.piano {
+  position: relative;
+  flex: none;
+  margin-top: auto;
+  padding: 0 max(var(--edge), env(safe-area-inset-right)) max(var(--bottom), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  background: color-mix(in srgb, var(--indigo) var(--tint), transparent);
+  -webkit-backdrop-filter: blur(var(--blur));
+  backdrop-filter: blur(var(--blur));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--blush) var(--line-top), transparent);
+  color: var(--blush);
+  font: 300 0.875rem/1.5 var(--font-sans);
+  letter-spacing: 0.009em;
+  text-shadow: 0 0 0.5rem var(--halo), 0 0 0.25rem var(--halo);
+}
+.num { font: 400 0.875rem/1.5 var(--font-mono); letter-spacing: 0; font-variant-numeric: tabular-nums slashed-zero; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Keys */
+
+.overlay { position: relative; min-width: 0; container-type: inline-size; }
+.piano {
+  --keys-height: clamp(6.5rem, 20vh, var(--key-height));
+  --lip: calc(2.75rem * tan(var(--angle)));
+  /* Naturals and sharps go down equally far. */
+  --travel: round(var(--lip) * var(--depth), var(--pixel));
+}
+.keys-frame {
+  position: relative;
+  height: var(--keys-height);
+  overflow: hidden;
+  border-radius: 0.25rem 0.25rem 0 0;
+  touch-action: none;
+  cursor: pointer;
+}
+.keys {
+  /* A sharp's front leans back, so some of it shows even from straight overhead. */
+  --sharp-lip: calc(0.3rem + 1.25rem * tan(var(--angle)));
+  /*
+   * Everything lands on whole pixels of the screen, not of CSS, which differ when the display or the browser is zoomed.
+   * So every gap is equally wide, and a sharp, its body and its shadow always meet.
+   */
+  --gap: max(var(--pixel), round(1px, var(--pixel)));
+  --sharp-half: round(var(--natural) * 0.31, var(--pixel));
+  --sharp-height: round(var(--keys-height) * var(--sharp-length), var(--pixel));
+  position: relative;
+  width: calc(var(--natural) * 52);
+  height: 100%;
+}
+/* The keys come out from under the back edge, so it shades them. */
+.keys-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1.25rem;
+  background: linear-gradient(rgb(23 20 45 / 0.6), rgb(23 20 45 / 0.24) 35%, rgb(23 20 45 / 0.07) 70%, transparent);
+  pointer-events: none;
+}
+
+/*
+ * Seen from above, a key is its top and, below that, a little of its front.
+ * --angle is how far the view leans away from straight overhead: the further, the more of the fronts shows and the further keys seem to drop.
+ * Pressing slides the top down over the front. The frame hides the top's back edge, so the key seems to tilt from there.
+ * Only the top, its shade and its label move, so the area that takes clicks stays put.
+ */
+.key {
+  --front-height: var(--lip);
+  /* The line between two naturals: where this natural starts, or where this sharp sits. */
+  --line: round(var(--natural) * var(--before), var(--pixel));
+  position: absolute;
+  top: 0;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: calc(var(--front-height) + 0.5rem);
+  background: var(--front) no-repeat bottom / 100% calc(var(--front-height) + var(--key-corners));
+  font: 400 clamp(0.5625rem, calc(var(--natural) * 0.42), 0.875rem)/1 var(--key-font);
+  letter-spacing: 0;
+  font-variant-ligatures: none;
+  font-variant-numeric: slashed-zero;
+  text-shadow: none;
+}
+.key::before, .key::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--travel) * -1) 0 var(--front-height);
+  z-index: -1;
+  border-radius: 0 0 var(--key-corners) var(--key-corners);
+  pointer-events: none;
+}
+.key::before { background: var(--top); box-shadow: var(--edges); }
+.key::after { opacity: 0; }
+.key span { pointer-events: none; }
+.key::before, .key::after, .key span { transition: transform calc(var(--press-time) * 1.5) var(--ease-out-quad), opacity calc(var(--press-time) * 1.5) var(--ease-out-quad); }
+.key[data-pressed]::before, .key[data-pressed]::after, .key[data-pressed] span { transform: translateY(var(--travel)); transition-duration: var(--press-time); }
+.key[data-pressed]::after { opacity: var(--wall); }
+.key [data-stray] { text-decoration: underline 1px; text-decoration-skip-ink: none; text-underline-offset: 0.25em; }
+
+.natural {
+  --strength: 1;
+  --far: color-mix(in srgb, var(--violet) calc(var(--key-top) * var(--strength)), transparent);
+  --near: color-mix(in srgb, var(--blush) calc(var(--key-bottom) * var(--strength)), transparent);
+  /* Eased, so there is no visible line where the haze ends. */
+  --top: linear-gradient(
+    var(--far),
+    color-mix(in oklab, var(--far), var(--near) 20%) calc(var(--key-haze) * 0.25),
+    color-mix(in oklab, var(--far), var(--near) 55%) calc(var(--key-haze) * 0.5),
+    color-mix(in oklab, var(--far), var(--near) 85%) calc(var(--key-haze) * 0.75),
+    var(--near) var(--key-haze)
+  );
+  /* Only the front edge catches light. The gap alone separates the keys. */
+  --edges: inset 0 -1px 0 rgb(241 213 212 / 0.8), inset 0 -0.25rem 0.25rem -0.125rem rgb(241 213 212 / 0.5);
+  --front-color: color-mix(in srgb, color-mix(in oklab, var(--blush), var(--violet) 60%) calc(100% * var(--strength)), var(--navy));
+  --front: linear-gradient(color-mix(in oklab, var(--front-color), var(--navy) 15%) var(--key-corners), color-mix(in oklab, var(--front-color), var(--navy) 45%));
+  left: var(--line);
+  width: calc(round(var(--natural) * (var(--before) + 1), var(--pixel)) - var(--line) - var(--gap));
+  height: 100%;
+  color: var(--navy);
+}
+/* Keys the computer keyboard can't reach at all are as faint. */
+.natural:has([data-stray], span:empty) { --strength: var(--stray); }
+
+/*
+ * A sharp's body carries on down below the surface of the naturals. When a natural sinks, more of it shows, on that side only.
+ * So each natural carries a piece of the sharp beside it, hidden behind the sharp until the surface goes down.
+ * The pivot is far behind the visible keys: where the sharps end, a natural sinks about 75% as far as at its front.
+ */
+.sharp + .natural { --body-left: var(--sharp-half); --beside-width: 0.375rem; }
+.natural:has(+ .sharp) { --body-right: calc(var(--sharp-half) - var(--gap)); }
+.natural::before, .natural::after {
+  /* Where the surface meets the sharp, before and after sinking, measured from the top of this layer. */
+  --meets: calc(var(--sharp-height) + round(var(--travel) * 0.75, var(--pixel)));
+  /* The colour the sharp's front ends in. */
+  --body: linear-gradient(var(--navy), var(--navy));
+}
+/* The sharp's shadow lies on the surface, so it goes down with it. Light comes from the upper left, so it also falls to the right. */
+.natural::before {
+  --shadow: rgb(23 20 45 / 0.5), rgb(23 20 45 / 0.16) 50%, transparent;
+  --cast: linear-gradient(var(--shadow));
+  background:
+    var(--body) left 0 top calc(var(--meets) - var(--travel)) / var(--body-left, 0) var(--travel) no-repeat,
+    var(--body) right 0 top calc(var(--meets) - var(--travel)) / var(--body-right, 0) var(--travel) no-repeat,
+    var(--cast) left 0 top var(--meets) / var(--body-left, 0) 0.375rem no-repeat,
+    var(--cast) right 0 top var(--meets) / var(--body-right, 0) 0.375rem no-repeat,
+    linear-gradient(90deg, var(--shadow)) left var(--body-left, 0) top 0 / var(--beside-width, 0) var(--meets) no-repeat,
+    radial-gradient(farthest-side at 0 0, var(--shadow)) left var(--body-left, 0) top var(--meets) / var(--beside-width, 0) 0.375rem no-repeat,
+    var(--top);
+}
+/* The sides of the neighbours, which show more towards the front, and the shadows they throw. */
+.natural::after {
+  --side: color-mix(in oklab, var(--blush), var(--violet) 70%);
+  /* The sharp again, because it stands in front of those sides. */
+  background:
+    var(--body) left 0 top calc(var(--meets) - var(--travel)) / var(--body-left, 0) var(--travel) no-repeat,
+    var(--body) right 0 top calc(var(--meets) - var(--travel)) / var(--body-right, 0) var(--travel) no-repeat,
+    linear-gradient(to top right, var(--side) 50%, transparent 50%) left / 0.125rem 100% no-repeat,
+    linear-gradient(to top left, var(--side) 50%, transparent 50%) right / 0.125rem 100% no-repeat,
+    linear-gradient(90deg, rgb(23 20 45 / 0.45), transparent) left / 0.375rem 100% no-repeat,
+    linear-gradient(270deg, rgb(23 20 45 / 0.45), transparent) right / 0.375rem 100% no-repeat;
+}
+/*
+ * A sharp tapers: its top is narrower than its base, and ends in a rounded nose that catches the light.
+ * The element itself is the dark body, which shows along both sides. The front slopes out from under the nose.
+ */
+.sharp {
+  --front-height: var(--sharp-lip);
+  --taper: calc(var(--sharp-half) * 2 * var(--sharp-taper));
+  --shine: color-mix(in srgb, var(--blush) var(--sharp-shine), transparent);
+  --top: linear-gradient(var(--navy) 20%, color-mix(in oklab, var(--navy), var(--indigo) var(--sharp-indigo)));
+  --edges: inset 1px 0 0 rgb(241 213 212 / 0.2), inset 0 -0.5rem 0.125rem -0.375rem var(--shine);
+  z-index: 1;
+  left: calc(var(--line) - var(--sharp-half));
+  width: calc(var(--sharp-half) * 2);
+  height: var(--sharp-height);
+  color: var(--blush);
+  font-size: clamp(0.5rem, calc(var(--natural) * 0.36), 0.8125rem);
+  /* Of the sloped sides, the left one faces the light. */
+  --side: color-mix(in oklab, var(--indigo), var(--violet) 45%);
+  background:
+    linear-gradient(transparent, var(--navy) 92%),
+    linear-gradient(90deg, var(--indigo), var(--side) var(--taper), var(--navy) var(--taper));
+}
+.sharp::before {
+  inset-inline: var(--taper);
+  border-radius: 0 0 var(--nose) var(--nose) / 0 0 calc(var(--nose) * 0.75) calc(var(--nose) * 0.75);
+  --nose: calc(var(--natural) * 0.23);
+}
+.sharp::after, .sharp[data-pressed]::after {
+  inset: auto 0 0;
+  z-index: -2;
+  height: calc(var(--front-height) + 0.25rem);
+  border-radius: 0;
+  background: linear-gradient(color-mix(in oklab, var(--indigo), var(--violet) 25%) 0.25rem, color-mix(in oklab, var(--navy), var(--indigo) 60%) 50%, var(--navy));
+  clip-path: polygon(var(--taper) 0, calc(100% - var(--taper)) 0, 100% 100%, 0 100%);
+  opacity: 1;
+  transform: none;
+}
+.sharp:has([data-stray]) { color: rgb(241 213 212 / 0.8); }
+
+.key[data-pressed] {
+  --edges: inset 0 -1px 0 rgb(241 213 212 / 0.8), 0 0 var(--key-glow) var(--press);
+  color: var(--navy);
+}
+.natural[data-pressed] { --top: linear-gradient(color-mix(in oklab, var(--press) 60%, var(--violet)), color-mix(in oklab, var(--press) 85%, var(--violet)) 25%, var(--press) 55%); }
+.sharp[data-pressed] {
+  --top: linear-gradient(color-mix(in oklab, var(--press) 50%, var(--violet)), color-mix(in oklab, var(--press) 80%, var(--violet)) 25%, var(--press) 55%);
+}
+
+/* The wheel for Volume, beside the keys. */
+
+.keyboard { display: flex; align-items: flex-end; gap: 0.75rem; }
+
+/* Registered so it can move smoothly from one Volume to the next, taking the band and the ribs with it. */
+@property --part { syntax: "<number>"; inherits: true; initial-value: 0; }
+.wheel {
+  --band: 1.5rem;
+  --rim: 0.25rem;
+  position: relative;
+  flex: none;
+  width: var(--wheel-width);
+  height: var(--wheel-height, var(--keys-height));
+  transition: --part 150ms var(--ease-out-quad);
+}
+/* In the hand it follows exactly. */
+.wheel[data-held] { transition: none; }
+/* Where it normally is. Lit while the wheel is there. */
+.wheel::after {
+  content: "";
+  position: absolute;
+  left: calc(100% + 0.125rem);
+  top: calc(var(--band) / 2 + var(--rim) + (100% - var(--band) - var(--rim) * 2) * (1 - var(--normal)) - 0.5px);
+  width: 0.25rem;
+  height: 1px;
+  background: var(--blush);
+  opacity: 0.4;
+  transition: opacity 150ms var(--ease-out-quad);
+}
+.wheel[data-normal]::after { opacity: 1; }
+.wheel [data-slot="slider-control"] {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: linear-gradient(
+    color-mix(in oklab, var(--navy), var(--indigo) 20%),
+    var(--indigo) 22%,
+    color-mix(in oklab, var(--indigo), var(--violet) 40%) 42%,
+    var(--indigo) 68%,
+    var(--navy)
+  );
+  cursor: grab;
+}
+/* The slot around the wheel: shade where it turns away, light from the upper left, and a thin edge. */
+.wheel [data-slot="slider-control"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgb(241 213 212 / 0.08), transparent 24% 72%, rgb(23 20 45 / 0.4));
+  box-shadow: inset 0 0 0 1px rgb(241 213 212 / 0.2), inset 0 0.5rem 0.5rem -0.375rem rgb(23 20 45 / 0.8), inset 0 -0.5rem 0.5rem -0.375rem rgb(23 20 45 / 0.6);
+  pointer-events: none;
+}
+.wheel[data-held] [data-slot="slider-control"] { cursor: grabbing; }
+/*
+ * The band follows the pointer, so its height is even along the wheel. Each rib then sits on a round surface, counted from the band's edge.
+ * Positions are parts of the wheel's radius, from -1 at the bottom to 1 at the top. tan(atan2()) divides one length by another.
+ */
+.ribs {
+  --band-part: tan(atan2(var(--band), var(--wheel-height, var(--keys-height))));
+  --reach: calc(1 - tan(atan2(var(--band) + var(--rim) * 2, var(--wheel-height, var(--keys-height)))));
+  --middle: calc((var(--part) * 2 - 1) * var(--reach));
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ribs i {
+  --angle: calc(var(--side) * asin(min(1, var(--side) * var(--middle) + var(--band-part))) + var(--side) * var(--count) * 9.5deg);
+  position: absolute;
+  inset: calc(50% - 1px) 1px auto;
+  height: 2px;
+  background: linear-gradient(rgb(23 20 45 / 0.8) 50%, rgb(241 213 212 / 0.28) 50%);
+  opacity: cos(var(--angle));
+  transform: translateY(calc(var(--wheel-height, var(--keys-height)) / -2 * sin(var(--angle))));
+}
+.wheel [data-slot="slider-track"] { height: calc(100% - var(--band) - var(--rim) * 2); margin: calc(var(--band) / 2 + var(--rim)) 1px; }
+/* A smooth band between the ribs, in the wheel's own colours, with the number on it. */
+.wheel [data-slot="slider-thumb"] {
+  inset: auto 0 calc(var(--part) * 100%) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--band);
+  transform: translateY(50%) !important;
+  translate: none !important;
+  background: linear-gradient(color-mix(in oklab, var(--indigo), var(--violet) 32%), color-mix(in oklab, var(--indigo), var(--violet) 12%));
+  box-shadow: inset 0 1px 0 rgb(241 213 212 / 0.28), inset 0 -1px 0 rgb(23 20 45 / 0.4), 0 -1px 0 rgb(23 20 45 / 0.8), 0 1px 0 rgb(23 20 45 / 0.8);
+  outline: none;
+  cursor: inherit;
+}
+.wheel [data-slot="slider-thumb"]::before { content: ""; position: absolute; inset: 0; background: rgb(241 213 212 / 0.12); opacity: 0; transition: opacity 150ms var(--ease-out-quad); }
+@media (hover: hover) and (pointer: fine) {
+  .wheel:not([data-disabled]):hover [data-slot="slider-thumb"]::before { opacity: 0.6; }
+}
+.wheel[data-held] [data-slot="slider-thumb"]::before { opacity: 1; }
+/* The whole wheel shows the focus instead. */
+.piano .wheel :is([data-slot="slider-thumb"]:has(:focus-visible), input:focus-visible) { outline: none; }
+.wheel .num { position: relative; line-height: 1; text-shadow: none; }
+.wheel [data-slot="slider-control"] { touch-action: none; }
+.wheel [data-slot="slider-control"]:has(:focus-visible) { outline: 1px solid var(--blush); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wheel, .wheel::after, .wheel [data-slot="slider-thumb"]::before { transition: none; }
+}
+
+/* The pad for Sustain, under the wheel. */
+
+.column { display: flex; flex: none; flex-direction: column; gap: 0.5rem; height: var(--column-height, var(--keys-height)); }
+.middle { flex: 1; min-width: 0; }
+.column .wheel { --wheel-height: calc(var(--column-height, var(--keys-height)) - var(--pad-height) - 0.5rem); }
+/* The miniature leaves room beside it, so the column reaches up to the top of the strip itself, not of its larger press area, and the wheel takes the extra height. */
+.keyboard:has(.miniature) { --column-height: calc(var(--keys-height) + var(--mini-height) + var(--mini-reach)); }
+
+/* Made like the naturals: the same front, the same travel and the same timing, so it goes down with them. */
+.pad {
+  position: relative;
+  width: var(--wheel-width);
+  height: var(--pad-height);
+  overflow: hidden;
+  border-radius: 0.5rem 0.5rem var(--key-corners) var(--key-corners);
+  background: linear-gradient(color-mix(in oklab, var(--indigo), var(--violet) 16%) calc(100% - var(--lip)), var(--navy));
+  text-shadow: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* It reaches past the back edge, so going down it tilts like a key and leaves no gap behind. */
+.pad .face {
+  position: absolute;
+  inset: calc(var(--travel) * -1) 0 var(--lip);
+  padding-top: var(--travel);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  overflow: hidden;
+  border-radius: 0 0 var(--key-corners) var(--key-corners);
+  background: linear-gradient(color-mix(in oklab, var(--indigo), var(--violet) 40%), color-mix(in oklab, var(--indigo), var(--violet) 12%));
+  box-shadow: inset 0 -1px 0 rgb(241 213 212 / 0.28);
+  pointer-events: none;
+  transition: transform calc(var(--press-time) * 1.5) var(--ease-out-quad), color calc(var(--press-time) * 1.5);
+}
+/* The thin edge around the back stays still. */
+.pad::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 0 rgb(241 213 212 / 0.24); pointer-events: none; }
+/* Light over the face: a little when pointed at, all of it when on. Fading it is smoother than changing the gradient. */
+.pad .face::before, .face::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity calc(var(--press-time) * 1.5) var(--ease-out-quad); }
+.pad .face { isolation: isolate; }
+.pad .face::before { background: rgb(241 213 212 / 0.12); }
+.pad .face::after { background: linear-gradient(color-mix(in oklab, var(--blush) 85%, var(--violet)), var(--blush) 55%); }
+.pad .face i { width: 1rem; height: 2px; border-radius: 1px; background: rgb(241 213 212 / 0.32); transition: background-color calc(var(--press-time) * 1.5), box-shadow calc(var(--press-time) * 1.5); }
+/* Long names take two lines, and get smaller until their longest word fits. */
+.pad .name { max-width: 100%; padding-inline: 0.125rem; font: 400 min(0.75rem, calc((var(--wheel-width) - 0.5rem) / (var(--letters) * 0.56)))/1.1 var(--font-sans); letter-spacing: 0.009em; text-align: center; text-wrap: balance; }
+
+.pad[data-pressed] .face { transform: translateY(var(--travel)); color: var(--navy); }
+.pad[data-pressed] :is(.face, .face::after, .face i) { transition-duration: var(--press-time); }
+.pad[data-pressed] .face::after { opacity: 1; }
+.pad[data-pressed] .face i { background: var(--blossom); box-shadow: 0 0 0.375rem color-mix(in srgb, var(--blossom) 60%, transparent); }
+@media (hover: hover) and (pointer: fine) {
+  .pad:not([data-disabled]):hover .face::before { opacity: 1; transition-duration: 150ms; }
+}
+.pad[data-disabled] { opacity: 0.4; cursor: default; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pad :is(.face, .face::before, .face::after, .face i) { transition: none; }
+}
+
+/* Transpose takes no height: the keys meet the Scene, and it rests on the edge between them. */
+
+.keys-frame { border-radius: 0; }
+.middle { position: relative; }
+.transpose { position: absolute; z-index: 1; bottom: 100%; left: 0; width: 100%; height: 2.25rem; }
+/* Only the object itself takes the pointer. The rest belongs to the Scene and the keys. */
+.transpose [data-slot="slider-control"] { display: flex; height: 100%; touch-action: none; pointer-events: none; }
+.transpose [data-slot="slider-track"] { position: relative; width: 100%; height: 100%; }
+.transpose [data-slot="slider-thumb"] {
+  inset: 0 auto -0.5rem calc(var(--middle) * 100% - 1.5rem) !important;
+  translate: none !important;
+  width: 3rem;
+  border-radius: 0.5rem;
+  pointer-events: auto;
+  cursor: grab;
+}
+.transpose[data-held] [data-slot="slider-thumb"] { cursor: grabbing; }
+.transpose canvas { position: absolute; bottom: -4rem; left: 0; width: 10rem; height: 11rem; pointer-events: none; }
+
+/* Just enough shade for it to show on a bright Scene. */
+body:has(.piano) .floor::before { content: ""; position: absolute; inset: auto 0 100%; height: 6rem; background: linear-gradient(transparent, rgb(23 20 45 / 0.16) 45%, rgb(23 20 45 / 0.64)); }
+
+/* The number shows while it isn't 0, and the word only when asked. */
+.transpose .name {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  pointer-events: none;
+  opacity: 0;
+  text-shadow: 0 0 0.25rem rgb(23 20 45 / 0.8), 0 0 0.75rem rgb(23 20 45 / 0.8);
+  transition: opacity 250ms var(--ease-out-quad);
+}
+.transpose .value { position: absolute; bottom: 0; left: 0; translate: -50% 0; }
+.transpose output { min-width: 0; padding: 0; }
+.transpose .word { position: absolute; right: calc(100% + 0.5rem); bottom: 0; opacity: 0; transition: opacity 250ms var(--ease-out-quad); }
+.transpose:is([data-shifted], [data-held], :has(:focus-visible)) .name, .transpose:is([data-held], :has(:focus-visible)) .word { opacity: 1; transition-duration: 120ms; }
+@media (hover: hover) and (pointer: fine) {
+  .transpose:not([data-disabled]):has([data-slot="slider-thumb"]:hover) :is(.name, .word) { opacity: 1; transition-duration: 120ms; }
+}
+
+/* Where 0 is. */
+.transpose .home { position: absolute; bottom: -1px; left: calc(var(--home) * 100% - 1rem); width: 2rem; height: 1px; background: linear-gradient(90deg, transparent, var(--blush), transparent); opacity: 0; transition: opacity 250ms var(--ease-out-quad); }
+.transpose[data-shifted] .home { opacity: 0.8; }
+
+@media (prefers-reduced-motion: reduce) {
+  .transpose :is(.name, .word, .home) { transition: none; }
+}
+
+/* Soundfont */
+
+.again { margin-left: 0.5rem; padding-block: 0.25rem; text-decoration: underline 1px var(--blossom); text-underline-offset: 0.25rem; cursor: pointer; pointer-events: auto; }
+.again:active { opacity: 0.7; }
+.again:focus-visible { outline: 1px solid var(--blush); outline-offset: 2px; }
+
+.soundfont { height: 2.5rem; padding-inline: 0.5rem; margin-left: -0.5rem; border-radius: 0.5rem; cursor: pointer; pointer-events: auto; opacity: 0.8; transition: opacity 150ms var(--ease-out-quad), background-color 150ms var(--ease-out-quad); }
+.soundfont:is([data-open], :active) { opacity: 1; background-color: rgb(241 213 212 / 0.1); }
+.soundfont:focus-visible { outline: 1px solid var(--blush); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  .soundfont:not([data-disabled]):hover { opacity: 1; background-color: rgb(241 213 212 / 0.1); }
+}
+
+.soundfont-menu {
+  min-width: 20rem;
+  padding: 0.5rem;
+  border-radius: 0.75rem;
+  color: var(--blush);
+  background: color-mix(in srgb, var(--navy) 60%, transparent);
+  -webkit-backdrop-filter: blur(var(--blur));
+  backdrop-filter: blur(var(--blur));
+  box-shadow: inset 0 0 0 1px rgb(241 213 212 / 0.2);
+  font: 300 0.875rem/1.5 var(--font-sans);
+  letter-spacing: 0.009em;
+  pointer-events: auto;
+  transform-origin: var(--transform-origin);
+  transition: opacity 150ms var(--ease-out-cubic), scale 150ms var(--ease-out-cubic);
+}
+.soundfont-menu:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: 0.97; }
+.soundfont-item { position: relative; display: grid; padding: 0.5rem 0.75rem 0.5rem 1.5rem; border-radius: 0.5rem; outline: none; cursor: pointer; }
+.soundfont-item[data-highlighted] { background: rgb(241 213 212 / 0.1); }
+.soundfont-item small { font-size: 0.75rem; opacity: 0.72; }
+.dot { position: absolute; top: 1rem; left: 0.625rem; width: 0.25rem; height: 0.25rem; border-radius: 50%; background: var(--blush); }
+
+.edge-menu { position: absolute; z-index: 2; right: 0; bottom: 100%; display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; pointer-events: none; text-shadow: 0 0 0.25rem rgb(23 20 45 / 0.8), 0 0 0.75rem rgb(23 20 45 / 0.8); }
+.edge-menu .soundfont { position: relative; isolation: isolate; overflow: hidden; height: 2rem; margin: 0 0 0.25rem; opacity: 1; }
+.edge-menu p { padding-bottom: 0.25rem; }
+/* The background fills while a Soundfont loads, then fades away. */
+.edge-menu .soundfont::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--blush); opacity: 0; transform-origin: left; }
+.edge-menu[data-state="loading"] .soundfont::before { opacity: var(--menu-fill); transform: scaleX(var(--progress)); }
+.edge-menu[data-state="filled"] .soundfont::before { animation: filled var(--menu-fade) var(--ease-out-quad); }
+@keyframes filled { from { opacity: var(--menu-fill); } }
+
+/* A new Volume, Transpose or Sustain while the piano is hidden. */
+
+body:has(.ghost[data-shown]) .floor { opacity: var(--floor); transition: none; }
+.ghost {
+  --keys-height: clamp(6.5rem, 20vh, var(--key-height));
+  --lip: calc(2.75rem * tan(var(--angle)));
+  --travel: round(var(--lip) * var(--depth), var(--pixel));
+  position: fixed;
+  inset: auto 0 0;
+  height: 0;
+  font: 300 0.875rem/1.5 var(--font-sans);
+  letter-spacing: 0.009em;
+  text-shadow: 0 0 0.25rem rgb(23 20 45 / 0.8), 0 0 0.75rem rgb(23 20 45 / 0.8);
+  color: var(--blush);
+  pointer-events: none;
+}
+/* All of it shows at once, because a key press asked for it, and only fades away. */
+.ghost-line, .ghost-place { position: absolute; opacity: 0; transition: opacity 250ms var(--ease-out-cubic); }
+.ghost[data-shown] .ghost-line, .ghost-place[data-shown] { opacity: 1; transition: none; }
+/* One gives way to the other at once. */
+.ghost[data-shown] .ghost-place:not([data-shown]) { transition: none; }
+/* Over the same stretch of the screen as the keys, so nothing has moved when the piano comes back. */
+.ghost-place { right: var(--edge); bottom: var(--rest); left: calc(var(--edge) + var(--wheel-width) + 0.75rem); height: 0; }
+.ghost .transpose :is(.name, .word) { opacity: 1; }
+
+.ghost-line { right: 0; bottom: calc(var(--rest) - 1px); left: 0; height: 1px; background: linear-gradient(90deg, transparent, rgb(241 213 212 / 0.28) 20% 80%, transparent); }
+
+/* The lit part of the line is the Volume. The small mark is 100%. */
+.ghost-level[data-shown] { transition: --part 150ms var(--ease-out-quad); }
+.ghost-level::before { content: ""; position: absolute; inset: -1px 0 auto; height: 2px; background: linear-gradient(90deg, transparent, var(--blush) min(12rem, var(--part) * 60%) calc(var(--part) * 100%), transparent 0); }
+.ghost-level::after { content: ""; position: absolute; bottom: 0; left: calc(var(--normal) * 100%); width: 1px; height: 0.375rem; background: var(--blush); opacity: 0.8; }
+.ghost-level > span { position: absolute; bottom: 0.75rem; left: clamp(3.5rem, var(--part) * 100%, 100% - 3.5rem); translate: -50% 0; white-space: nowrap; }
+.ghost-level .num { display: inline-block; min-width: 4ch; }
+
+/* On, the light runs out from the middle along the whole line. Off, it draws back in. */
+.ghost-sustain::before { content: ""; position: absolute; inset: -1px 0 auto; height: 2px; background: linear-gradient(90deg, transparent, var(--blush) 25% 75%, transparent); opacity: 0; transform: scaleX(0); transition: transform 250ms var(--ease-out-cubic), opacity 250ms var(--ease-out-cubic); }
+.ghost-sustain[data-on]::before { opacity: 1; transform: none; }
+.ghost-sustain > span { position: absolute; bottom: 0.75rem; left: 50%; translate: -50% 0; white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ghost-sustain::before, .ghost-line, .ghost-place, .ghost-level[data-shown] { transition: none; }
+}
+
+/* Narrow screens: a miniature of the whole piano. */
+
+/* Pressed anywhere from the edge of the glass down to the keys, though only the strip in the middle shows. */
+.miniature { display: block; }
+.miniature [data-slot="slider-control"] { position: relative; display: flex; align-items: center; touch-action: none; height: calc(var(--mini-height) + var(--mini-reach) * 2); overflow-x: clip; border-radius: 0; background: none; cursor: pointer; }
+.miniature [data-slot="slider-track"] { position: relative; width: calc(100% * (1 - var(--visible))); height: var(--mini-height); margin-inline: auto; }
+.miniature svg { position: absolute; inset: var(--mini-reach) 0; width: 100%; height: var(--mini-height); overflow: hidden; border-radius: 0.25rem; pointer-events: none; user-select: none; }
+.mini-far { stop-color: color-mix(in oklab, var(--violet), var(--blush) 30%); }
+.mini-near { stop-color: color-mix(in oklab, var(--blush), var(--violet) 15%); }
+.mini-natural { fill: url(#mini-natural); }
+.mini-sharp { fill: var(--navy); }
+/* Played keys, here as on the keys below. */
+.miniature rect[data-pressed] { fill: var(--blossom); }
+/* The keys in sight are lit and framed, the rest shaded. */
+.miniature [data-slot="slider-thumb"] {
+  top: 0;
+  width: calc(100cqw * var(--visible));
+  height: 100%;
+  border-radius: 0.25rem;
+  cursor: grab;
+  background: none;
+  box-shadow: inset 0 0 0 1px rgb(241 213 212 / 0.64), 0 0 0 100vw rgb(23 20 45 / 0.64);
+  /* The shade reaches along the strip, not above or below it. */
+  clip-path: inset(0 -100vw);
+  transition: box-shadow 150ms var(--ease-out-quad);
+}
+@media (hover: hover) and (pointer: fine) {
+  .miniature:hover [data-slot="slider-thumb"] { box-shadow: inset 0 0 0 1px var(--blush), 0 0 0 100vw rgb(23 20 45 / 0.56); }
+}
+.miniature [data-slot="slider-thumb"]:active { cursor: grabbing; box-shadow: inset 0 0 0 1px var(--blush), 0 0 0 100vw rgb(23 20 45 / 0.56); transition-duration: 0ms; }
+/* The ring goes around the whole miniature, which would cut off one around the frame. */
+.piano .miniature [data-slot="slider-thumb"]:has(:focus-visible) { outline: none; }
+.miniature [data-slot="slider-control"]:has(:focus-visible) svg { outline: 1px solid var(--blush); outline-offset: 2px; }
+/* Its object stays above it, so the two never take the same press. */
+.middle:has(.miniature) .transpose [data-slot="slider-thumb"] { inset: 0 auto 0 calc(var(--middle) * 100% - 1.5rem) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .miniature [data-slot="slider-thumb"] { transition: none; }
+}
+
+.piano :is(:focus-visible, [data-slot="slider-thumb"]:has(:focus-visible)) { outline: 1px solid var(--blush); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .key::before, .key::after, .key span, .floor { transition: none; }
+  .soundfont, .soundfont-menu { transition: none; }
+  .edge-menu[data-state="filled"] .soundfont::before { animation: none; }
+}

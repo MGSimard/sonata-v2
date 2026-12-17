@@ -5,14 +5,12 @@ import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } fro
 import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from "@ui-sdk/solid/select"
 import { Switch, SwitchThumb } from "@ui-sdk/solid/switch"
 import { For, createEffect, createSignal } from "solid-js"
-import { SOUNDFONTS, SOUNDFONT_IDS, type SoundfontId } from "../audio/soundfonts"
 import { DEFAULT_BINDINGS, canBind, rebind, type Control } from "../engine/engine"
 import type { Quality } from "../graphics/protocol"
 import { LAYOUTS, nameOfKey } from "../input/layouts"
 import type { Settings } from "../settings"
 import type { Sonata } from "../sonata"
 import { Credits } from "./Credits"
-import { SoundfontStatus } from "./SoundfontStatus"
 
 const CONTROLS: { control: Control; label: string }[] = [
   { control: "sustain", label: "Sustain" },
@@ -27,7 +25,6 @@ const CONTROLS: { control: Control; label: string }[] = [
 
 export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenChange: (open: boolean) => void }) {
   const settings = () => props.sonata.settings()
-  const soundfont = () => props.sonata.switchingTo() ?? settings().soundfont
   const layouts = () => [
     { value: "auto", label: props.sonata.detectsLayout() ? "Detected from your keyboard" : "Automatic (QWERTY)" },
     ...LAYOUTS.map((layout) => ({ value: layout, label: layout })),
@@ -41,21 +38,6 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
         <DialogDescription>Saved in this browser.</DialogDescription>
 
         <div class="settings-scroll">
-          <Field>
-            <FieldLabel>Soundfont</FieldLabel>
-            <SegmentedControl
-              value={soundfont()}
-              onValueChange={(id) => id && void props.sonata.chooseSoundfont(id as SoundfontId)}
-            >
-              <SegmentedControlIndicator />
-              <For each={SOUNDFONT_IDS}>
-                {(id) => <SegmentedControlItem value={id}>{SOUNDFONTS[id].name}</SegmentedControlItem>}
-              </For>
-            </SegmentedControl>
-            <FieldDescription>{SOUNDFONTS[soundfont()].description}</FieldDescription>
-            <SoundfontStatus sonata={props.sonata} />
-          </Field>
-
           <Field>
             <FieldLabel>Keyboard layout</FieldLabel>
             <Select

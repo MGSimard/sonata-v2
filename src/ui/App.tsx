@@ -5,8 +5,8 @@ import {
 import { Show, createSignal, onSettled } from "solid-js"
 import { createSheets, type Question } from "../sheets/sheets"
 import type { Sonata } from "../sonata"
-import { OverlayPiano } from "./OverlayPiano"
-import { PianoControls } from "./PianoControls"
+import { Brief } from "./piano/Brief"
+import { OverlayPiano } from "./piano/OverlayPiano"
 import { Readout } from "./Readout"
 import { SettingsDialog } from "./SettingsDialog"
 import { SheetPanel } from "./SheetPanel"
@@ -29,6 +29,10 @@ export function App(props: { sonata: Sonata }) {
     props.sonata.setCovered(false)
     return agreed
   })
+
+  /** Shown as asked, and also whenever the 3D piano can't be played. */
+  const pianoShown = () =>
+    props.sonata.settings().overlay || props.sonata.sceneFailed() || props.sonata.sceneLoading()
 
   const openSettings = (open: boolean) => {
     setSettingsOpen(open)
@@ -64,8 +68,12 @@ export function App(props: { sonata: Sonata }) {
         when={props.sonata.stage() === "playing"}
         fallback={<StartScreen sonata={props.sonata} onSettings={() => openSettings(true)} />}
       >
+        <i class="floor" />
         <TopBar sonata={props.sonata} sheets={sheets} onSettings={() => openSettings(true)} />
-        <SoundfontStatus sonata={props.sonata} class="notice" />
+        {/* The piano shows how a Soundfont change is going on its own glass. */}
+        <Show when={!pianoShown()}>
+          <SoundfontStatus sonata={props.sonata} class="notice" />
+        </Show>
         <Show when={props.sonata.sceneLoading()}>
           <p class="notice">Loading the 3D piano…</p>
         </Show>
@@ -82,8 +90,7 @@ export function App(props: { sonata: Sonata }) {
             </Show>
           )}
         </Show>
-        <Show when={props.sonata.settings().overlay || props.sonata.sceneFailed() || props.sonata.sceneLoading()}>
-          <PianoControls sonata={props.sonata} />
+        <Show when={pianoShown()} fallback={<Brief sonata={props.sonata} />}>
           <OverlayPiano sonata={props.sonata} />
         </Show>
       </Show>

@@ -4,6 +4,7 @@
 @import "./fonts.css";
 @import "@ui-sdk/core/layer.css";
 @import "@ui-sdk/core/web.css";
+@import "./ui/piano/piano.css" layer(components);
 
 :root {
   color-scheme: dark;
@@ -306,49 +307,28 @@
     transition-duration: 800ms;
   }
 
-  @media (max-width: 34rem) {
+  /* On a narrow screen the buttons go on top, spread across the width, and the logo goes under them. */
+  @media (width < 36rem) {
+    .bar {
+      flex-direction: column-reverse;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      height: auto;
+      padding-block: 0.5rem;
+    }
+
     .brand {
-      display: none;
-    }
-  }
+      flex: none;
 
-  /* Temporary, until the Overlay piano is redesigned */
-
-  .piano-controls {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1rem;
-    margin-top: auto;
-    padding: 0.5rem max(1rem, env(safe-area-inset-right)) 0.5rem max(1rem, env(safe-area-inset-left));
-    background: rgb(23 20 45 / 0.6);
-    font-size: 0.875rem;
-
-    [data-slot="slider"] {
-      width: 7rem;
-      min-width: 0;
+      &::after {
+        display: none;
+      }
     }
 
-    & ~ .overlay {
-      margin-top: 0;
-    }
-  }
-
-  .piano-control {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-
-    output {
-      min-width: 2ch;
-      text-align: center;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .volume {
-      min-width: 4ch;
-      text-align: end;
+    .bar-controls {
+      align-self: stretch;
+      justify-content: space-around;
+      margin-inline-start: 0;
     }
   }
 
@@ -387,105 +367,10 @@
     dt {
       color: var(--ui-muted-foreground);
     }
-  }
 
-  /* Overlay piano */
-
-  .overlay {
-    position: relative;
-    margin-top: auto;
-    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  }
-
-  .keys-frame {
-    height: clamp(6.5rem, 20vh, 11rem);
-    overflow: hidden;
-    touch-action: none;
-    cursor: pointer;
-  }
-
-  .keys {
-    position: relative;
-    width: calc(var(--natural) * 52);
-    height: 100%;
-  }
-
-  .key {
-    position: absolute;
-    top: 0;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    border-radius: 0 0 0.3rem 0.3rem;
-    font-size: clamp(0.5625rem, calc(var(--natural) * 0.42), 0.875rem);
-    line-height: 1;
-
-    span {
-      pointer-events: none;
-    }
-
-    [data-stray] {
-      opacity: 0.6;
-      text-decoration: underline 1px;
-      text-decoration-skip-ink: none;
-      text-underline-offset: 0.3em;
-    }
-  }
-
-  .natural {
-    left: calc(var(--natural) * var(--before));
-    width: calc(var(--natural) - 1px);
-    height: 100%;
-    padding-bottom: 0.5rem;
-    background: linear-gradient(#cfcdde, #f1f0f8 30%);
-    color: #3a3554;
-  }
-
-  .sharp {
-    z-index: 1;
-    left: calc(var(--natural) * (var(--before) - 0.31));
-    width: calc(var(--natural) * 0.62);
-    height: 62%;
-    padding-bottom: 0.4rem;
-    background: linear-gradient(#0f0b1c, #2a2442);
-    color: #d9d6ee;
-    font-size: clamp(0.5rem, calc(var(--natural) * 0.36), 0.8125rem);
-  }
-
-  .key[data-pressed] {
-    background: var(--glow);
-    color: #17122b;
-    box-shadow: 0 0 1.1rem var(--glow);
-    transform: translateY(0.2rem);
-  }
-
-  .strip {
-    display: block;
-    width: 100%;
-
-    [data-slot="slider-control"] {
-      height: 2.25rem;
-      touch-action: none;
-    }
-
-    /* The thumb covers the visible part, so the track stops half a thumb short at each end. */
-    [data-slot="slider-track"] {
-      width: calc(100% * (1 - var(--visible)));
-      height: 100%;
-      margin-inline: auto;
-      background: none;
-    }
-
-    [data-slot="slider-control"] {
-      background: rgb(13 9 25 / 0.6);
-    }
-
-    [data-slot="slider-thumb"] {
-      width: calc(100vw * var(--visible));
-      height: 1.5rem;
-      border: 1px solid var(--ui-input);
-      border-radius: 0.4rem;
-      background: var(--ui-muted);
+    /* Below the stacked top bar. */
+    @media (width < 36rem) {
+      top: 6.5rem;
     }
   }
 
@@ -542,10 +427,6 @@
     flex: 1;
     min-height: 0;
     pointer-events: none;
-
-    & ~ .piano-controls {
-      margin-top: 0;
-    }
   }
 
   .sheet-panel {
