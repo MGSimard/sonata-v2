@@ -38,7 +38,7 @@ export class View {
   constructor(canvas: OffscreenCanvas, spec: SceneSpec, quality: Quality) {
     // Edges are smoothed in the glare's own targets.
     this.#renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" })
-    this.#renderer.setClearColor(0x0d0919, 1)
+    this.#renderer.setClearColor(0x17142d, 1)
     this.gl = this.#renderer.getContext() as WebGL2RenderingContext
 
     const noise = new DataTexture(spec.noise.data, spec.noise.size, spec.noise.size)

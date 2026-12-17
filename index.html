@@ -3,14 +3,48 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0d0919" />
-    <meta name="description" content="A virtual piano played from your keyboard or by touch, inside a 3D scene." />
-    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/metadata/manifest.webmanifest" />
+
+    <link rel="icon" href="/metadata/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/svg+xml" href="/metadata/icon.svg" sizes="any" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/metadata/icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/metadata/apple-icon.png" />
+
+    <link rel="canonical" href="https://sonata.mgsimard.dev/" />
+
     <title>Sonata</title>
+    <meta name="description" content="Sonata — an elegant piano you play in your browser, by MGSimard." />
+
+    <meta name="author" content="MGSimard" />
+    <meta name="application-name" content="Sonata" />
+    <meta name="apple-mobile-web-app-title" content="Sonata" />
+    <meta name="theme-color" content="#17142D" />
+    <meta name="color-scheme" content="dark" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Sonata" />
+    <meta property="og:url" content="https://sonata.mgsimard.dev/" />
+    <meta property="og:title" content="Sonata" />
+    <meta property="og:description" content="Sonata — an elegant piano you play in your browser, by MGSimard." />
+    <meta property="og:image" content="https://sonata.mgsimard.dev/metadata/opengraph-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The SONATA logo over a blossoming cherry tree on still water at sunset" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@MGSimard" />
+    <meta name="twitter:creator" content="@MGSimard" />
+    <meta name="twitter:title" content="Sonata" />
+    <meta name="twitter:description" content="Sonata — an elegant piano you play in your browser, by MGSimard." />
+    <meta name="twitter:image" content="https://sonata.mgsimard.dev/metadata/twitter-image.png" />
+    <meta name="twitter:image:alt" content="The SONATA logo over a blossoming cherry tree on still water at sunset" />
   </head>
   <body>
     <div id="app"></div>
-    <!-- Soft-clips the scene's highlights behind the sheet glass: darks pass through untouched, brights roll off to a ceiling. -->
+    <noscript>
+      <h1>Sonata</h1>
+      <p>An elegant piano you play in your browser, by MGSimard. Turn on JavaScript to play.</p>
+    </noscript>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <filter id="sheet-tonemap" color-interpolation-filters="sRGB">
         <feComponentTransfer>

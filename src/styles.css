@@ -51,7 +51,7 @@
     height: 100%;
     overflow: hidden;
     overscroll-behavior: none;
-    background: #0d0919;
+    background: #17142D;
     color: var(--ui-foreground);
     font: 1rem/1.5 var(--ui-font-sans);
   }

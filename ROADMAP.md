@@ -12,8 +12,8 @@
 | Infinite Horizon Scene | Accepted locally, the default and only Scene | [Infinite Horizon](#infinite-horizon) |
 | Interface redesign | Typefaces settled, glass provisional, top bar next | [Interface](docs/interface.md) |
 | More Scenes, a Scene choice and room sound | Direction agreed, details open | [Remaining work](#remaining-work) |
-| Metadata, link previews, icons and manifest | Filed, waiting for the owner to start it | [Issue #8](https://github.com/MGSimard/sonata-v2/issues/8) |
-| Cloudflare Workers | Deferred by the owner | [Deployment](#deployment) |
+| Metadata, link previews, icons and manifest | Done locally; check the previews again once the site is live | [Issue #8](https://github.com/MGSimard/sonata-v2/issues/8) |
+| Cloudflare Workers | Configured with `cf`; Workers Builds not connected yet | [Deployment](#deployment) |
 
 Issue numbers do not set the order of later work.
 
@@ -117,7 +117,20 @@ The notes and the ambience are approved. Still open: shading across the whole Sc
 
 ### Deployment
 
-When the owner is satisfied, configure static hosting on Cloudflare Workers at `sonata.mgsimard.dev` from master. Verify loading, caching and performance on the live site. Keep raw assets outside Git and commit optimized runtime files with credits. Reconsider R2 only if needed.
+Sonata is a static Worker named `sonata`, configured in `cloudflare.config.ts` for the Cloudflare CLI (`cf`), as mgs-nexus is. There is no Worker script: Vite builds `dist/`, and `public/_headers` sets the headers. The configuration attaches `sonata.mgsimard.dev` on deploy and turns off `workers.dev` and preview URLs. `pnpm exec cf deploy ./dist --dry-run` checks a build without uploading it.
+
+When the owner is ready, connect `MGSimard/sonata-v2` to the `sonata` Worker in [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/), which builds and deploys each push to master:
+
+| Workers Builds setting | Value |
+| --- | --- |
+| Production branch | `master` |
+| Preview builds | Disabled |
+| Root directory | Repository root |
+| Build variable | `NODE_VERSION=26` |
+| Build command | `pnpm build` |
+| Deploy command | `pnpm exec cf deploy ./dist` |
+
+Then verify loading, caching, performance and the link previews on the live site. Keep raw assets outside Git and commit optimized runtime files with credits. Reconsider R2 only if needed.
 
 ## Boundaries
 
