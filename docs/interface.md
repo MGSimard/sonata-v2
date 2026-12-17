@@ -46,7 +46,8 @@ Controls that affect the piano go on the Overlay piano. The others go in the top
 | --- | --- |
 | Top bar, left | Logo lockup with the short horizontal line after it |
 | Top bar, right | Icons for Sheets, camera (first or third person), Overlay piano, fullscreen and Settings. Probable, not final |
-| Overlay piano | Transpose, Volume, Sustain and Soundfont |
+| Overlay piano | Transpose, Volume and Sustain |
+| Undecided | Soundfont |
 | Settings | Keyboard layout, control keys, whether the Sustain key is held or pressed on and off, background sound, and the rest of what is there now |
 
 ### Behaviour
@@ -84,5 +85,12 @@ Settled:
 - Sharps taper, end in a rounded nose that catches the light, and have a dark sloping front.
 - Volume is a thumbwheel to the left of the keys. The percentage is printed on the wheel and moves with it. It turns only as far as it is dragged and never jumps to the pointer. Only screen readers get the word "Volume".
 - Sustain is a pad under the wheel, made like the keys. It shows its key.
+- There is no row of controls above the keys.
+- Transpose is one small object resting on the top edge of the glass, over the middle of the keys in reach. Sliding it along the piano lifts it, and it settles on another key. Notes played close by stir it. It takes no height of its own.
+- The number shows above the object while Transpose isn't 0. The word "Transpose" shows only while the object is pointed at, held or focused.
+- The object depends on the Scene, and is always something that would float if dropped. In Infinite Horizon it is a petal. Its place, size, motion and number stay the same in every Scene, and its colours come from the palette.
+- A navy shade rises from the glass's top edge, so the object shows on a bright Scene.
 
-Still open: Transpose, Soundfont, whether the row of controls above the keys stays, and how a new Volume or Transpose value shows while the piano is hidden.
+Still open: Soundfont, the objects for other Scenes, and how a new Volume or Transpose value shows while the piano is hidden.
+
+Tried for Transpose and not chosen: a second wheel, pads, a lever, a stepper, a bracket or a strip over the keys in reach, the glass rising over them, a thread of silk, a note on a stave, and a ribbon, a tuning fork or a sheet of paper in place of the petal.

@@ -30,7 +30,7 @@ Undecided: what the other four colours are for, tints and shades, and token name
 
 ## Look
 
-Sonata has one look in every Scene.
+Sonata has one look in every Scene. The only exception is the small object that sets Transpose, which each Scene chooses for itself. See "Overlay piano" in `docs/interface.md`.
 
 ## Type
 

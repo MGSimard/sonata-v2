@@ -95,7 +95,7 @@ On the RX 6600 XT in headless Chrome 158 at fixed 2560x1440 High, the box and op
 
 ### Scenes and room sound
 
-The owner had the original test Scene deleted, so Infinite Horizon opens for everyone. Once a second Scene exists, let players choose in Settings and remember it locally. Each has its own lighting, atmosphere and Stem treatment. Bake static lighting where possible. Background sound has its own switch in Settings. A light room reverb switch is still to come. Mix reverb alongside the direct piano signal so the attack stays immediate. Tune the room effect without overwhelming the chosen Soundfont.
+The owner had the original test Scene deleted, so Infinite Horizon opens for everyone. Once a second Scene exists, let players choose in Settings and remember it locally. Each has its own lighting, atmosphere, Stem treatment and [Transpose object](docs/interface.md#overlay-piano). Bake static lighting where possible. Background sound has its own switch in Settings. A light room reverb switch is still to come. Mix reverb alongside the direct piano signal so the attack stays immediate. Tune the room effect without overwhelming the chosen Soundfont.
 
 A winter or snow Scene is required. The brainstorm also explores sakura hills, underground spaces, a moon vista, a pavilion, forest, brutalism and a jazz lounge. Choose and prototype each Scene separately. The other Scenes and their visual designs remain open.
 
