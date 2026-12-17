@@ -22,6 +22,13 @@ export function firstBox(area: Area): Box {
   return { x: area.width - width - MARGIN, y: 0, width, height: area.height - MARGIN }
 }
 
+/** In the middle of the screen, until the player moves it. */
+export function centredBox(area: Area): Box {
+  const width = Math.min(Math.max(area.width * 0.42, 420), 640, area.width)
+  const height = Math.min(area.height * 0.7, 640)
+  return { x: Math.round((area.width - width) / 2), y: Math.round((area.height - height) / 2), width, height }
+}
+
 /** The nearest place and size entirely inside the area. */
 export function fitBox(box: Box, area: Area): Box {
   const width = Math.min(Math.max(box.width, MIN_PANEL.width), area.width)

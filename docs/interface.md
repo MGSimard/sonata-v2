@@ -110,3 +110,14 @@ Tried for a new value while the piano is hidden and not chosen: words alone, and
 Tried for Soundfont and not chosen: a string along the edge, a lid that opens, a drum between Volume and Sustain, and the name in the top bar.
 
 Tried for Transpose and not chosen: a second wheel, pads, a lever, a stepper, a bracket or a strip over the keys in reach, the glass rising over them, a thread of silk, a note on a stave, and a ribbon, a tuning fork or a sheet of paper in place of the petal.
+
+## Sheet reader
+
+Settled:
+
+- The reader is a glass panel the player can move and resize anywhere on the screen. It first opens in the middle.
+- The control for how many columns of notes show side by side is called Pages.
+- Transpose and Pages sit above the notes, because they're set before playing.
+- Transpose shows the Sheet's value, and pressing it sets the piano to it. There is no separate Apply button.
+- Close is an icon button with an X.
+- The size of the notes is set in Settings, not in the reader.

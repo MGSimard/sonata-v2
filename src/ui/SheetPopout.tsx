@@ -18,10 +18,10 @@ export function SheetPopout(props: { sonata: Sonata; sheets: Sheets; sheet: Stor
   return (
     <Portal mount={props.window.document.body}>
       <main class="sheet-popout">
-        <h1>
-          <span>{props.sheet.title}</span>
-          <Show when={creditOf(props.sheet)}><small>{creditOf(props.sheet)}</small></Show>
-        </h1>
+        <hgroup class="sheet-heading">
+          <h1 class="sheet-title">{props.sheet.title}</h1>
+          <Show when={creditOf(props.sheet)}>{(credit) => <p class="sheet-credit">{credit()}</p>}</Show>
+        </hgroup>
         <SheetReader sonata={props.sonata} sheets={props.sheets} sheet={props.sheet} />
       </main>
     </Portal>

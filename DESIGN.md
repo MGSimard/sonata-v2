@@ -136,6 +136,7 @@ Use the files in `docs/icons/` as they are. Before drawing or changing one, load
 | `fullscreen-enter.svg` | Two corners pulling apart |
 | `fullscreen-leave.svg` | Two corners drawing together |
 | `settings.svg` | Two switches, one on and one off |
+| `close.svg` | An X, closing a panel |
 
 | Part | Settled value |
 | --- | --- |

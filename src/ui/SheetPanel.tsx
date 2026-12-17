@@ -1,6 +1,7 @@
 import { Button } from "@ui-sdk/solid/button"
 import { For, Match, Show, Switch, createSignal, onSettled } from "solid-js"
-import { dockedBox, firstBox, fitBox, type Area } from "../sheets/panel-box"
+import close from "../../docs/icons/close.svg?raw"
+import { centredBox, fitBox, type Area } from "../sheets/panel-box"
 import { creditOf } from "../sheets/sheet"
 import type { Sheets } from "../sheets/sheets"
 import type { Sonata } from "../sonata"
@@ -11,11 +12,10 @@ import { SheetReader } from "./SheetReader"
 
 const EDGES = ["n", "e", "s", "w", "ne", "nw", "sw"] as const
 
-/** Fills the space between the controls and the Overlay piano, and keeps the panel inside it. */
+/** A glass panel the player can move and resize anywhere on the screen. It first opens in the middle. */
 export function SheetPanel(props: { sonata: Sonata; sheets: Sheets }) {
   let space!: HTMLDivElement
   const [area, setArea] = createSignal<Area | null>(null)
-  const settings = () => props.sonata.settings()
   const view = () => props.sheets.view()
 
   onSettled(() => {
@@ -26,10 +26,6 @@ export function SheetPanel(props: { sonata: Sonata; sheets: Sheets }) {
     return () => resized.disconnect()
   })
 
-  const box = (area: Area) => {
-    const { sheetBox, sheetHeight } = settings()
-    return props.sonata.phone ? dockedBox(sheetHeight, area) : fitBox(sheetBox ?? firstBox(area), area)
-  }
   const title = () => {
     if (view() === "list") return "Sheets"
     if (view() === "edit") return props.sheets.draft()?.target ? "Edit Sheet" : "New Sheet"
@@ -47,37 +43,33 @@ export function SheetPanel(props: { sonata: Sonata; sheets: Sheets }) {
           <FloatingPanel
             class="sheet-panel"
             aria-label="Sheets"
-            box={box(area())}
+            box={fitBox(props.sonata.settings().sheetBox ?? centredBox(area()), area())}
             area={area()}
-            docked={props.sonata.phone}
-            onBoxChange={(next) =>
-              props.sonata.change(props.sonata.phone ? { sheetHeight: next.height } : { sheetBox: next })
-            }
+            onBoxChange={(next) => props.sonata.change({ sheetBox: next })}
           >
-            <FloatingPanelBar class="sheet-bar">
-              <FloatingPanelGrip
-                class="sheet-grip"
-                aria-label={props.sonata.phone ? "Resize the Sheet panel" : "Move the Sheet panel"}
-              >
-                <svg viewBox="0 0 10 16" aria-hidden="true">
-                  <path d="M2 3h0M8 3h0M2 8h0M8 8h0M2 13h0M8 13h0" />
-                </svg>
-              </FloatingPanelGrip>
-              <Show when={view() !== "list"}>
+            <FloatingPanelBar class="sheet-head">
+              <FloatingPanelGrip class="sheet-grip" aria-label="Move Sheets">Move</FloatingPanelGrip>
+              <hgroup class="sheet-heading">
+                <h2 class="sheet-title">{title()}</h2>
+                <Show when={credit()}>{(credit) => <p class="sheet-credit">{credit()}</p>}</Show>
+              </hgroup>
+              <div class="sheet-nav">
+                <Show when={view() !== "list"}>
+                  <Button
+                    class="sheet-btn"
+                    onClick={() => (view() === "edit" ? props.sheets.leave() : props.sheets.list())}
+                  >
+                    All Sheets
+                  </Button>
+                </Show>
                 <Button
-                  aria-label="Back to all Sheets"
-                  onClick={() => (view() === "edit" ? props.sheets.leave() : props.sheets.list())}
+                  class="sheet-btn sheet-icon"
+                  aria-label="Close Sheets"
+                  onClick={() => props.sheets.openPanel(false)}
                 >
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+                  <span class="icon" aria-hidden="true" innerHTML={close} />
                 </Button>
-              </Show>
-              <h2>
-                <span>{title()}</span>
-                <Show when={credit()}><small>{credit()}</small></Show>
-              </h2>
-              <Button aria-label="Close Sheets" onClick={() => props.sheets.openPanel(false)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-              </Button>
+              </div>
             </FloatingPanelBar>
 
             <p class="sheet-message" role="status">{props.sheets.message()}</p>
@@ -97,7 +89,7 @@ export function SheetPanel(props: { sonata: Sonata; sheets: Sheets }) {
             <For each={EDGES}>{(edge) => <FloatingPanelHandle handle={edge} aria-hidden="true" />}</For>
             <FloatingPanelHandle
               handle="se"
-              render={(attrs) => <button {...(attrs as object)} type="button" aria-label="Resize the Sheet panel" />}
+              render={(attrs) => <button {...(attrs as object)} type="button" aria-label="Resize Sheets" />}
             />
           </FloatingPanel>
         )}

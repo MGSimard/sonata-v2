@@ -422,124 +422,296 @@
 
   /* Sheets */
 
+  /* The panel can go anywhere on the screen. */
   .sheet-space {
-    position: relative;
-    flex: 1;
-    min-height: 0;
+    position: fixed;
+    inset: 0;
+    z-index: 2;
     pointer-events: none;
   }
 
+  /* Glass, from the provisional values in docs/interface.md */
   .sheet-panel {
+    isolation: isolate;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem 0.75rem;
-    border: 1px solid var(--ui-input);
+    gap: 1rem;
+    padding: 1rem;
     border-radius: 0.75rem;
-    background: rgb(20 14 36 / 0.94);
-    box-shadow: var(--ui-shadow);
-    font-size: var(--ui-font-size);
+    background: color-mix(in srgb, var(--indigo) 35%, transparent);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
     pointer-events: auto;
 
-    &[data-docked] {
-      border-width: 1px 0 0;
-      border-radius: 0.75rem 0.75rem 0 0;
-    }
-
-    svg {
-      width: 1rem;
-      height: 1rem;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    small {
-      color: var(--ui-muted-foreground);
-      font-size: 0.8125rem;
-      font-weight: 400;
+    &::before {
+      --haze: color-mix(in oklab, var(--blossom) 60%, var(--blush));
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      box-shadow:
+        inset 0 0 0 1px color-mix(in srgb, var(--blush) 20%, transparent),
+        inset 0 0 1.125rem color-mix(in srgb, var(--haze) 12%, transparent),
+        inset 0 0 3.25rem color-mix(in srgb, var(--haze) 14%, transparent),
+        inset 0 0 7.25rem color-mix(in srgb, var(--haze) 20%, transparent);
+      pointer-events: none;
     }
   }
 
-  .sheet-bar {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    cursor: grab;
-    touch-action: none;
-
-    h2 {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      align-items: baseline;
-      gap: 0.6rem;
-      font-size: 1rem;
-      font-weight: 500;
-      white-space: nowrap;
-
-      & > * {
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      small {
-        flex-shrink: 3;
-      }
-    }
-  }
-
-  .sheet-grip {
-    display: grid;
-    place-items: center;
-    width: 1.75rem;
-    height: 2rem;
-    padding: 0;
-    border: 0;
-    border-radius: 0.3rem;
-    background: none;
-    color: var(--ui-muted-foreground);
-    cursor: grab;
-    touch-action: none;
-  }
-
-  [data-docked] .sheet-tool > [aria-hidden="true"] {
-    display: none;
-  }
-
-  [data-docked] .sheet-bar,
-  [data-docked] .sheet-grip {
-    cursor: ns-resize;
+  .sheet-panel,
+  .sheet-popout {
+    color: var(--blush);
+    font: 300 0.875rem/1.5 var(--font-sans);
+    letter-spacing: 0.009em;
+    text-shadow: 0 0 0.5rem var(--halo), 0 0 0.25rem var(--halo);
   }
 
   .sheet-popout {
     height: 100vh;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    padding: 0.75rem 1rem;
-    font-size: var(--ui-font-size);
+    gap: 1rem;
+    padding: 1.5rem;
+    background: var(--navy);
+  }
 
-    h1 {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 0 0.6rem;
-      font-size: 1.125rem;
-      font-weight: 500;
-      overflow-wrap: anywhere;
-    }
+  .sheet-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    cursor: grab;
+    touch-action: none;
+  }
 
-    small {
-      color: var(--ui-muted-foreground);
-      font-size: 0.8125rem;
-      font-weight: 400;
+  .sheet-heading {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .sheet-title {
+    margin: 0;
+    font: 300 1.25rem/1.2 var(--font-serif);
+    letter-spacing: 0.014em;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  .sheet-credit {
+    margin: 0.25rem 0 0;
+    font: 300 0.75rem/1.5 var(--font-sans);
+    letter-spacing: 0.009em;
+    opacity: 0.55;
+  }
+
+  .sheet-nav {
+    flex: none;
+    display: flex;
+    gap: 0.25rem;
+    margin: -0.25rem -0.5rem 0 0;
+  }
+
+  /* Only for the keyboard: the whole bar moves the panel. */
+  .sheet-grip {
+    height: 2rem;
+    padding: 0 0.5rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: none;
+    color: inherit;
+    font: inherit;
+
+    &:not(:focus-visible) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
 
+  .sheet-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    height: 2rem;
+    min-width: 2rem;
+    padding: 0 0.5rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    opacity: 0.8;
+    touch-action: manipulation;
+    transition: opacity 150ms var(--ease-out-quad), background-color 150ms var(--ease-out-quad);
+
+    &:is(:active, [data-open], [data-pressed]) {
+      opacity: 1;
+      background-color: rgb(241 213 212 / 0.1);
+    }
+
+    &:is(:disabled, [data-disabled]) {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    &:focus-visible {
+      outline: 1px solid var(--blush);
+      outline-offset: -2px;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:not(:disabled, [data-disabled]):hover {
+        opacity: 1;
+        background-color: rgb(241 213 212 / 0.1);
+      }
+    }
+  }
+
+  .sheet-icon {
+    width: 2rem;
+    padding: 0;
+
+    .icon,
+    svg {
+      display: block;
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+  }
+
+  /* Framed while the piano is elsewhere, plain once it matches. */
+  .sheet-transpose {
+    gap: 0.5rem;
+    opacity: 1;
+    box-shadow: inset 0 0 0 1px rgb(241 213 212 / 0.35);
+
+    &[data-matches] {
+      opacity: 1;
+      box-shadow: none;
+      cursor: default;
+    }
+  }
+
+  .sheet-label {
+    opacity: 0.72;
+  }
+
+  .sheet-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+  }
+
+  .sheet-foot {
+    justify-content: flex-end;
+  }
+
+  .sheet-tool {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    white-space: nowrap;
+  }
+
+  .sheet-pages {
+    display: inline-flex;
+    gap: 0;
+    width: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0.5rem;
+    background: none;
+    box-shadow: none;
+
+    [data-slot="segmented-control-item"] {
+      flex: none;
+      height: 2rem;
+      min-width: 2rem;
+      padding: 0;
+      color: inherit;
+      font-weight: 400;
+      opacity: 0.6;
+
+      &[data-checked] {
+        opacity: 1;
+      }
+    }
+
+    [data-slot="segmented-control-indicator"] {
+      border: 0;
+      border-radius: 0.5rem;
+      background: rgb(241 213 212 / 0.12);
+      box-shadow: none;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .sheet-btn,
+    .sheet-pages [data-slot="segmented-control-item"] {
+      height: 2.5rem;
+      min-width: 2.5rem;
+    }
+
+    .sheet-icon {
+      width: 2.5rem;
+    }
+  }
+
+  .sheet-menu {
+    min-width: 12rem;
+    padding: 0.5rem;
+    border: 0;
+    border-radius: 0.75rem;
+    color: var(--blush);
+    background: color-mix(in srgb, var(--navy) 60%, transparent);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    box-shadow: inset 0 0 0 1px rgb(241 213 212 / 0.2);
+    font: 300 0.875rem/1.5 var(--font-sans);
+    letter-spacing: 0.009em;
+    transform-origin: var(--transform-origin);
+    transition: opacity 150ms var(--ease-out-cubic), scale 150ms var(--ease-out-cubic);
+
+    &:is([data-starting-style], [data-ending-style]) {
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+
+  .sheet-menu-item {
+    display: flex;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    outline: none;
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+
+    &[data-highlighted] {
+      background: rgb(241 213 212 / 0.1);
+    }
+  }
+
+  .sheet-menu-line {
+    height: 1px;
+    margin: 0.25rem 0.75rem;
+    border: 0;
+    background: rgb(241 213 212 / 0.2);
+  }
+
   .sheet-message {
+    margin: 0;
     white-space: pre-line;
     overflow-wrap: anywhere;
     max-height: 6rem;
@@ -547,6 +719,13 @@
 
     &:empty {
       display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sheet-btn,
+    .sheet-menu {
+      transition: none;
     }
   }
 
@@ -585,6 +764,10 @@
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
+  }
+
+  .sheet-reader {
+    gap: 1rem;
   }
 
   .sheet-rows,
@@ -656,17 +839,21 @@
   .sheet-notes {
     flex: 1;
     min-height: 0;
-    font-family: var(--ui-font-mono);
+    font-family: var(--font-mono);
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: 0;
     font-variant-ligatures: none;
     font-variant-numeric: slashed-zero;
     text-wrap: wrap;
-    line-height: 1.6;
+    scrollbar-color: rgb(241 213 212 / 0.3) transparent;
+    outline-offset: 0.25rem;
 
     &[data-columns] {
       columns: var(--columns);
       column-gap: 2rem;
       column-fill: auto;
-      column-rule: 1px solid var(--ui-border);
+      column-rule: 1px solid rgb(241 213 212 / 0.2);
     }
   }
 
@@ -785,12 +972,12 @@
   button[data-resize-handle="se"]::after {
     content: "";
     position: absolute;
-    right: 0.65rem;
-    bottom: 0.65rem;
+    right: 0.5rem;
+    bottom: 0.5rem;
     width: 0.5rem;
     height: 0.5rem;
-    border: solid var(--ui-muted-foreground);
-    border-width: 0 2px 2px 0;
+    border: solid rgb(241 213 212 / 0.4);
+    border-width: 0 1px 1px 0;
   }
 
   .answers {

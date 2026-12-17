@@ -1,6 +1,9 @@
 import { Button } from "@ui-sdk/solid/button"
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@ui-sdk/solid/dialog"
 import { Field, FieldDescription, FieldLabel } from "@ui-sdk/solid/field"
+import {
+  NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement,
+} from "@ui-sdk/solid/number-input"
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/solid/segmented-control"
 import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from "@ui-sdk/solid/select"
 import { Switch, SwitchThumb } from "@ui-sdk/solid/switch"
@@ -8,7 +11,7 @@ import { For, createEffect, createSignal } from "solid-js"
 import { DEFAULT_BINDINGS, canBind, rebind, type Control } from "../engine/engine"
 import type { Quality } from "../graphics/protocol"
 import { LAYOUTS, nameOfKey } from "../input/layouts"
-import type { Settings } from "../settings"
+import { MAX_SHEET_TEXT, MIN_SHEET_TEXT, type Settings } from "../settings"
 import type { Sonata } from "../sonata"
 import { Credits } from "./Credits"
 
@@ -85,6 +88,22 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
               <SegmentedControlItem value="medium">Medium</SegmentedControlItem>
               <SegmentedControlItem value="high">High</SegmentedControlItem>
             </SegmentedControl>
+          </Field>
+
+          <Field>
+            <FieldLabel>Sheet text size</FieldLabel>
+            <NumberInput
+              min={MIN_SHEET_TEXT}
+              max={MAX_SHEET_TEXT}
+              value={settings().sheetText}
+              onValueChange={(size) => size !== null && props.sonata.change({ sheetText: size })}
+            >
+              <NumberInputGroup>
+                <NumberInputDecrement />
+                <NumberInputControl />
+                <NumberInputIncrement />
+              </NumberInputGroup>
+            </NumberInput>
           </Field>
 
           <label class="switch-row">
