@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { DEFAULT_BINDINGS, PlayingEngine, canBind, rebind, type PlayingEvent, type PlayingSettings } from "./engine"
-import { PLAYING_KEYS, pressForEachNote } from "./keymap"
+import { MAX_TRANSPOSE, MIN_TRANSPOSE, PLAYING_KEYS, pressForEachNote } from "./keymap"
 
 /** A player at a QWERTY keyboard. Keys are named by what is printed on them. */
 function player(settings: Partial<PlayingSettings> = {}, { loaded = true } = {}) {
@@ -53,14 +53,17 @@ describe("naturals and sharps", () => {
     expect(ROW.map((key) => play(key))).toEqual(naturals)
   })
 
-  it("plays the sharp above a natural with Shift, and nothing where there is none", () => {
-    const { play } = player()
-    for (const key of ROW) {
-      const natural = play(key)!
-      const hasSharp = ![4, 11].includes(natural % 12) && key !== "m"
-      expect(play(`Shift+${key}`), key).toBe(hasSharp ? natural + 1 : null)
-    }
-  })
+  it.each([MIN_TRANSPOSE, 0, MAX_TRANSPOSE])(
+    "plays the sharp above a natural with Shift, and the natural where there is none, at transpose %i",
+    (transpose) => {
+      const { play } = player({ transpose })
+      for (const key of ROW) {
+        const natural = play(key)!
+        const hasSharp = ![4, 11].includes((natural - transpose) % 12) && key !== "m"
+        expect(play(`Shift+${key}`), key).toBe(hasSharp ? natural + 1 : natural)
+      }
+    },
+  )
 })
 
 describe("stray notes", () => {

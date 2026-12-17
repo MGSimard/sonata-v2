@@ -39,10 +39,8 @@ export function noteFor(code: string, { sharp, stray, transpose }: KeyPosition):
     note = index < LOW_STRAYS ? FIRST_NATURAL - LOW_STRAYS + index : LAST_NATURAL + 1 + index - LOW_STRAYS
   } else {
     note = FIRST_NATURAL + 12 * Math.floor(index / 7) + NATURAL_STEPS[index % 7]!
-    if (sharp) {
-      note += 1
-      if (!isSharp(note) || note > LAST_NATURAL) return null
-    }
+    // Shift on a key with no sharp above it plays the key's own note.
+    if (sharp && isSharp(note + 1) && note + 1 <= LAST_NATURAL) note += 1
   }
 
   note += transpose
