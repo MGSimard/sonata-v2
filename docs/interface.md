@@ -91,8 +91,15 @@ Settled:
 - Soundfont is its name alone, always showing at the right end of the glass's top edge. Pressing it opens a menu upwards with the four names and a line describing each.
 - While a Soundfont loads, the background behind its name fills from left to right, then fades away. There is no percentage. If it fails, a message and "Try again" show beside the name of the one still in use.
 - A navy shade rises from the glass's top edge, so the object shows on a bright Scene.
+- While the piano is hidden, a new Volume or Transpose brings the glass's top line back near the bottom of the screen. For Transpose, the Scene's object slides along it to its new place. For Volume, the line lights up to the new level, with a small mark at 100%. The word and the number sit above. When the Sustain key switches on and off instead of being held, pressing it shows there too, as "Sustain on" or "Sustain off". It appears at once, stays 1.5 seconds and fades.
 
-Still open: the objects for other Scenes, and how a new Volume or Transpose value shows while the piano is hidden.
+To revisit later: the owner wants another look at Volume, Sustain and Soundfont. What is above stands until then. Transpose is final and not part of this.
+
+Tried for Volume and Sustain and not chosen: words on the glass's top edge, at the left end. Volume was dragged sideways, and at the edge of the screen there is no room to drag left.
+
+Still open: the objects for other Scenes, and narrow screens, where only part of the piano shows and the object doesn't line up with the keys yet.
+
+Tried for a new value while the piano is hidden and not chosen: words alone, and the wheel or the object on its own without the line.
 
 Tried for Soundfont and not chosen: a string along the edge, a lid that opens, a drum between Volume and Sustain, and the name in the top bar.
 
