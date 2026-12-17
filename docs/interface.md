@@ -46,8 +46,7 @@ Controls that affect the piano go on the Overlay piano. The others go in the top
 | --- | --- |
 | Top bar, left | Logo lockup with the short horizontal line after it |
 | Top bar, right | Icons for Sheets, camera (first or third person), Overlay piano, fullscreen and Settings. Probable, not final |
-| Overlay piano | Transpose, Volume and Sustain |
-| Undecided | Soundfont |
+| Overlay piano | Transpose, Volume, Sustain and Soundfont |
 | Settings | Keyboard layout, control keys, whether the Sustain key is held or pressed on and off, background sound, and the rest of what is there now |
 
 ### Behaviour
@@ -89,8 +88,12 @@ Settled:
 - Transpose is one small object resting on the top edge of the glass, over the middle of the keys in reach. Sliding it along the piano lifts it, and it settles on another key. Notes played close by stir it. It takes no height of its own.
 - The number shows above the object while Transpose isn't 0. The word "Transpose" shows only while the object is pointed at, held or focused.
 - The object depends on the Scene, and is always something that would float if dropped. In Infinite Horizon it is a petal. Its place, size, motion and number stay the same in every Scene, and its colours come from the palette.
+- Soundfont is its name alone, always showing at the right end of the glass's top edge. Pressing it opens a menu upwards with the four names and a line describing each.
+- While a Soundfont loads, the background behind its name fills from left to right, then fades away. There is no percentage. If it fails, a message and "Try again" show beside the name of the one still in use.
 - A navy shade rises from the glass's top edge, so the object shows on a bright Scene.
 
-Still open: Soundfont, the objects for other Scenes, and how a new Volume or Transpose value shows while the piano is hidden.
+Still open: the objects for other Scenes, and how a new Volume or Transpose value shows while the piano is hidden.
+
+Tried for Soundfont and not chosen: a string along the edge, a lid that opens, a drum between Volume and Sustain, and the name in the top bar.
 
 Tried for Transpose and not chosen: a second wheel, pads, a lever, a stepper, a bracket or a strip over the keys in reach, the glass rising over them, a thread of silk, a note on a stave, and a ribbon, a tuning fork or a sheet of paper in place of the petal.
