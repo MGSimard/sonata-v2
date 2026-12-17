@@ -1,6 +1,6 @@
 import { Portal } from "@solidjs/web"
 import { Show, createEffect } from "solid-js"
-import type { StoredSheet } from "../sheets/library"
+import type { StoredSheet } from "../sheets/sheet"
 import { creditOf } from "../sheets/sheet"
 import type { Sheets } from "../sheets/sheets"
 import type { Sonata } from "../sonata"

@@ -1,14 +1,15 @@
 import { Button } from "@ui-sdk/solid/button"
 import { For, Match, Show, Switch, createSignal, onSettled } from "solid-js"
 import close from "../../docs/icons/close.svg?raw"
+import sheetList from "../../docs/icons/sheet-list.svg?raw"
 import { centredBox, fitBox, type Area } from "../sheets/panel-box"
 import { creditOf } from "../sheets/sheet"
 import type { Sheets } from "../sheets/sheets"
 import type { Sonata } from "../sonata"
 import { FloatingPanel, FloatingPanelBar, FloatingPanelGrip, FloatingPanelHandle } from "./floating-panel"
-import { SheetEditor } from "./SheetEditor"
 import { SheetList } from "./SheetList"
 import { SheetReader } from "./SheetReader"
+import { Tip } from "./Tip"
 
 const EDGES = ["n", "e", "s", "w", "ne", "nw", "sw"] as const
 
@@ -28,7 +29,6 @@ export function SheetPanel(props: { sonata: Sonata; sheets: Sheets }) {
 
   const title = () => {
     if (view() === "list") return "Sheets"
-    if (view() === "edit") return props.sheets.draft()?.target ? "Edit Sheet" : "New Sheet"
     return props.sheets.current()?.title
   }
   const credit = () => {
@@ -49,26 +49,31 @@ export function SheetPanel(props: { sonata: Sonata; sheets: Sheets }) {
           >
             <FloatingPanelBar class="sheet-head">
               <FloatingPanelGrip class="sheet-grip" aria-label="Move Sheets">Move</FloatingPanelGrip>
+              <Show when={view() !== "list"}>
+                <Tip label="All Sheets">
+                  {(trigger) => (
+                    <Button
+                      {...trigger}
+                      class="sheet-btn sheet-icon sheet-back"
+                      onClick={() => props.sheets.list()}
+                    >
+                      <span class="icon" aria-hidden="true" innerHTML={sheetList} />
+                    </Button>
+                  )}
+                </Tip>
+              </Show>
               <hgroup class="sheet-heading">
                 <h2 class="sheet-title">{title()}</h2>
                 <Show when={credit()}>{(credit) => <p class="sheet-credit">{credit()}</p>}</Show>
               </hgroup>
               <div class="sheet-nav">
-                <Show when={view() !== "list"}>
-                  <Button
-                    class="sheet-btn"
-                    onClick={() => (view() === "edit" ? props.sheets.leave() : props.sheets.list())}
-                  >
-                    All Sheets
-                  </Button>
-                </Show>
-                <Button
-                  class="sheet-btn sheet-icon"
-                  aria-label="Close Sheets"
-                  onClick={() => props.sheets.openPanel(false)}
-                >
-                  <span class="icon" aria-hidden="true" innerHTML={close} />
-                </Button>
+                <Tip label="Close Sheets">
+                  {(trigger) => (
+                    <Button {...trigger} class="sheet-btn sheet-icon" onClick={() => props.sheets.openPanel(false)}>
+                      <span class="icon" aria-hidden="true" innerHTML={close} />
+                    </Button>
+                  )}
+                </Tip>
               </div>
             </FloatingPanelBar>
 
@@ -77,9 +82,6 @@ export function SheetPanel(props: { sonata: Sonata; sheets: Sheets }) {
             <Switch>
               <Match when={view() === "list"}>
                 <SheetList sheets={props.sheets} />
-              </Match>
-              <Match when={view() === "edit" && props.sheets.draft()}>
-                {(draft) => <SheetEditor sheets={props.sheets} draft={draft()} />}
               </Match>
               <Match when={view() === "read" && props.sheets.current()}>
                 {(sheet) => <SheetReader sonata={props.sonata} sheets={props.sheets} sheet={sheet()} />}

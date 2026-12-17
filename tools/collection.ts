@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { basename, extname, join, resolve } from "node:path"
 import type { Plugin } from "vite"
-import type { StoredSheet } from "../src/sheets/library.ts"
+import type { StoredSheet } from "../src/sheets/sheet.ts"
 import { sheetFromMarkdown } from "../src/sheets/markdown.ts"
 import { sheetFromJson } from "../src/sheets/sheet.ts"
 

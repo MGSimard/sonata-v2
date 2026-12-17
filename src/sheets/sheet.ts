@@ -17,6 +17,11 @@ const MAX_NAME = 200
 const MAX_NOTES = 200_000
 const YOUTUBE_HOSTS = /^((www|m|music)\.)?youtube\.com$|^youtu\.be$/
 
+/** A Preset, as Sonata ships it. */
+export interface StoredSheet extends Sheet {
+  id: string
+}
+
 /** Says what is wrong with a Sheet, in words for the person who wrote it. */
 export class SheetError extends Error {}
 
@@ -116,8 +121,6 @@ export function sheetFromJson(text: string): Sheet {
   if (version !== VERSION) throw new SheetError("This Sheet has an unknown version.")
   return readSheet(sheet)
 }
-
-export const sameSheet = (a: Sheet, b: Sheet) => sheetToJson(a) === sheetToJson(b)
 
 export function fileNameFor({ title }: Sheet) {
   const name = title

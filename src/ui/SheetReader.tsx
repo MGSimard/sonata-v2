@@ -1,18 +1,26 @@
 import { Button } from "@ui-sdk/solid/button"
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu"
+import { ScrollArea, ScrollAreaContent, ScrollAreaViewport } from "@ui-sdk/solid/scroll-area"
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/solid/segmented-control"
-import { For, Show, createEffect, createMemo, onSettled } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js"
+import copiedIcon from "../../docs/icons/copied.svg?raw"
+import copyIcon from "../../docs/icons/copy.svg?raw"
+import exportIcon from "../../docs/icons/export.svg?raw"
+import popOutIcon from "../../docs/icons/pop-out.svg?raw"
+import youtubeIcon from "../../docs/icons/youtube.svg?raw"
 import { MAX_SHEET_COLUMNS } from "../settings"
-import type { StoredSheet } from "../sheets/library"
+import type { StoredSheet } from "../sheets/sheet"
 import { readLine } from "../sheets/sheet"
 import type { Sheets } from "../sheets/sheets"
 import type { Sonata } from "../sonata"
+import { BlurEdges } from "./BlurEdges"
+import { Tip } from "./Tip"
 
 const PAGES = Array.from({ length: MAX_SHEET_COLUMNS }, (_, i) => String(i + 1))
 /** Lines of the last page that stay in view on the next one. */
 const KEPT_LINES = 2
 /** How far a wheel turns, in pixels, to move one page. */
 const WHEEL_STEP = 80
+const COPIED_MS = 1600
 
 const signed = (transpose: number) => (transpose > 0 ? `+${transpose}` : transpose < 0 ? `−${-transpose}` : "0")
 
@@ -98,108 +106,109 @@ export function SheetReader(props: Props) {
         </span>
       </div>
 
-      <div
-        class="sheet-notes"
-        ref={notes}
-        role="region"
-        aria-label={`Notes of ${props.sheet.title}`}
-        tabindex="0"
-        data-columns={pages() > 1 ? "" : undefined}
-        style={{ "font-size": `${settings().sheetText / 16}rem`, "--columns": pages() }}
-      >
-        <For each={lines()} keyed={false}>
-          {(line) => (
-            <div class="sheet-line">
-              <For each={readLine(line())}>
-                {(word) =>
-                  word.some(({ stray }) => stray) ? (
-                    <span class="stray-word">
-                      <For each={word}>
-                        {({ text, stray }) =>
-                          stray ? (
-                            <span class={/[gjpqy]/.test(text) ? "stray tail" : "stray"}>
-                              {/* Invisible, but copied with the note. */}
-                              <span class="stray-prefix">_</span>
-                              {text}
-                            </span>
-                          ) : (
-                            text
-                          )
-                        }
-                      </For>
-                    </span>
-                  ) : (
-                    word[0]!.text
-                  )
-                }
-              </For>
-            </div>
-          )}
-        </For>
-      </div>
+      <ScrollArea class="sheet-scroll">
+        <ScrollAreaViewport
+          class="sheet-notes"
+          ref={notes}
+          role="region"
+          aria-label={`Notes of ${props.sheet.title}`}
+          tabindex="0"
+          data-columns={pages() > 1 ? "" : undefined}
+          style={{ "font-size": `${settings().sheetText / 16}rem`, "--columns": pages() }}
+        >
+          <ScrollAreaContent>
+            <For each={lines()} keyed={false}>
+              {(line) => (
+                <div class="sheet-line">
+                  <For each={readLine(line())}>
+                    {(word) =>
+                      word.some(({ stray }) => stray) ? (
+                        <span class="stray-word">
+                          <For each={word}>
+                            {({ text, stray }) =>
+                              stray ? (
+                                <span class={/[gjpqy]/.test(text) ? "stray tail" : "stray"}>
+                                  {/* Invisible, but copied with the note. */}
+                                  <span class="stray-prefix">_</span>
+                                  {text}
+                                </span>
+                              ) : (
+                                text
+                              )
+                            }
+                          </For>
+                        </span>
+                      ) : (
+                        word[0]!.text
+                      )
+                    }
+                  </For>
+                </div>
+              )}
+            </For>
+          </ScrollAreaContent>
+        </ScrollAreaViewport>
+        <BlurEdges />
+      </ScrollArea>
 
       <div class="sheet-toolbar sheet-foot">
-        <SheetMenu {...props} />
+        <SheetActions {...props} />
       </div>
     </div>
   )
 }
 
-interface Action {
-  id: string
-  label: string
-  run?: () => void
-  href?: string
-}
+/** What can be done with the Sheet, as icons named by their tips. */
+function SheetActions(props: Props) {
+  const [copied, setCopied] = createSignal(false)
+  let settle: ReturnType<typeof setTimeout>
+  onCleanup(() => clearTimeout(settle))
 
-/** The Sheet's actions, behind its name. */
-function SheetMenu(props: Props) {
-  const actions = (): Action[] => {
-    const { sheets, sheet, sonata } = props
-    const preset = sheets.isPreset(sheet)
-    const list: Action[] = []
-    // These lead back to Sonata's own window, so they stay there.
-    if (!sheets.popout()) {
-      list.push(
-        preset
-          ? { id: "copy", label: "Make a copy", run: () => sheets.copy(sheet) }
-          : { id: "edit", label: "Edit", run: () => sheets.edit(sheet) },
-      )
-      list.push({ id: "export", label: "Export", run: () => sheets.export(sheet) })
-      if (!preset) list.push({ id: "delete", label: "Delete", run: () => void sheets.remove(sheet) })
-      if (!sonata.phone) list.push({ id: "popout", label: "Pop out", run: () => sheets.popOut() })
-    }
-    if (sheet.youtube) list.push({ id: "youtube", label: "Listen on YouTube", href: sheet.youtube })
-    return list
+  async function copy() {
+    if (!(await props.sheets.copy(props.sheet))) return
+    clearTimeout(settle)
+    setCopied(true)
+    settle = setTimeout(() => setCopied(false), COPIED_MS)
   }
-  const runs = () => actions().filter((action) => !action.href)
-  const link = () => actions().find((action) => action.href)
 
   return (
-    <Show when={actions().length}>
-      <Menu onAction={(value) => runs().find((action) => action.id === value)?.run?.()}>
-        <MenuTrigger class="sheet-btn">Sheet</MenuTrigger>
-        <MenuContent class="sheet-menu" side="top" align="end" sideOffset={8}>
-          <For each={runs()} keyed={(action) => action.id}>
-            {(action) => <MenuItem class="sheet-menu-item" value={action().id}>{action().label}</MenuItem>}
-          </For>
-          <Show when={link()}>
-            {(link) => (
-              <>
-                <Show when={runs().length}><MenuSeparator class="sheet-menu-line" /></Show>
-                <MenuItem
-                  class="sheet-menu-item"
-                  render={(attrs) => (
-                    <a {...(attrs as object)} href={link().href} target="_blank" rel="noopener noreferrer" />
-                  )}
-                >
-                  {link().label}
-                </MenuItem>
-              </>
+    <>
+      <Tip label={copied() ? "Copied" : "Copy notes"}>
+        {(trigger) => (
+          <Button {...trigger} class="sheet-btn sheet-icon sheet-copy" data-copied={copied() ? "" : undefined} onClick={copy}>
+            <span class="icon icon-copy" aria-hidden="true" innerHTML={copyIcon} />
+            <span class="icon icon-copied" aria-hidden="true" innerHTML={copiedIcon} />
+          </Button>
+        )}
+      </Tip>
+      <span class="visually-hidden" role="status">{copied() ? "Notes copied" : ""}</span>
+      <Tip label="Export">
+        {(trigger) => (
+          <Button {...trigger} class="sheet-btn sheet-icon" onClick={() => props.sheets.export(props.sheet)}>
+            <span class="icon" aria-hidden="true" innerHTML={exportIcon} />
+          </Button>
+        )}
+      </Tip>
+      <Show when={!props.sheets.popout() && !props.sonata.phone}>
+        <Tip label="Pop out">
+          {(trigger) => (
+            <Button {...trigger} class="sheet-btn sheet-icon" onClick={() => props.sheets.popOut()}>
+              <span class="icon" aria-hidden="true" innerHTML={popOutIcon} />
+            </Button>
+          )}
+        </Tip>
+      </Show>
+      <Show when={props.sheet.youtube}>
+        {(href) => (
+          <Tip label="Listen on YouTube">
+            {(trigger) => (
+              <a {...trigger} class="sheet-btn sheet-icon" href={href()} target="_blank" rel="noopener noreferrer">
+                <span class="icon" aria-hidden="true" innerHTML={youtubeIcon} />
+              </a>
             )}
-          </Show>
-        </MenuContent>
-      </Menu>
-    </Show>
+          </Tip>
+        )}
+      </Show>
+    </>
   )
 }

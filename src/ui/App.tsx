@@ -1,9 +1,5 @@
-import {
-  AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle,
-  createConfirm,
-} from "@ui-sdk/solid/alert-dialog"
 import { Show, createSignal, onSettled } from "solid-js"
-import { createSheets, type Question } from "../sheets/sheets"
+import { createSheets } from "../sheets/sheets"
 import type { Sonata } from "../sonata"
 import { Brief } from "./piano/Brief"
 import { OverlayPiano } from "./piano/OverlayPiano"
@@ -22,13 +18,7 @@ export function App(props: { sonata: Sonata }) {
   const [settingsOpen, setSettingsOpen] = createSignal(false)
   let root!: HTMLDivElement
 
-  const confirm = createConfirm<Question>()
-  const sheets = createSheets(props.sonata, async (question) => {
-    props.sonata.setCovered(true)
-    const agreed = await confirm(question)
-    props.sonata.setCovered(false)
-    return agreed
-  })
+  const sheets = createSheets(props.sonata)
 
   /** Shown as asked, and also whenever the 3D piano can't be played. */
   const pianoShown = () =>
@@ -96,26 +86,6 @@ export function App(props: { sonata: Sonata }) {
       </Show>
       <Show when={props.sonata.readout()}>{(readout) => <Readout readout={readout()} />}</Show>
       <SettingsDialog sonata={props.sonata} open={settingsOpen()} onOpenChange={openSettings} />
-      <AlertDialog controller={confirm.controller}>
-        <AlertDialogBackdrop />
-        <AlertDialogContent>
-          {(state) => {
-            const question = () => state.payload as Question | undefined
-            return (
-              <>
-                <AlertDialogTitle>{question()?.title}</AlertDialogTitle>
-                <AlertDialogDescription>{question()?.text}</AlertDialogDescription>
-                <div class="answers">
-                  <AlertDialogClose>Cancel</AlertDialogClose>
-                  <AlertDialogClose value="confirm" data-variant="solid" data-agent-confirm={question()?.title}>
-                    {question()?.confirm}
-                  </AlertDialogClose>
-                </div>
-              </>
-            )
-          }}
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   )
 }
