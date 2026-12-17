@@ -46,8 +46,8 @@ Controls that affect the piano go on the Overlay piano. The others go in the top
 | --- | --- |
 | Top bar, left | Logo lockup with the short horizontal line after it |
 | Top bar, right | Icons for Sheets, camera (first or third person), Overlay piano, fullscreen and Settings. Probable, not final |
-| Overlay piano | Transpose, Volume, Sustain, Soundfont, and whether the Sustain key is held or pressed on and off |
-| Settings | Keyboard layout, control keys, background sound, and the rest of what is there now |
+| Overlay piano | Transpose, Volume, Sustain and Soundfont |
+| Settings | Keyboard layout, control keys, whether the Sustain key is held or pressed on and off, background sound, and the rest of what is there now |
 
 ### Behaviour
 
@@ -71,3 +71,18 @@ Controls that affect the piano go on the Overlay piano. The others go in the top
 | Corners of the fill on hover and press | `0.5rem` |
 | Navy shade behind the bar, fading downwards | 60% |
 | Shadow of the logo and icons | 20% |
+
+## Overlay piano
+
+In progress. The design lives in `prototypes/overlay-piano/`, which git ignores, and moves into the app once the owner approves the whole piano.
+
+Settled:
+
+- The glass is the whole bottom of the screen, edge to edge, with one thin line along its top. It has no frame and no rounded corners.
+- The keys are seen from almost straight above, with a little of their fronts showing. A pressed key sinks over its front, and shows more of the sharps beside it.
+- Pressed keys are blush.
+- Sharps taper, end in a rounded nose that catches the light, and have a dark sloping front.
+- Volume is a thumbwheel to the left of the keys. The percentage is printed on the wheel and moves with it. It turns only as far as it is dragged and never jumps to the pointer. Only screen readers get the word "Volume".
+- Sustain is a pad under the wheel, made like the keys. It shows its key.
+
+Still open: Transpose, Soundfont, whether the row of controls above the keys stays, and how a new Volume or Transpose value shows while the piano is hidden.
