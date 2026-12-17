@@ -449,7 +449,7 @@
       border-radius: inherit;
       background: color-mix(in srgb, var(--indigo) 35%, transparent);
       -webkit-backdrop-filter: blur(6px);
-      backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px) url(#sheet-tonemap);
       pointer-events: none;
     }
 

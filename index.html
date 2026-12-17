@@ -10,6 +10,16 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- Soft-clips the scene's highlights behind the sheet glass: darks pass through untouched, brights roll off to a ceiling. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <filter id="sheet-tonemap" color-interpolation-filters="sRGB">
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0 .063 .125 .188 .25 .313 .375 .438 .495 .541 .576 .603 .625 .641 .654 .664 .672" />
+          <feFuncG type="table" tableValues="0 .063 .125 .188 .25 .313 .375 .438 .495 .541 .576 .603 .625 .641 .654 .664 .672" />
+          <feFuncB type="table" tableValues="0 .063 .125 .188 .25 .313 .375 .438 .495 .541 .576 .603 .625 .641 .654 .664 .672" />
+        </feComponentTransfer>
+      </filter>
+    </svg>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
