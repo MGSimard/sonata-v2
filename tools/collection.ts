@@ -33,13 +33,20 @@ export function collection(folder = resolve("collection")): Plugin {
     name: "sonata-collection",
     resolveId: (id) => (id === ID ? RESOLVED : undefined),
     load: (id) => (id === RESOLVED ? `export default ${JSON.stringify(readCollection(folder))}` : undefined),
+    /** A change to a preset is pushed to the open page, which swaps its Presets in place instead of reloading. */
     configureServer(server) {
       server.watcher.add(folder)
       server.watcher.on("all", (_event, path) => {
         if (!resolve(path).startsWith(folder)) return
         const module = server.moduleGraph.getModuleById(RESOLVED)
         if (module) server.moduleGraph.invalidateModule(module)
-        server.ws.send({ type: "full-reload" })
+        try {
+          server.ws.send({ type: "custom", event: "sonata:collection", data: readCollection(folder) })
+        } catch (error) {
+          const { message } = error as Error
+          server.config.logger.error(message, { timestamp: true })
+          server.ws.send({ type: "error", err: { message, stack: "", plugin: "sonata-collection" } })
+        }
       })
     },
   }

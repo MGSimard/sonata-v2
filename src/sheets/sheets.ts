@@ -1,10 +1,20 @@
 import { createSignal, untrack } from "solid-js"
-import presets from "virtual:collection"
+import collection from "virtual:collection"
 import type { Sonata } from "../sonata"
 import { openPopout } from "./popout"
 import { fileNameFor, sheetToJson, type Sheet } from "./sheet"
 
 export type View = "list" | "read"
+
+const [presets, setPresets] = createSignal(collection)
+
+// Saving a preset while the dev server runs swaps the Presets in place, so the game keeps its state.
+if (import.meta.hot) {
+  import.meta.hot.on("sonata:collection", (next: typeof collection) => {
+    document.querySelector("vite-error-overlay")?.remove()
+    setPresets(() => next)
+  })
+}
 
 const BLOCKED = "Your browser blocked the window. Allow popups for this site, then try again."
 
@@ -22,7 +32,7 @@ export function createSheets(sonata: Sonata) {
   const [message, setMessage] = createSignal("")
   const [popout, setPopout] = createSignal<Window | null>(null)
 
-  const find = (id: string | null) => presets.find((sheet) => sheet.id === id) ?? null
+  const find = (id: string | null) => presets().find((sheet) => sheet.id === id) ?? null
 
   const [view, setView] = createSignal<View>(untrack(() => (find(sonata.settings().sheet) ? "read" : "list")))
 

@@ -8,7 +8,7 @@ import { BlurEdges } from "./BlurEdges"
 
 export function SheetList(props: { sheets: Sheets }) {
   const [query, setQuery] = createSignal("")
-  const found = () => searchSheets(props.sheets.presets, query())
+  const found = () => searchSheets(props.sheets.presets(), query())
 
   return (
     <div class="sheet-list">
