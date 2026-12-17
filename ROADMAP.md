@@ -12,6 +12,7 @@
 | Infinite Horizon Scene | Accepted locally, the default and only Scene | [Infinite Horizon](#infinite-horizon) |
 | Interface redesign | Typefaces settled, glass provisional, top bar next | [Interface](docs/interface.md) |
 | More Scenes, a Scene choice and room sound | Direction agreed, details open | [Remaining work](#remaining-work) |
+| Metadata, link previews, icons and manifest | Filed, waiting for the owner to start it | [Issue #8](https://github.com/MGSimard/sonata-v2/issues/8) |
 | Cloudflare Workers | Deferred by the owner | [Deployment](#deployment) |
 
 Issue numbers do not set the order of later work.
@@ -27,7 +28,7 @@ For a local session, run `pnpm dev`. To inspect a production build locally, run 
 The owner accepted the local playing experience and will flag issues during development. The following work is on master through `048d503`. Closing #1 left deployment and some hardware checks outstanding.
 
 - **Startup.** Loading progress, retry, fullscreen and windowed play. Ignore input until ready. Warn about browser shortcuts and provide a windowed alternative.
-- **Playing.** All 88 keys by physical position. At zero Transpose, 1 through M cover C2 to C7. Shift plays available sharps. CTRL or the rebindable backquote reaches Stray notes. Transpose spans −15 to +12. Held notes retain their pitch. Layout detection has a manual fallback.
+- **Playing.** All 88 keys by physical position. At zero Transpose, 1 through M cover C2 to C7. Shift plays the sharp above a key, or the key's own note where there is none. CTRL or the rebindable backquote reaches Stray notes. Transpose spans −15 to +12. Held notes retain their pitch. Layout detection has a manual fallback.
 - **Pedal and volume.** Hold and toggle modes. Losing focus releases physical inputs and preserves toggled or on-screen sustain. The numeric volume control spans 0–200%, defaults to 80% and uses squared gain. The limiter can compress dense chords at high settings.
 - **Audio.** The owner chose Accurate-Salamander 6.3, layer 10, with per-key tuning and gain. Trimmed FLAC samples decode before play, with a smaller phone set. Native Web Audio schedules notes, fades releases and steals the least audible voice. A zero-lookahead AudioWorklet limiter protects the output.
 - **Scene.** Live orbit and zoom, and a first-person view that hides the character. Both keyboards react to physical holds. The optional Overlay piano supports mouse, multitouch, sliding and navigation across the keyboard. Low, Medium and High settings and adaptive resolution control rendering cost.
