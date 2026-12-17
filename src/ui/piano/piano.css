@@ -368,19 +368,18 @@ body:not(:has(.piano)) .floor {
 .wheel [data-slot="slider-track"] { height: calc(100% - var(--band) - var(--rim) * 2); margin: calc(var(--band) / 2 + var(--rim)) 1px; }
 /* A smooth band between the ribs, in the wheel's own colours, with the number on it. */
 .wheel [data-slot="slider-thumb"] {
-  inset: auto 0 calc(var(--part) * 100%) !important;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
   height: var(--band);
-  transform: translateY(50%) !important;
-  translate: none !important;
   background: linear-gradient(color-mix(in oklab, var(--indigo), var(--violet) 32%), color-mix(in oklab, var(--indigo), var(--violet) 12%));
   box-shadow: inset 0 1px 0 rgb(241 213 212 / 0.28), inset 0 -1px 0 rgb(23 20 45 / 0.4), 0 -1px 0 rgb(23 20 45 / 0.8), 0 1px 0 rgb(23 20 45 / 0.8);
   outline: none;
   cursor: inherit;
+  transition: bottom 150ms var(--ease-out-quad);
 }
+.wheel[data-held] [data-slot="slider-thumb"] { transition: none; }
 .wheel [data-slot="slider-thumb"]::before { content: ""; position: absolute; inset: 0; background: rgb(241 213 212 / 0.12); opacity: 0; transition: opacity 150ms var(--ease-out-quad); }
 @media (hover: hover) and (pointer: fine) {
   .wheel:not([data-disabled]):hover [data-slot="slider-thumb"]::before { opacity: 0.6; }
@@ -393,7 +392,7 @@ body:not(:has(.piano)) .floor {
 .wheel [data-slot="slider-control"]:has(:focus-visible) { outline: 1px solid var(--blush); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .wheel, .wheel::after, .wheel [data-slot="slider-thumb"]::before { transition: none; }
+  .wheel, .wheel::after, .wheel [data-slot="slider-thumb"], .wheel [data-slot="slider-thumb"]::before { transition: none; }
 }
 
 /* The pad for Sustain, under the wheel. */
