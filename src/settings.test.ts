@@ -13,7 +13,7 @@ it("restores what was saved", () => {
 })
 
 it("keeps good values and drops damaged or unknown ones", () => {
-  const saved = JSON.stringify({ volume: 0.5, sheetBox: { x: 1 }, sheetColumns: 9, transpose: 99, quality: "ultra", bindings: { sustain: "KeyA" }, old: 1 })
+  const saved = JSON.stringify({ volume: 0.5, sheetBox: { x: 1 }, sheetLayout: "grid", transpose: 99, quality: "ultra", bindings: { sustain: "KeyA" }, old: 1 })
   expect(parseSettings(saved, defaults)).toEqual({ ...defaults, volume: 0.5 })
   expect(parseSettings("not json", defaults)).toEqual(defaults)
   expect(parseSettings("null", defaults)).toEqual(defaults)

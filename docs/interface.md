@@ -116,8 +116,10 @@ Tried for Transpose and not chosen: a second wheel, pads, a lever, a stepper, a 
 Settled:
 
 - The reader is a glass panel the player can move and resize anywhere on the screen. It first opens in the middle.
-- The control for how many columns of notes show side by side is called Pages.
-- Transpose and Pages sit above the notes, because they're set before playing.
+- The reader picks the columns itself. In Auto, the default, it adds a column while the panel is wide enough to keep each one readable, then carries on to the right, turned one column at a time. A thin bar above the notes shows how much is in view, only while some is hidden. One column scrolls down instead. The choice is "Sheet layout" in Settings.
+- Transpose sits above the notes, because it's set before playing.
 - Transpose shows the Sheet's value, and pressing it sets the piano to it. There is no separate Apply button.
 - Close is an icon button with an X.
 - The size of the notes is set in Settings, not in the reader.
+
+Tried for the reader's columns and not chosen: a Pages count from 1 to 4 on the reader, shrinking the notes to fit, a dimmed next column always in view, following the notes played, one column that glides as the player plays, rows of columns stacked downward, and balanced columns that scroll down together.

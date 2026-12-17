@@ -22,14 +22,14 @@ export interface Settings extends PlayingSettings {
   sheetHeight: number | null
   /** Text size of every Sheet, in pixels. */
   sheetText: number
-  /** The Sheet last opened. `sheetColumns` belongs to it and starts over with another. */
+  /** The Sheet last opened. */
   sheet: string | null
-  sheetColumns: number
+  /** As many columns as fit, carrying on to the right, or one column that scrolls down. */
+  sheetLayout: "auto" | "single"
 }
 
 export const MIN_SHEET_TEXT = 10
 export const MAX_SHEET_TEXT = 32
-export const MAX_SHEET_COLUMNS = 4
 
 const STORAGE_KEY = "sonata"
 const QUALITIES: Quality[] = ["low", "medium", "high"]
@@ -47,7 +47,7 @@ export const defaultSettings = (phone: boolean): Settings => ({
   sheetHeight: null,
   sheetText: 16,
   sheet: null,
-  sheetColumns: 1,
+  sheetLayout: "auto",
 })
 
 /** For controls added after a player chose their own keys, when the usual one is taken. */
@@ -96,7 +96,7 @@ const VALID: Record<keyof Settings, (value: unknown) => boolean> = {
   sheetHeight: (value) => value === null || Number.isFinite(value),
   sheetText: (value) => Number.isInteger(value) && within(value, MIN_SHEET_TEXT, MAX_SHEET_TEXT),
   sheet: (value) => value === null || typeof value === "string",
-  sheetColumns: (value) => Number.isInteger(value) && within(value, 1, MAX_SHEET_COLUMNS),
+  sheetLayout: oneOf(["auto", "single"]),
 }
 
 /** Reads saved settings, falling back to the default for anything missing or damaged. */

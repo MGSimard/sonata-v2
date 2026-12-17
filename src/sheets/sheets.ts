@@ -38,8 +38,7 @@ export function createSheets(sonata: Sonata) {
     current: () => find(sonata.settings().sheet),
 
     open(id: string) {
-      const another = id !== sonata.settings().sheet
-      sonata.change(another ? { sheet: id, sheetColumns: 1 } : { sheet: id })
+      sonata.change({ sheet: id })
       go("read")
     },
 

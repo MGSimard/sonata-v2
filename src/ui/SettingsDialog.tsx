@@ -106,6 +106,21 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
             </NumberInput>
           </Field>
 
+          <Field>
+            <FieldLabel>Sheet layout</FieldLabel>
+            <SegmentedControl
+              value={settings().sheetLayout}
+              onValueChange={(layout) => layout && props.sonata.change({ sheetLayout: layout as Settings["sheetLayout"] })}
+            >
+              <SegmentedControlIndicator />
+              <SegmentedControlItem value="auto">Auto columns</SegmentedControlItem>
+              <SegmentedControlItem value="single">One column</SegmentedControlItem>
+            </SegmentedControl>
+            <FieldDescription>
+              Auto adds columns while the panel is wide enough, then carries on to the right. One column scrolls down.
+            </FieldDescription>
+          </Field>
+
           <label class="switch-row">
             Background sound
             <Switch checked={settings().ambience} onCheckedChange={(ambience) => props.sonata.change({ ambience })}>

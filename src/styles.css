@@ -613,7 +613,7 @@
     &[data-matches] {
       opacity: 1;
       box-shadow: none;
-      cursor: default;
+      cursor: pointer;
     }
   }
 
@@ -669,48 +669,32 @@
     white-space: nowrap;
   }
 
-  .sheet-tool {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    white-space: nowrap;
+  /* A quiet bar for where the view sits in the Sheet. */
+  .sheet-where {
+    position: relative;
+    width: 3rem;
+    height: 3px;
+    margin-inline-start: auto;
+    border-radius: 2px;
+    background: rgb(241 213 212 / 0.18);
+
+    span {
+      position: absolute;
+      inset-block: 0;
+      border-radius: inherit;
+      background: rgb(241 213 212 / 0.75);
+      transition: left 200ms var(--ease-out-quad);
+    }
   }
 
-  .sheet-pages {
-    display: inline-flex;
-    gap: 0;
-    width: auto;
-    padding: 0;
-    border: 0;
-    border-radius: 0.5rem;
-    background: none;
-    box-shadow: none;
-
-    [data-slot="segmented-control-item"] {
-      flex: none;
-      height: 2rem;
-      min-width: 2rem;
-      padding: 0;
-      color: inherit;
-      font-weight: 400;
-      opacity: 0.6;
-
-      &[data-checked] {
-        opacity: 1;
-      }
-    }
-
-    [data-slot="segmented-control-indicator"] {
-      border: 0;
-      border-radius: 0.5rem;
-      background: rgb(241 213 212 / 0.12);
-      box-shadow: none;
+  @media (prefers-reduced-motion: reduce) {
+    .sheet-where span {
+      transition: none;
     }
   }
 
   @media (pointer: coarse) {
-    .sheet-btn,
-    .sheet-pages [data-slot="segmented-control-item"] {
+    .sheet-btn {
       height: 2.5rem;
       min-width: 2.5rem;
     }

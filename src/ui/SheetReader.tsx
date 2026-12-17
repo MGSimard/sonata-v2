@@ -1,13 +1,11 @@
 import { Button } from "@ui-sdk/solid/button"
 import { ScrollArea, ScrollAreaContent, ScrollAreaViewport } from "@ui-sdk/solid/scroll-area"
-import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/solid/segmented-control"
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js"
 import copiedIcon from "../../docs/icons/copied.svg?raw"
 import copyIcon from "../../docs/icons/copy.svg?raw"
 import exportIcon from "../../docs/icons/export.svg?raw"
 import popOutIcon from "../../docs/icons/pop-out.svg?raw"
 import youtubeIcon from "../../docs/icons/youtube.svg?raw"
-import { MAX_SHEET_COLUMNS } from "../settings"
 import type { StoredSheet } from "../sheets/sheet"
 import { readLine } from "../sheets/sheet"
 import type { Sheets } from "../sheets/sheets"
@@ -15,7 +13,10 @@ import type { Sonata } from "../sonata"
 import { BlurEdges } from "./BlurEdges"
 import { Tip } from "./Tip"
 
-const PAGES = Array.from({ length: MAX_SHEET_COLUMNS }, (_, i) => String(i + 1))
+const MAX_COLUMNS = 4
+/** Narrowest a column may get, in characters, before Auto stops adding columns. */
+const MIN_COLUMN_CH = 18
+const MAX_COLUMN_CH = 32
 /** Lines of the last page that stay in view on the next one. */
 const KEPT_LINES = 2
 /** How far a wheel turns, in pixels, to move one page. */
@@ -29,25 +30,65 @@ type Props = { sonata: Sonata; sheets: Sheets; sheet: StoredSheet }
 export function SheetReader(props: Props) {
   let notes!: HTMLDivElement
   const settings = () => props.sonata.settings()
-  const pages = () => settings().sheetColumns
+  const single = () => settings().sheetLayout === "single"
+  const [columns, setColumns] = createSignal(1)
+  const [where, setWhere] = createSignal({ first: 0, total: 1 })
   const lines = createMemo(() => props.sheet.notes.split("\n"))
   const matches = () => settings().transpose === props.sheet.transpose
+  // A typical long line rather than the longest, so one stray line wraps instead of narrowing every column.
+  const typicalLine = createMemo(() => {
+    const lengths = lines().map((line) => line.length).sort((a, b) => a - b)
+    return lengths[Math.floor(lengths.length * 0.9)] ?? 0
+  })
+
+  const gapOf = () => parseFloat(getComputedStyle(notes).columnGap) || 0
+  const columnStep = (count = columns()) => (notes.clientWidth + gapOf()) / count
+
+  /** The fewest columns that show the whole Sheet, or as many as the width allows. */
+  function fit(isSingle = single(), typical = typicalLine()) {
+    if (isSingle) {
+      setColumns(1)
+      return track(1, true)
+    }
+    const style = getComputedStyle(notes)
+    const gap = parseFloat(style.columnGap)
+    const narrowest = Math.min(Math.max(typical, MIN_COLUMN_CH), MAX_COLUMN_CH) * parseFloat(style.fontSize) * 0.6
+    const most = Math.max(1, Math.min(MAX_COLUMNS, Math.floor((notes.clientWidth + gap) / (narrowest + gap))))
+    let count = 1
+    for (; count < most; count++) {
+      notes.style.setProperty("--columns", String(count))
+      if (notes.scrollWidth <= notes.clientWidth + 1) break
+    }
+    notes.style.setProperty("--columns", String(count))
+    setColumns(count)
+    track(count, false)
+  }
+
+  function track(count = columns(), isSingle = single()) {
+    if (isSingle) return setWhere({ first: 0, total: 1 })
+    const step = columnStep(count)
+    setWhere({
+      first: Math.round(notes.scrollLeft / step),
+      total: Math.max(count, Math.round((notes.scrollWidth + gapOf()) / step)),
+    })
+  }
 
   function turn(direction: 1 | -1) {
-    const style = getComputedStyle(notes)
-    if (pages() === 1) {
-      notes.scrollTop += direction * Math.max(notes.clientHeight - KEPT_LINES * parseFloat(style.lineHeight), 40)
+    if (single()) {
+      const line = parseFloat(getComputedStyle(notes).lineHeight)
+      notes.scrollTop += direction * Math.max(notes.clientHeight - KEPT_LINES * line, 40)
       return
     }
-    const step = (notes.clientWidth + parseFloat(style.columnGap)) / pages()
+    const step = columnStep()
     notes.scrollLeft = (Math.round(notes.scrollLeft / step) + direction) * step
   }
 
   createEffect(
-    () => [props.sheet.id, pages()],
-    () => {
+    () => [props.sheet.id, settings().sheetText, single(), typicalLine()] as const,
+    ([, , isSingle, typical]) => {
       notes.scrollTop = 0
       notes.scrollLeft = 0
+      fit(isSingle, typical)
     },
   )
 
@@ -55,9 +96,13 @@ export function SheetReader(props: Props) {
     const stopListening = props.sonata.onPlaying((event) => {
       if (event.type === "page") turn(event.direction)
     })
+    const resized = new ResizeObserver(() => fit())
+    resized.observe(notes)
+    const scrolled = () => track()
+    notes.addEventListener("scroll", scrolled, { passive: true })
     let turned = 0
     const wheel = (event: WheelEvent) => {
-      if (pages() === 1 || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
+      if (single() || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
       event.preventDefault()
       const pixels = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaY : event.deltaY * 40
       if (pixels * turned < 0) turned = 0
@@ -69,19 +114,19 @@ export function SheetReader(props: Props) {
     notes.addEventListener("wheel", wheel, { passive: false })
     return () => {
       stopListening()
+      resized.disconnect()
+      notes.removeEventListener("scroll", scrolled)
       notes.removeEventListener("wheel", wheel)
     }
   })
 
   return (
     <div class="sheet-reader">
-      {/* Set before playing, so they come first. */}
+      {/* Set before playing, so it comes first. */}
       <div class="sheet-toolbar">
         <Button
           class="sheet-btn sheet-transpose"
           data-matches={matches() ? "" : undefined}
-          disabled={matches()}
-          focusableWhenDisabled
           aria-label={
             matches()
               ? `Transpose ${signed(props.sheet.transpose)}, set on the piano`
@@ -92,18 +137,12 @@ export function SheetReader(props: Props) {
           <span class="sheet-label">Transpose</span>
           <span class="num">{signed(props.sheet.transpose)}</span>
         </Button>
-        <span class="sheet-tool">
-          <span class="sheet-label" aria-hidden="true">Pages</span>
-          <SegmentedControl
-            class="sheet-pages"
-            aria-label="Pages"
-            value={String(pages())}
-            onValueChange={(value) => value && props.sonata.change({ sheetColumns: Number(value) })}
-          >
-            <SegmentedControlIndicator />
-            <For each={PAGES}>{(count) => <SegmentedControlItem class="num" value={count}>{count}</SegmentedControlItem>}</For>
-          </SegmentedControl>
-        </span>
+        {/* Only while columns run off to the right: how much of the Sheet is in view, and where. */}
+        <Show when={where().total > columns()}>
+          <span class="sheet-where" aria-hidden="true">
+            <span style={{ width: `${(columns() / where().total) * 100}%`, left: `${(where().first / where().total) * 100}%` }} />
+          </span>
+        </Show>
       </div>
 
       <ScrollArea class="sheet-scroll">
@@ -113,8 +152,8 @@ export function SheetReader(props: Props) {
           role="region"
           aria-label={`Notes of ${props.sheet.title}`}
           tabindex="0"
-          data-columns={pages() > 1 ? "" : undefined}
-          style={{ "font-size": `${settings().sheetText / 16}rem`, "--columns": pages() }}
+          data-columns={single() ? undefined : ""}
+          style={{ "font-size": `${settings().sheetText / 16}rem`, "--columns": columns() }}
         >
           <ScrollAreaContent>
             <For each={lines()} keyed={false}>
