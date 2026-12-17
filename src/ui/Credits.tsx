@@ -1,29 +1,54 @@
+import { For } from "solid-js"
+
+type Link = { label: string; href?: string }
+
+const CREDITS: { name: Link; by: Link; licences: Link[]; note: string }[] = [
+  { name: { label: "Grand and Mellow sounds" }, by: { label: "Accurate-Salamander and Noct-Salamander 6.3 by Chisato Yamauchi, based on the Salamander Grand Piano by Alexander Holm" }, licences: [{ label: "CC BY 4.0", href: "https://creativecommons.org/licenses/by/4.0/" }, { label: "CC BY 3.0", href: "https://creativecommons.org/licenses/by/3.0/" }], note: "Shortened, converted and levelled for Sonata." },
+  { name: { label: "Bright sound" }, by: { label: "Steinway B from the Versilian Community Sample Library", href: "https://github.com/sgossner/VCSL" }, licences: [{ label: "CC0 1.0", href: "https://creativecommons.org/publicdomain/zero/1.0/" }], note: "Shortened, converted, levelled and retuned for Sonata." },
+  { name: { label: "Felt sound" }, by: { label: "Fuchs & Möhr Felt Piano by Tom Guder", href: "https://www.polyphone.io/en/soundfonts/pianos/683-fuchs-mohr-felt-piano" }, licences: [{ label: "Public domain" }], note: "Shortened, converted, levelled and retuned for Sonata." },
+  { name: { label: "Manniquin", href: "https://sketchfab.com/3d-models/manniquin-babe04dee6364b3a919abe60ead0724b" }, by: { label: "by Lluc Guardiolaa" }, licences: [{ label: "CC BY-NC 4.0", href: "https://creativecommons.org/licenses/by-nc/4.0/" }], note: "Simplified materials and geometry buffers, posed, lit and animated for Sonata." },
+  { name: { label: "Grand Piano", href: "https://tevy.dev/models/grand-piano" }, by: { label: "by tevy" }, licences: [{ label: "CC0 1.0", href: "https://creativecommons.org/publicdomain/zero/1.0/" }], note: "Fitted and simplified for Sonata, with the stand removed and the keys and sustain pedal animated." },
+]
+
+/** Who made each sound and model, and under what licence. */
 export function Credits() {
   return (
-    <p class="credits">
-      Grand and Mellow sounds: Accurate-Salamander and Noct-Salamander 6.3 by Chisato Yamauchi, based on the Salamander
-      Grand Piano by Alexander Holm. Used under{" "}
-      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> and{" "}
-      <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>. Shortened,
-      converted and levelled for Sonata.
-      <br />
-      Bright sound: Steinway B from the{" "}
-      <a href="https://github.com/sgossner/VCSL" target="_blank" rel="noreferrer">Versilian Community Sample Library</a>,{" "}
-      <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noreferrer">CC0 1.0</a>. Felt
-      sound:{" "}
-      <a href="https://www.polyphone.io/en/soundfonts/pianos/683-fuchs-mohr-felt-piano" target="_blank" rel="noreferrer">
-        Fuchs &amp; Möhr Felt Piano
-      </a>{" "}
-      by Tom Guder, public domain. Both shortened, converted, levelled and retuned for Sonata.
-      <br />
-      <a href="https://sketchfab.com/3d-models/manniquin-babe04dee6364b3a919abe60ead0724b" target="_blank" rel="noreferrer">Manniquin</a>{" "}
-      by Lluc Guardiolaa, licensed under{" "}
-      <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noreferrer">CC BY-NC 4.0</a>.
-      Simplified materials and geometry buffers, posed, lit and animated for Sonata.
-      <br />
-      <a href="https://tevy.dev/models/grand-piano" target="_blank" rel="noreferrer">Grand Piano</a> by tevy,{" "}
-      <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noreferrer">CC0 1.0</a>.
-      Fitted and simplified for Sonata, with the stand removed and the keys and sustain pedal animated.
-    </p>
+    <section class="credits" aria-labelledby="credits-heading">
+      <h3 id="credits-heading">Credits</h3>
+      <dl>
+        <For each={CREDITS}>
+          {(entry) => (
+            <div class="credit">
+              <dt>
+                <Anchor link={entry.name} />
+              </dt>
+              <dd>
+                <p>
+                  <Anchor link={entry.by} />
+                  <For each={entry.licences}>
+                    {(licence, i) => (
+                      <>
+                        {i() === 0 ? ", " : " and "}
+                        <Anchor link={licence} />
+                      </>
+                    )}
+                  </For>
+                  .
+                </p>
+                <p class="credit-note">{entry.note}</p>
+              </dd>
+            </div>
+          )}
+        </For>
+      </dl>
+    </section>
+  )
+}
+
+function Anchor(props: { link: Link }) {
+  return props.link.href ? (
+    <a href={props.link.href} target="_blank" rel="noreferrer">{props.link.label}</a>
+  ) : (
+    <>{props.link.label}</>
   )
 }
