@@ -10,6 +10,10 @@ import { VALLEY } from "./winter-place"
 
 /** How the sky stands: each from 0 to 1. `moon` is its light, `open` how far the aurora has appeared, `active` how far it has broken from quiet arcs into folds and rays. */
 export interface SkyState { moon: number; open: number; active: number }
+/** A wave of brightness that notes send through the aurora: when it set out, where on the piano from 0 to 1 they lie, and its strength. */
+export interface Pulse { start: number; place: number; power: number }
+/** How many waves can run through it at once. */
+export const PULSES = 5
 
 /** Each band: kilometres right of the valley's line, its brightness, how far it wanders, when it appears, and a number that makes it its own. */
 const BANDS = [
@@ -43,7 +47,8 @@ uniform vec4 uBand;
 uniform float uSeed;
 out vec3 P;
 out vec2 N;
-out float along, above, bend;
+uniform vec3 uPulse[${PULSES}];
+out float along, above, bend, lift;
 float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 float noise(float x) { float i = floor(x), f = x - i; return mix(hash(i), hash(i + 1.), f * f * (3. - 2. * f)) * 2. - 1.; }
 // The band's line over the ground: x down the valley, y to the right. Large folds lean over themselves, as real ones do.
@@ -79,6 +84,13 @@ void main() {
   float y = 98. + 5. * noise(u / 45. + uSeed) + above - dot(ground, ground) / 12742.;
   P = vec3(ground.x, y, ground.y);
   along = u;
+  // Each wave comes out of the valley's far end and runs overhead. Low notes favour the bands on the left, high ones those on the right.
+  lift = 0.;
+  for (int i = 0; i < ${PULSES}; i++) {
+    float age = uPulse[i].x, at = 1000. * exp(-.95 * age) - 90., wide = 30. + .42 * abs(at);
+    float off = (u - at) / wide, beside = (uBand.x - mix(-170., 170., uPulse[i].y)) / 170.;
+    lift += uPulse[i].z * exp(-off * off) * (.35 + .65 * exp(-beside * beside)) * smoothstep(0., .9, age) * smoothstep(5., 3., age);
+  }
   vec3 d = normalize(P);
   gl_Position = vec4(d.xz / max(1. + d.y, .2) / ${EDGE}, 0., 1.);
 }`
@@ -87,7 +99,7 @@ const fragmentShader = `
 precision highp float;
 in vec3 P;
 in vec2 N;
-in float along, above, bend;
+in float along, above, bend, lift;
 uniform float uTime, uOpen, uActive;
 uniform vec4 uBand;
 uniform float uSeed;
@@ -108,7 +120,7 @@ void main() {
   fine = mix(fine, .5, smoothstep(.35, 1.1, width));
   float broad = mix(noise(s * .27 - t * .22), .5, smoothstep(1.2, 4., width));
   float ray = mix(1., .40 + 2. * pow(fine * .5 + broad * .5, 2.), .2 + .7 * uActive);
-  float energy = patch_ * ray;
+  float energy = patch_ * ray * (1. + 1.2 * lift) + .18 * lift * ray;
 
   // How high each ray still glows.
   float reach = 10. + 20. * broad * (.3 + .7 * uActive) + 9. * patch_;
@@ -139,7 +151,7 @@ export class Aurora {
   readonly #map: WebGLRenderTarget
   readonly #scene = new Scene()
   readonly #camera = new Camera()
-  readonly #shared = { uTime: { value: 0 }, uOpen: { value: 0 }, uActive: { value: 0 } }
+  readonly #shared = { uTime: { value: 0 }, uOpen: { value: 0 }, uActive: { value: 0 }, uPulse: { value: new Float32Array(PULSES * 3) } }
 
   constructor(size = 2048) {
     this.#map = new WebGLRenderTarget(size, size, { type: HalfFloatType, depthBuffer: false, samples: 4, generateMipmaps: true, minFilter: LinearMipmapLinearFilter })
@@ -168,10 +180,12 @@ export class Aurora {
     return this.#map.texture
   }
 
-  draw(renderer: WebGLRenderer, time: number, { open, active }: SkyState) {
+  draw(renderer: WebGLRenderer, time: number, { open, active }: SkyState, pulses: Pulse[] = []) {
     this.#shared.uTime.value = time
     this.#shared.uOpen.value = open
     this.#shared.uActive.value = active
+    this.#shared.uPulse.value.fill(0)
+    pulses.forEach(({ start, place, power }, i) => this.#shared.uPulse.value.set([time - start, place, power], i * 3))
     const before = renderer.getRenderTarget()
     renderer.setRenderTarget(this.#map)
     renderer.setClearColor(0, 0)

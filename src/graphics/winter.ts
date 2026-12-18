@@ -3,7 +3,7 @@ import {
   PointLight, Scene, Vector3, WebGLCubeRenderTarget, WebGLRenderTarget, WebGLRenderer,
 } from "three"
 import type { Moment } from "../audio/ambience"
-import { AURORA_GLSL, Aurora, type SkyState } from "./aurora"
+import { AURORA_GLSL, Aurora, type Pulse, type SkyState } from "./aurora"
 import { addAtmosphere, type FigureLook } from "./atmosphere"
 import type { GlareLook } from "./glare"
 import { Glare } from "./glare"
@@ -22,6 +22,7 @@ import { Shadows } from "./shadows"
 import { snowfall } from "./snowfall"
 import { snowfield } from "./snowfield"
 import { fitLens, noiseTexture, type Point, type SceneView } from "./view"
+import { WinterMusic } from "./winter-music"
 import { AIR, KEY, LAMP, NIGHT } from "./winter-place"
 
 type Uniforms = Record<string, { value: any }>
@@ -101,8 +102,11 @@ export class WinterView implements SceneView {
   #ahead = new Vector3()
   #sky = new NightSky()
   #aurora?: Aurora
-  /** The moon and the aurora. */
-  night: SkyState = { moon: 1, open: 0, active: 0 }
+  #fall = { value: 0 }
+  /** What the playing does to the night. */
+  music = new WinterMusic()
+  /** Holds the moon and the aurora as given, whatever is played. For the test pages. */
+  night?: SkyState
   #lit = ""
   #lantern = new Group()
 
@@ -125,7 +129,7 @@ export class WinterView implements SceneView {
     const ground = this.#ground = snowfield(noise, this.#mirror.texture, shadow, quality)
     // The ice looks the aurora up as the sky does.
     Object.assign(uniformsOf(ground), { uAurora: sky.uniforms.uAurora, uAuroraOn: sky.uniforms.uAuroraOn })
-    this.#snow = snowfall(quality, this.#shared.uTime)
+    this.#snow = snowfall(quality, this.#fall)
     const compare = import.meta.env.DEV && useBlender
     const parts = [this.#ground]
     const original = grove || compare ? null : pines(noise, quality)
@@ -212,6 +216,9 @@ export class WinterView implements SceneView {
       this.#scene.add(instrument)
       casting.piano = [instrument]
       shade()
+      // Built and drawn once now, so its first appearance doesn't stall the picture.
+      this.#aurora = new Aurora(quality === "low" ? 1024 : 2048)
+      this.#aurora.draw(renderer, 0, { moon: 0, open: 1, active: 1 })
     })()
     seatedMannequin().then(({ figure: player, animate }) => {
       player.traverse(part => {
@@ -226,8 +233,13 @@ export class WinterView implements SceneView {
     })
   }
 
-  press() {}
-  release() {}
+  press(id: number, place: number, time: number) {
+    this.music.press(id, place, time)
+  }
+
+  release(id: number, time: number) {
+    this.music.release(id, time)
+  }
 
   resize(width: number, height: number) {
     this.#renderer.setSize(width, height, false)
@@ -255,19 +267,21 @@ export class WinterView implements SceneView {
     this.#camera.lookAt(...target)
     // The lens spans only the visible share of the canvas.
     uniformsOf(this.#snow).uPixels!.value = this.#renderer.domElement.height * this.#visible / (2 * Math.tan(this.#camera.fov * Math.PI / 360))
-    this.#lightSky(time, this.night)
+    const night = this.music.update(time)
+    this.#fall.value = night.fall
+    this.#lightSky(time, this.night ?? night, this.night ? [] : night.pulses)
     this.#reflect()
     this.#glare.render(this.#renderer, this.#scene, this.#camera)
   }
 
-  #lightSky(time: number, night: SkyState) {
+  #lightSky(time: number, night: SkyState, pulses: Pulse[]) {
     const sky = this.#sky.uniforms, { moon, open, active } = night
     const programs = this.#renderer.info.programs as unknown as { program: WebGLProgram }[]
     // Moonlight holds still, so it only needs setting again for a new material.
     const lit = open > 0 ? "" : `${moon} ${programs.length}`
     if (lit && lit === this.#lit) return
     this.#lit = lit
-    if (open > 0) (this.#aurora ??= new Aurora()).draw(this.#renderer, time, night)
+    if (open > 0) this.#aurora!.draw(this.#renderer, time, night, pulses)
     sky.uMoon.value = moon
     sky.uAuroraOn.value = open > 0 ? 1 : 0
     uniformsOf(this.#ground).uAwake!.value = open
