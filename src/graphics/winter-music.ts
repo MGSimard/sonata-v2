@@ -50,6 +50,10 @@ export class WinterMusic {
     this.#wait = wait
   }
 
+  get hushed() {
+    return this.#began !== undefined && this.#last < this.#began + HUSH
+  }
+
   press(id: number, place: number, time: number) {
     this.#held.add(id)
     this.#recent = [...this.#recent.filter(t => time - t < 2), time]

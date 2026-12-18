@@ -1,5 +1,6 @@
 import { hear, type Ears } from "./hearing"
 import { bubble, openSpace, pink, rustle } from "./textures"
+import { WinterAir } from "./winter-air"
 
 // The air and water of Infinite Horizon. Two rules come from the piano: nothing here holds a pitch
 // of its own, because it would clash with some keys, and nothing may cover a soft note. The only
@@ -7,6 +8,7 @@ import { bubble, openSpace, pink, rustle } from "./textures"
 
 /** Something that happened in the Scene. Places are in metres, on the water. */
 export type Moment =
+  | { kind: "winter"; calm: boolean }
   | { kind: "fuse" } | { kind: "wake" } | { kind: "dawn" }
   | (Place & { kind: "surface" })
   | (Place & { kind: "leave" })
@@ -45,6 +47,7 @@ const smooth = (a: number, b: number, x: number) => {
 interface Sound { at: number; rate: number; gain: number; pan?: number; dark?: number }
 
 export class Ambience {
+  readonly winter: WinterAir
   #context: BaseAudioContext
   #out: GainNode
   /** The player's own switch. */
@@ -94,6 +97,7 @@ export class Ambience {
     }
 
     this.#pink = pink(context, 13)
+    this.winter = new WinterAir(context, output, this.#pink)
     // Low bubbles swell into being; a drop's bubble rings at once, higher, and closes faster.
     this.#glug = bubble(context, { pitch: 340, decay: 0.055, rise: 0.16, attack: 0.016 })
     this.#drop = bubble(context, { pitch: 1000, decay: 0.03, rise: 0.12, attack: 0.0015 })
@@ -158,6 +162,7 @@ export class Ambience {
 
   /** Where the player's eye is now. */
   move(ears: Ears) {
+    this.winter.ears = ears
     this.#ears = ears
   }
 
@@ -174,6 +179,7 @@ export class Ambience {
 
   /** Schedules what comes next. Runs a few times a second. */
   update() {
+    this.winter.update(this.#context.currentTime - this.#lastNote < 2.5)
     if (!this.#switch.on) return
     const now = this.#context.currentTime, until = now + AHEAD
     const { y } = this.#ears
@@ -283,6 +289,10 @@ export class Ambience {
   // ----- What the music sets loose ----------------------------------------------
 
   handle(moment: Moment) {
+    if (moment.kind === "winter") {
+      this.winter.calm = moment.calm
+      return
+    }
     if (!this.#started) return
     if (moment.kind === "wake" || moment.kind === "dawn") this.#night = moment.kind === "wake"
     if (!this.#switch.on) return

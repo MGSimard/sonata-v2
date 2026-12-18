@@ -118,6 +118,7 @@ export class WinterView implements SceneView {
   #fall = { value: 0 }
   /** What the playing does to the night. */
   music = new WinterMusic()
+  #calm?: boolean
   /** Holds the moon and the aurora as given, whatever is played. For the test pages. */
   night?: SkyState
   #lit = ""
@@ -253,6 +254,11 @@ export class WinterView implements SceneView {
     // The lens spans only the visible share of the canvas.
     uniformsOf(this.#snow).uPixels!.value = this.#renderer.domElement.height * this.#visible / (2 * Math.tan(this.#camera.fov * Math.PI / 360))
     const night = this.music.update(time)
+    const calm = !this.music.hushed && night.moon > .95
+    if (calm !== this.#calm) {
+      this.#calm = calm
+      this.onMoment({ kind: "winter", calm })
+    }
     this.#fall.value = night.fall
     this.#lightSky(time, this.night ?? night, this.night ? [] : night.pulses)
     this.#reflect()

@@ -29,9 +29,11 @@ export function createSonata() {
   const graphics = new Graphics(container, current.quality, current.scene)
 
   const ambience = audio.ambience()
-  // The ambience is Infinite Horizon's own. The winter Scene has none yet.
-  const hearsAmbience = () => current.ambience && current.scene === "horizon"
-  ambience.setOn(hearsAmbience())
+  function setAmbience() {
+    ambience.setOn(current.ambience && current.scene === "horizon")
+    ambience.winter.setOn(current.ambience && current.scene === "winter")
+  }
+  setAmbience()
   ambience.move(graphics.ears())
   graphics.onMove = (ears) => ambience.move(ears)
   graphics.onMoment = (moment) => ambience.handle(moment)
@@ -71,7 +73,7 @@ export function createSonata() {
     current = { ...current, ...update }
     engine.configure(update satisfies Partial<PlayingSettings>)
     if (current.volume !== before.volume) audio.setVolume(current.volume)
-    if (current.ambience !== before.ambience || current.scene !== before.scene) ambience.setOn(hearsAmbience())
+    if (current.ambience !== before.ambience || current.scene !== before.scene) setAmbience()
     if (current.quality !== before.quality || current.scene !== before.scene) {
       setSceneLoading(true)
       setSceneFailed(false)
@@ -187,6 +189,7 @@ export function createSonata() {
 
   return {
     container, phone, settings, stage, progress, sustain, fullscreen, firstPerson, sceneFailed, sceneLoading, keyNames, readout,
+    audition: import.meta.env.DEV ? ambience.winter.audition.bind(ambience.winter) : undefined,
     detectsLayout: () => detected() !== null,
     canFullscreen: canFullscreen(),
     begin, load, play, change, chooseSoundfont, switchingTo, switchFailed,
