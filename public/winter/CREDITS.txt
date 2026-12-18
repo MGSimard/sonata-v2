@@ -1,0 +1,2 @@
+The rocks are based on Namaqualand Boulder 03, 04 and 05, and Rock 09, from Poly Haven (https://polyhaven.com), released under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+Simplified and recoloured, with snow modelled on top, by tools/blender/rock.py.

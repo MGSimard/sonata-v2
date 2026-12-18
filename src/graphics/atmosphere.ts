@@ -40,10 +40,20 @@ const VARNISH = `
   gl_FragColor.rgb += vec3(1., .46, .32) * back * graze * (.15 + 1.8 * into * into * into);
 }`
 
-/** Adds the shared atmosphere to one of Three's own lit materials. */
-export function addAtmosphere(material: Material, reflections: Reflections) {
+/** How a Scene wraps the figure: GLSL with atmosphere() and surroundings(), and a varnish block that adds to gl_FragColor. */
+export interface FigureLook {
+  glsl: string
+  varnish: string
+  uniforms: Record<string, { value: unknown }>
+}
+
+export const horizonFigure = (reflections: Reflections): FigureLook =>
+  ({ glsl: `${ATMOSPHERE} ${SURROUNDINGS}`, varnish: VARNISH, uniforms: reflections.uniforms })
+
+/** Adds the Scene's atmosphere to one of Three's own lit materials. */
+export function addAtmosphere(material: Material, look: FigureLook) {
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, reflections.uniforms)
+    Object.assign(shader.uniforms, look.uniforms)
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vFromEye;")
       // The view matrix is a rigid transform, so its transpose turns the offset back to world space.
@@ -51,8 +61,8 @@ export function addAtmosphere(material: Material, reflections: Reflections) {
     shader.fragmentShader = shader.fragmentShader
       // Deepen the grain, so it still reads as wood in the shade.
       .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = 1.5 * pow(diffuseColor.rgb, vec3(1.35));")
-      .replace("#include <common>", `#include <common>\nvarying vec3 vFromEye;${ATMOSPHERE} ${SURROUNDINGS}`)
+      .replace("#include <common>", `#include <common>\nvarying vec3 vFromEye;${look.glsl}`)
       // Encode here: Three would leave the reflection target linear, unlike the sky it is blended with.
-      .replace("#include <colorspace_fragment>", `${VARNISH}\ngl_FragColor = sRGBTransferOETF(gl_FragColor);\ngl_FragColor.rgb = atmosphere(gl_FragColor.rgb, vFromEye);\n// Like the piano, stay clear of the haze around the sun, except in the mirror.\nif (cameraPosition.y > 0.) gl_FragColor.a = .2;`)
+      .replace("#include <colorspace_fragment>", `${look.varnish}\ngl_FragColor = sRGBTransferOETF(gl_FragColor);\ngl_FragColor.rgb = atmosphere(gl_FragColor.rgb, vFromEye);\n// Like the piano, stay clear of the haze around the sun, except in the mirror.\nif (cameraPosition.y > 0.) gl_FragColor.a = .2;`)
   }
 }

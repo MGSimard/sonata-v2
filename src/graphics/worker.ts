@@ -5,7 +5,8 @@ import type { FromWorker, ToWorker } from "./protocol"
 import { PerformanceMotion } from "./motion"
 import { AutoResolution } from "./resolution"
 import { buildScene } from "./scene"
-import { View } from "./view"
+import { View, type SceneView } from "./view"
+import { WinterView } from "./winter"
 
 const ORIGIN = performance.now()
 /** Seconds on this worker's clock, from epoch milliseconds. Small numbers keep GPU precision. */
@@ -15,10 +16,10 @@ const send = (message: FromWorker) => postMessage(message)
 const slowest1Percent = (values: number[]) =>
   [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) * 0.99)] ?? 0
 
-function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<ToWorker, { type: "init" }>) {
-  const scene = buildScene(quality)
-  const view = new View(canvas, scene, quality)
-  view.conductor.onMoment = (moment) => send({ type: "moment", moment })
+function run({ canvas, quality, scene: id, camera: firstCamera, size: firstSize }: Extract<ToWorker, { type: "init" }>) {
+  const scene = buildScene(quality, id)
+  const view: SceneView = id === "winter" ? new WinterView(canvas, scene, quality) : new View(canvas, scene, quality)
+  view.onMoment = (moment) => send({ type: "moment", moment })
   const gpu = new GpuTimer(view.gl)
   const resolution = new AutoResolution()
   let size = firstSize
@@ -42,8 +43,7 @@ function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<
     const place = (note - LOWEST_NOTE) / (HIGHEST_NOTE - LOWEST_NOTE)
     held.add(id)
     motion.play(time)
-    view.ripple(place, time)
-    view.conductor.press(id, place, time)
+    view.press(id, place, time)
     setPress(note, true, time)
     energy = Math.min(1, energy + 0.1)
   }
@@ -51,7 +51,7 @@ function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<
   function stop(id: number, note: number, lifted: boolean, time: number) {
     if (!held.delete(id)) return
     if (!held.size) motion.release(time)
-    view.conductor.release(id, time)
+    view.release(id, time)
     if (lifted) setPress(note, false, time)
   }
 

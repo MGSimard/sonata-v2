@@ -2,6 +2,9 @@ import type { Moment } from "../audio/ambience"
 
 export type Quality = "low" | "medium" | "high"
 
+export const SCENE_IDS = ["horizon", "winter"] as const
+export type SceneId = (typeof SCENE_IDS)[number]
+
 /** Where the camera sits: angles in radians and distance in metres around the piano. */
 export interface CameraPlace {
   yaw: number
@@ -22,7 +25,7 @@ export interface ViewSize {
 
 /** Times are milliseconds since the Unix epoch, because a worker's clock starts later than the page's. */
 export type ToWorker =
-  | { type: "init"; canvas: OffscreenCanvas; quality: Quality; size: ViewSize; camera: CameraPlace }
+  | { type: "init"; canvas: OffscreenCanvas; quality: Quality; scene: SceneId; size: ViewSize; camera: CameraPlace }
   | { type: "start"; id: number; note: number; time: number }
   | { type: "sustain"; on: boolean; time: number }
   | { type: "stop"; id: number; note: number; lifted: boolean; time: number }

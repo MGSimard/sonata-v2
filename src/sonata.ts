@@ -26,10 +26,12 @@ export function createSonata() {
   const audio = new Audio(phone ? "small" : "full", current.volume)
   const container = document.createElement("div")
   container.className = "scene"
-  const graphics = new Graphics(container, current.quality)
+  const graphics = new Graphics(container, current.quality, current.scene)
 
   const ambience = audio.ambience()
-  ambience.setOn(current.ambience)
+  // The ambience is Infinite Horizon's own. The winter Scene has none yet.
+  const hearsAmbience = () => current.ambience && current.scene === "horizon"
+  ambience.setOn(hearsAmbience())
   ambience.move(graphics.ears())
   graphics.onMove = (ears) => ambience.move(ears)
   graphics.onMoment = (moment) => ambience.handle(moment)
@@ -69,11 +71,12 @@ export function createSonata() {
     current = { ...current, ...update }
     engine.configure(update satisfies Partial<PlayingSettings>)
     if (current.volume !== before.volume) audio.setVolume(current.volume)
-    if (current.ambience !== before.ambience) ambience.setOn(current.ambience)
-    if (current.quality !== before.quality) {
+    if (current.ambience !== before.ambience || current.scene !== before.scene) ambience.setOn(hearsAmbience())
+    if (current.quality !== before.quality || current.scene !== before.scene) {
       setSceneLoading(true)
       setSceneFailed(false)
       graphics.setQuality(current.quality)
+      graphics.setScene(current.scene)
     }
     if (current.readout !== before.readout) measure(current.readout)
     setSettings(current)

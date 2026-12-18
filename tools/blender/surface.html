@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Winter Clearing · Spruce</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #0b0e15; color: #dae0eb; font: 14px system-ui }
+  main,nav { width: min(100%, calc((100vh - 70px) * 4 / 3)); margin: auto }
+  main { position: relative }
+  canvas { display: block; width: 100%; touch-action: none; cursor: grab }
+  canvas:active { cursor: grabbing }
+  footer { position: absolute; inset: auto 0 2%; display: flex; justify-content: space-around; pointer-events: none; color: #bcc7da }
+  nav { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 12px 0 }
+  button { background: #1a202d; border: 1px solid #30394a; border-radius: 6px; padding: 7px 12px; color: inherit; font: inherit; cursor: pointer }
+  button[aria-pressed=true] { background: #d9e1f1; color: #182031 }
+  span { margin-left: auto; color: #a2adbf }
+</style>
+<main>
+  <canvas width="1920" height="1440" aria-label="Snow-covered spruce layouts"></canvas>
+  <footer><b>A</b><b>B</b></footer>
+</main>
+<nav>
+  <button id="front">Front</button>
+  <button id="turn">Three-quarter</button>
+  <button id="detail">Lower branches</button>
+  <button id="base">Trunk</button>
+  <button id="night" aria-pressed="false">Winter light</button>
+  <span>Drag to rotate</span>
+</nav>
+<script type="module" src="./surface.ts"></script>
+</html>

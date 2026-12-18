@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Winter Clearing · Clearing</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0f18; color: #f3ccab; font: 14px/1.4 system-ui, sans-serif }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none }
+  nav { position: fixed; left: 16px; top: 16px; display: flex; flex-wrap: wrap; gap: 8px }
+  nav > * { padding: 8px 12px; border: 0; border-radius: 6px; background: #1c2b41; color: inherit; font: inherit; text-decoration: none; cursor: pointer }
+  [aria-current], [aria-pressed=true] { background: #da8445; color: #0e1724 }
+</style>
+<canvas aria-label="Winter Clearing ice, drag to orbit and scroll to zoom"></canvas>
+<nav>
+  <a href="?ice=ring">Round</a><a href="?ice=channel">Channel</a>
+  <button data-view="open">Opening</button><button data-view="low">Low</button><button data-view="above">Overhead</button><button data-view="near">Close</button> <button data-view="rockleft">Rocks 1</button><button data-view="rockright">Rocks 2</button> <button data-view="lantern">Lantern</button><button data-view="post">Lantern and post</button>
+</nav>
+<script type="module" src="./ice.ts"></script>
+</html>

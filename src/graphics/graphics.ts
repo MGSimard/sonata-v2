@@ -1,8 +1,8 @@
 import type { PlayingEvent } from "../engine/engine"
 import type { Moment } from "../audio/ambience"
 import type { Ears } from "../audio/hearing"
-import { START_CAMERA, enterFirstPerson, firstPersonView, followPointers, orbitView } from "./camera"
-import type { CameraPlace, FromWorker, GraphicsReadout, Quality, ToWorker } from "./protocol"
+import { enterFirstPerson, firstPersonView, followPointers, orbitView, startCamera } from "./camera"
+import type { CameraPlace, FromWorker, GraphicsReadout, Quality, SceneId, ToWorker } from "./protocol"
 import GraphicsWorker from "./worker?worker"
 
 /** Sharpness limit per quality, in device pixels per CSS pixel. */
@@ -22,7 +22,8 @@ export class Graphics {
 
   #container: HTMLElement
   #quality: Quality
-  #camera = START_CAMERA
+  #scene: SceneId
+  #camera: CameraPlace
   #measuring = false
   #covered = 0
   // Replay physical holds with their original timestamps when quality replaces the worker.
@@ -32,9 +33,11 @@ export class Graphics {
   #canvas: HTMLCanvasElement | undefined
   #stopFollowing: (() => void) | undefined
 
-  constructor(container: HTMLElement, quality: Quality) {
+  constructor(container: HTMLElement, quality: Quality, scene: SceneId) {
     this.#container = container
     this.#quality = quality
+    this.#scene = scene
+    this.#camera = startCamera(scene)
     addEventListener("resize", () => this.#post({ type: "size", size: this.#size() }))
   }
 
@@ -57,7 +60,7 @@ export class Graphics {
     }
     this.#post(
       {
-        type: "init", canvas: offscreen, quality: this.#quality, camera: this.#camera, size: this.#size(),
+        type: "init", canvas: offscreen, quality: this.#quality, scene: this.#scene, camera: this.#camera, size: this.#size(),
       },
       [offscreen],
     )
@@ -89,6 +92,15 @@ export class Graphics {
     this.start()
   }
 
+  setScene(scene: SceneId) {
+    if (scene === this.#scene) return
+    this.#scene = scene
+    this.#camera = startCamera(scene)
+    this.onMove(this.ears())
+    this.onCamera(this.#camera)
+    this.start()
+  }
+
   ears(): Ears {
     const { eye, target } = this.#camera.firstPerson ? firstPersonView(this.#camera) : orbitView(this.#camera)
     return { x: eye[0], y: eye[1], z: eye[2], yaw: Math.atan2(target[0] - eye[0], eye[2] - target[2]) }
@@ -106,7 +118,7 @@ export class Graphics {
   }
 
   setFirstPerson(firstPerson: boolean) {
-    this.#moveCamera((camera) => (firstPerson ? enterFirstPerson(camera) : START_CAMERA))
+    this.#moveCamera((camera) => (firstPerson ? enterFirstPerson(camera) : startCamera(this.#scene)))
   }
 
   #end() {

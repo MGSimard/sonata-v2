@@ -5,12 +5,57 @@ The owner's direction for the second Scene, and what was chosen along the way. W
 - **Chosen:** a forest clearing in falling snow, at night. It is the Scene the roadmap requires, and the opposite of Infinite Horizon: cold, enclosed and quiet where Horizon is warm, open and bright.
 - **Nothing is approved yet.** Everything below is a starting point for the first concepts.
 
+## What the owner chose
+
+- **Follow the concept sheet,** `05-concept-sheet.png`. Where an earlier choice disagrees with it, the sheet wins: this replaced the frozen creek, the full moon and a teal-only aurora.
+- **A round clearing** ringed by narrow, snow-laden spruces, with the piano at its heart and about eight low classic lanterns in a loose ring around it. Snow-capped rocks and mounds gather toward the trees. Wet ground in front of the piano mirrors its gold.
+- **The opening view is the sheet's keyframe:** low, the piano side-on with the player on the left, and the sky filling most of the picture.
+- **Its palette:** `#0e1724` `#1c2b41` `#384766` `#7d7f9d` for the night, `#f3ccab` and `#da8445` for the warm light.
+- **No moon.** Before the awakening the sky holds only stars and the snowfall.
+- **The music moves through the sheet's four states:** calm, build, peak and resolution.
+- **The large moment follows the sheet's sequence:** snowfall, hush, the aurora opens, full resonance, with a ribbon spiralling up from the piano. At its peak the aurora and the ribbon take the sheet's pink and magenta as well as teal and gold.
+- **A hush, not a burst.** Horizon's night arrives fast, as a front with a ragged glowing edge. Here the world goes still and quiet first, and the falling snow stops in mid-air. The aurora is the exhale.
+
+## The references
+
+Four concepts from the owner, in `assets/winter-clearing/`.
+
+- **`01-golden-ribbon.png`, the strongest.** A clearing ringed by snow-laden pines, with layered snowy hills behind. Teal aurora curtains hang down the sky, and a golden ribbon spirals up from the piano into them. The piano glows gold from within and lights the snow around it. Small lanterns on posts stand in a loose ring. Golden flakes and sparks drift everywhere, and a patch of meltwater in front of the piano reflects the gold.
+- **`02-mannequin-moon.png`.** Our wooden mannequin at the grand. A full moon, an aurora in green, teal and violet, and a stream of blue-white sparks rising from the piano like a galaxy. A lantern hangs from an old tree in the foreground, more lanterns sit on the snow around the piano, and gold light glows on the strings. A frozen pond in front reflects the lanterns.
+- **`03-ice-ring.png`.** A glacier landscape and a glowing ring of ice under the piano. Its floating note glyphs and ice crystals do not belong: the owner rejected crystals for Horizon, and glyphs are the generic version of the idea.
+- **`04-violet-crescent.png`.** A lavender snowfield, with a great crescent of light sweeping around the piano and another ribbon arcing in from the side.
+
+What they share:
+
+- **Warm against cold.** The gold of the piano and lanterns against a blue night.
+- **The aurora** is in every one.
+- **A ribbon of light** leaving the piano for the sky.
+- **Lanterns around the piano**, not one.
+- **A small patch of ice or water in front**, reflecting the warm light. It is a pond, not Horizon's endless mirror.
+
+## The concept sheet
+
+`05-concept-sheet.png` gathers the Scene on one page, and is now what the Scene follows.
+
+What to take from it:
+
+- **Its keyframe is `01-golden-ribbon.png`**, which confirms the foundation.
+- **The music has four states:** calm (snowfall, no aurora), build (gold motes rising around the piano), peak (aurora) and resolution (the aurora gone and a faint glow low on the horizon).
+- **The large moment has four steps:** snowfall, hush, the aurora opens, full resonance. A ribbon spirals up from the piano into the aurora. This is the hush the owner chose.
+- **Camera shots worth keeping in mind:** low angle, medium, wide and overhead.
+- **Details:** a classic lantern with a domed cap, snow-laden spruce boughs, gold streaks of light on wet ice, snow-capped rocks, bare twigs holding snow, and soft out-of-focus flakes.
+- **Props:** the piano, a lantern, snow-capped rocks, a bare shrub, and a narrow spruce under heavy snow.
+- **Palette**, sampled from its swatches: `#0e1724` `#1c2b41` `#384766` `#7d7f9d` for the night, then `#f3ccab` and `#da8445` for the warm light. Darker and more muted than the first blockout.
+- **Layers, back to front:** sky and aurora, tree line, snow particles, ground and ice, light bloom.
+
+The owner then chose to follow it over the creek, the moon and the teal-only aurora.
+
 ## Starting point
 
-- **The place.** A small clearing ringed by tall pines, deep snow, the piano on a slight rise. The trees close the world in. There is no mirror and no horizon.
-- **Light.** A cold blue night with one warm source near the piano, such as a lantern. Snowflakes are lit only where they pass through its glow.
+- **The place.** A round clearing ringed by tall spruces, with steep forested hills behind.
+- **Light.** A dark navy night lit warm by a ring of lanterns and by the piano itself. Snowflakes turn gold only where they pass through that light.
 - **The notes.** Snowflakes near the piano catch the light and hang in the air while the key is held, so a Stem's length still shows the hold. Frost spreads where a note settles.
-- **The large moment.** After a long passage the snow stops falling, then rises, and an aurora opens over the treetops. It is rare and the build-up stays invisible.
+- **The large moment.** The awakening above. It is rare and the build-up stays invisible. The snow stopping and rising may still belong in it.
 - **Ambient audio.** The hush of snow, which absorbs sound, with distant creaking pines and an occasional clump falling from a branch. The same restraint as Horizon: no howling wind.
 
 ## Carried over from Infinite Horizon

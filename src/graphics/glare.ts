@@ -7,7 +7,6 @@ import { LIGHT, SUN } from "./atmosphere"
 const LEVELS = 7
 /** Height of the sharpest glare level. Fixed, so the glow keeps its size at every resolution. */
 const TALLEST = 540
-const SUN_DIRECTION = new Vector3(...SUN)
 
 const vertexShader = `
 precision highp float;
@@ -76,14 +75,14 @@ void main() {
 const COMPOSITE = `${HEAD}
 uniform sampler2D glow, shafts, core;
 uniform vec3 sun;
-uniform float aspect;
+uniform float aspect, squint, rayStrength, streakStrength;
 void main() {
   // How much of the disc is uncovered right now, from its own blurred surroundings.
   float shining = sun.z * clamp(dot(texture(core, sun.xy).rgb, vec3(.3333)) / 1.5, 0., 1.);
   vec4 drawn = texture(source, uv);
   vec3 c = toLight(drawn.rgb);
   // Eyes narrow against the sun, so its surroundings sink and it reads as brighter.
-  c *= mix(1., .80, shining);
+  c *= mix(1., squint, shining);
   // Alpha marks objects. Wrap them in more light than the sky, which is already near white by
   // the sun, so outlines dissolve without swelling the sun itself.
   // The ceiling keeps a figure darker than the light behind it, however close it is to the sun.
@@ -91,10 +90,10 @@ void main() {
   vec3 wrap = bloom * 3.2;
   c += mix(bloom, wrap / (1. + wrap * 1.9), drawn.a);
   vec3 rays = texture(shafts, uv).rgb * 5. * sun.z;
-  c += rays / (1. + rays * .8) * vec3(.95,.50,.52) * .085;
+  c += rays / (1. + rays * .8) * vec3(.95,.50,.52) * rayStrength;
   vec2 d = (uv - sun.xy) * vec2(aspect, 1.);
   float streak = exp(-abs(d.y) * 330.) * .55 + exp(-abs(d.y) * 65.) * .13;
-  c += mix(vec3(1.,.72,.76), vec3(.48,.50,1.), smoothstep(.05,.7,abs(d.x))) * streak * shining / (1. + d.x * d.x * 9.);
+  c += mix(vec3(1.,.72,.76), vec3(.48,.50,1.), smoothstep(.05,.7,abs(d.x))) * streak * streakStrength * shining / (1. + d.x * d.x * 9.);
   // Leave the painting alone and roll only the brightest light off toward white.
   const float knee = .78;
   vec3 over = max(c - knee, 0.) / (1. - knee);
@@ -103,11 +102,27 @@ void main() {
   color = vec4(toDisplay(c) + grain / 255., 1.);
 }`
 
-// From the sharpest halo to the widest veil: white-hot, then ember, then rose and violet.
-const TINTS: [number, number, number][] = [
-  [.100, .088, .078], [.140, .100, .076], [.125, .074, .050], [.085, .044, .031],
-  [.055, .026, .028], [.034, .0155, .027], [.021, .0120, .031],
-]
+/** The one light a Scene's glare centres on, and how its glow is tinted from the sharpest halo to the widest veil. */
+export interface GlareLook {
+  direction: readonly [number, number, number]
+  tints: [number, number, number][]
+  /** How far the surroundings sink when looking into the light. 1 leaves them. */
+  squint: number
+  rays: number
+  streak: number
+}
+
+// White-hot, then ember, then rose and violet.
+export const HORIZON_GLARE: GlareLook = {
+  direction: SUN,
+  tints: [
+    [.100, .088, .078], [.140, .100, .076], [.125, .074, .050], [.085, .044, .031],
+    [.055, .026, .028], [.034, .0155, .027], [.021, .0120, .031],
+  ],
+  squint: .80,
+  rays: .085,
+  streak: 1,
+}
 
 /** Draws a scene in high dynamic range and lets its brightest light spill over whatever stands in front of it. */
 export class Glare {
@@ -124,9 +139,17 @@ export class Glare {
   #shrink = pass(DOWN, { texel: new Vector2() })
   #grow = pass(UP, { wide: null, texel: new Vector2(), tint: new Vector3(), wideTint: new Vector3() })
   #march = pass(SHAFTS, { sun: new Vector2(), aspect: 1 })
-  #composite = pass(COMPOSITE, { glow: null, shafts: null, core: null, sun: this.#sun, aspect: 1 })
+  #composite = pass(COMPOSITE, { glow: null, shafts: null, core: null, sun: this.#sun, aspect: 1, squint: 1, rayStrength: 0, streakStrength: 0 })
+  #look: GlareLook
+  #direction: Vector3
 
-  constructor(samples: number) {
+  constructor(samples: number, look: GlareLook = HORIZON_GLARE) {
+    this.#look = look
+    this.#direction = new Vector3(...look.direction)
+    const uniforms = this.#composite.uniforms
+    uniforms.squint!.value = look.squint
+    uniforms.rayStrength!.value = look.rays
+    uniforms.streakStrength!.value = look.streak
     this.#scene = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples, resolveDepthBuffer: false })
     this.#quad.frustumCulled = false
     this.#stage.add(this.#quad)
@@ -150,8 +173,8 @@ export class Glare {
     renderer.render(scene, camera)
 
     // The sun is infinitely far away, so it moves with the eye.
-    const ahead = camera.getWorldDirection(this.#facing).dot(SUN_DIRECTION)
-    this.#sun.copy(SUN_DIRECTION).multiplyScalar(50).add(camera.position).project(camera)
+    const ahead = camera.getWorldDirection(this.#facing).dot(this.#direction)
+    this.#sun.copy(this.#direction).multiplyScalar(50).add(camera.position).project(camera)
     this.#sun.set(this.#sun.x * .5 + .5, this.#sun.y * .5 + .5, Math.min(1, Math.max(0, (ahead - .1) / .4)))
 
     const down = this.#down
@@ -162,8 +185,8 @@ export class Glare {
     const grow = this.#grow.uniforms
     for (let i = LEVELS - 2; i >= 0; i--) {
       grow.wide!.value = wide.texture
-      grow.tint!.value.set(...TINTS[i]!)
-      if (i === LEVELS - 2) grow.wideTint!.value.set(...TINTS[LEVELS - 1]!)
+      grow.tint!.value.set(...this.#look.tints[i]!)
+      if (i === LEVELS - 2) grow.wideTint!.value.set(...this.#look.tints[LEVELS - 1]!)
       else grow.wideTint!.value.set(1, 1, 1)
       this.#draw(renderer, this.#grow, down[i]!.texture, this.#up[i]!, wide)
       wide = this.#up[i]!

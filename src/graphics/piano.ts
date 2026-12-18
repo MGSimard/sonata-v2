@@ -4,6 +4,24 @@ import { ATMOSPHERE } from "./atmosphere"
 import type { Quality } from "./protocol"
 import { type Reflections, SURROUNDINGS } from "./reflection"
 
+/**
+ * How a Scene lights the piano. The GLSL provides atmosphere() and surroundings(), the key light's
+ * direction as SUN, and the colours below, plus lamps(): light from sources close by.
+ */
+export interface PianoLook {
+  glsl: string
+  uniforms: Record<string, { value: unknown }>
+}
+
+/** Infinite Horizon: dim blue sky from above and one low, warm sun. */
+export const horizonPiano = (reflections: Reflections): PianoLook => ({
+  uniforms: reflections.uniforms,
+  glsl: `${ATMOSPHERE} ${SURROUNDINGS}
+const vec3 SKYLIGHT = vec3(.22,.25,.36), KEYTOP = vec3(.40,.39,.44), KEYLIGHT = vec3(2.5,1.25,.86);
+const vec3 EDGELIGHT = vec3(1.,.47,.38), LIVELY = vec3(.07,.105,.38), HELD = vec3(.24,.42,1.);
+vec3 lamps(vec3 p, vec3 n) { return vec3(0.); }`,
+})
+
 // The preparation script bakes everything into world space. _surface.x is 0 for the
 // case, 1..88 for A0..C8, or 89 for sustain. Both halves of a natural share a pivot.
 const vertexShader = `
@@ -45,7 +63,7 @@ const fragmentShader = `
 precision highp float;
 uniform vec3 cameraPosition;
 uniform sampler2D uColor;
-${ATMOSPHERE} ${SURROUNDINGS}
+LOOK
 uniform float uEnergy;
 in vec3 world, N, finish;
 in vec2 tex;
@@ -89,11 +107,11 @@ void main() {
   // Black lacquer has almost no colour of its own: it shows what it mirrors, most of all at a glancing angle.
   bool lacquer = metal < .5 && rough < .17;
   vec3 reflected = reflection(ray, n, lacquer ? .03 : rough);
-  // Dim blue sky from above, and one low warm sun.
-  // Neighbouring keys and the case keep the sun off the sides of the keys.
+  // Light from the sky above, and one key light.
+  // Neighbouring keys and the case keep the key light off the sides of the keys.
   bool keys = world.y > .70 && world.y < .80 && world.z > 0. && abs(world.x) < .65;
-  vec3 sky = vec3(.22,.25,.36) * (.62 + .38*n.y) + vec3(.40,.39,.44) * (keys ? max(n.y,0.) : 0.);
-  vec3 diffuse = base * (sky + vec3(2.5,1.25,.86) * max(dot(n,SUN),0.) * (keys ? 0. : 1.));
+  vec3 sky = SKYLIGHT * (.62 + .38*n.y) + KEYTOP * (keys ? max(n.y,0.) : 0.);
+  vec3 diffuse = base * (sky + KEYLIGHT * max(dot(n,SUN),0.) * (keys ? 0. : 1.) + lamps(world, n));
   float gloss = (1. - rough) * (1. - rough);
   float spec = pow(max(dot(n,normalize(v+l)),0.),mix(15.,140.,gloss));
   spec *= .25;
@@ -101,7 +119,7 @@ void main() {
   vec3 brass = base * (.13 + .34 * max(dot(n,l),0.) + reflected + spec) * vec3(1.,.81,.61);
   vec3 c = mix(diffuse + gloss * shine, brass, metal);
   if (lacquer) c = diffuse * .35 + reflected * (.14 + .86 * pow(1. - facing, 5.));
-  else c += vec3(.07,.105,.38) * rim * (.06 + uEnergy * .27) * (.19 + fresnel);
+  else c += LIVELY * rim * (.06 + uEnergy * .27) * (.19 + fresnel);
   #if DETAIL > 0
     // Reflect the stationary keyboard pattern on the polished fallboard.
     if (finish.z > 2.5 && n.z > .95 && ray.y < -.02) {
@@ -120,12 +138,12 @@ void main() {
   if (world.y > .72 && world.y < .785 && world.z > 0. && abs(world.x) < .65) c *= mix(.42,1.,smoothstep(.018,.125,world.z));
   if (world.y < .45 && world.z > .46)
     c *= mix(.3,1.,smoothstep(.095,.28,length(world.xz - vec2(0.,.61))));
-  // Looking into the sun, light skims every edge that turns toward it.
+  // Looking into the key light, it skims every edge that turns toward it.
   float back = smoothstep(-.25,.7,dot(n,SUN));
   float into = max(dot(-v,SUN),0.);
   if (keys) c = c * vec3(.87,.85,1.) + vec3(.008,.007,.020);
-  else c += vec3(1.,.47,.38) * pow(fresnel, 2.) * back * (.2 + 1.6 * into*into*into);
-  c = mix(c, vec3(.24,.42,1.), highlight * .88);
+  else c += EDGELIGHT * pow(fresnel, 2.) * back * (.2 + 1.6 * into*into*into);
+  c = mix(c, HELD, highlight * .88);
   c = pow(max(c, vec3(0.)),vec3(1./2.2));
   c = atmosphere(c, world - cameraPosition);
   // Take little of the glow around the sun, which would lie over the polish like haze.
@@ -133,7 +151,7 @@ void main() {
   o = vec4(c, cameraPosition.y < 0. ? 1. : .2);
 }`
 
-export async function loadPiano(quality: Quality, presses: Float32Array, clock: { value: number }, energy: { value: number }, reflections: Reflections) {
+export async function loadPiano(quality: Quality, presses: Float32Array, clock: { value: number }, energy: { value: number }, look: PianoLook) {
   const { scene } = await new GLTFLoader().loadAsync(`/piano/${quality}.gltf`)
   const piano = scene.children[0]
   if (!(piano instanceof Mesh) || !(piano.material instanceof MeshStandardMaterial) || !piano.material.map) {
@@ -142,9 +160,9 @@ export async function loadPiano(quality: Quality, presses: Float32Array, clock: 
   const map = piano.material.map
   piano.material.dispose()
   piano.material = new RawShaderMaterial({
-    glslVersion: GLSL3, vertexShader, fragmentShader,
+    glslVersion: GLSL3, vertexShader, fragmentShader: fragmentShader.replace("LOOK", look.glsl),
     defines: { DETAIL: { low: 0, medium: 1, high: 2 }[quality] },
-    uniforms: { ...reflections.uniforms, uColor: { value: map }, uPress: { value: presses }, uTime: clock, uEnergy: energy },
+    uniforms: { ...look.uniforms, uColor: { value: map }, uPress: { value: presses }, uTime: clock, uEnergy: energy },
   })
   return piano
 }

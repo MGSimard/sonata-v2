@@ -3,7 +3,7 @@ import {
 } from "./engine/engine"
 import { MAX_TRANSPOSE, MIN_TRANSPOSE } from "./engine/keymap"
 import { SOUNDFONT_IDS, type SoundfontId } from "./audio/soundfonts"
-import type { Quality } from "./graphics/protocol"
+import { SCENE_IDS, type Quality, type SceneId } from "./graphics/protocol"
 import { LAYOUTS, type Layout } from "./input/layouts"
 import type { Box } from "./sheets/panel-box"
 
@@ -11,6 +11,7 @@ export interface Settings extends PlayingSettings {
   soundfont: SoundfontId
   layout: Layout | "auto"
   quality: Quality
+  scene: SceneId
   overlay: boolean
   /** The sounds of the Scene itself, apart from the piano. */
   ambience: boolean
@@ -39,6 +40,7 @@ export const defaultSettings = (phone: boolean): Settings => ({
   soundfont: "grand",
   layout: "auto",
   quality: phone ? "medium" : "high",
+  scene: "horizon",
   overlay: true,
   ambience: true,
   readout: false,
@@ -88,6 +90,7 @@ const VALID: Record<keyof Settings, (value: unknown) => boolean> = {
   soundfont: oneOf(SOUNDFONT_IDS),
   layout: oneOf(["auto", ...LAYOUTS]),
   quality: oneOf(QUALITIES),
+  scene: oneOf(SCENE_IDS),
   overlay: isBoolean,
   ambience: isBoolean,
   readout: isBoolean,

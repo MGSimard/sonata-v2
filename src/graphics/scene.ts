@@ -1,7 +1,7 @@
 import { HIGHEST_NOTE, LOWEST_NOTE } from "../engine/keymap"
 import { FRAGMENT, VERTEX, instanced, type Geometry, type MeshSpec } from "./mesh"
 import { petals } from "./petals"
-import type { Quality } from "./protocol"
+import type { Quality, SceneId } from "./protocol"
 
 // Key movement is computed on the GPU from press and release times alone.
 
@@ -18,7 +18,7 @@ export interface SceneSpec {
 
 const MOTES: Record<Quality, number> = { low: 40, medium: 100, high: 170 }
 
-export function buildScene(quality: Quality): SceneSpec {
+export function buildScene(quality: Quality, scene: SceneId = "horizon"): SceneSpec {
   const presses = new Float32Array((NOTES + 1) * 2).fill(UNUSED)
   const motes = Float32Array.from({ length: MOTES[quality] * 4 }, Math.random)
   const rising: MeshSpec = {
@@ -34,7 +34,9 @@ void main(){ float s = aMote.w, h = fract(aMote.y + uTime * (.02 + s * .03)); ve
 in vec2 P; in vec3 C; void main(){ float h = max(1. - length(P), 0.); o = vec4(max(C, 0.) * (h * h + smoothstep(.65, .9, h)), 0.); }`,
   }
 
-  return { meshes: [rising, petals(quality)], presses, noise: noise(256) }
+  // The rising motes and the petals belong to Infinite Horizon.
+  const meshes = scene === "horizon" ? [rising, petals(quality)] : []
+  return { meshes, presses, noise: noise(256) }
 }
 
 function quad(): Geometry {

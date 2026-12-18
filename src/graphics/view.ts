@@ -3,22 +3,56 @@ import {
   InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending,
   OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, RawShaderMaterial, RepeatWrapping, Scene, WebGLRenderer,
 } from "three"
-import { addAtmosphere, SUN } from "./atmosphere"
+import type { Moment } from "../audio/ambience"
+import { addAtmosphere, horizonFigure, SUN } from "./atmosphere"
 import { cherryTree } from "./cherry-tree"
 import { Conductor } from "./conductor"
 import { Glare } from "./glare"
 import { Horizon } from "./horizon"
 import { seatedMannequin } from "./mannequin"
 import type { MeshSpec } from "./mesh"
-import { loadPiano } from "./piano"
+import { horizonPiano, loadPiano } from "./piano"
 import type { Quality } from "./protocol"
 import { Reflections } from "./reflection"
 import type { SceneSpec } from "./scene"
 
 export type Point = [number, number, number]
 
-/** Draws a scene with Three.js. Keeps rendering inside the graphics worker. */
-export class View {
+/** What the worker needs from any Scene it draws. */
+export interface SceneView {
+  readonly gl: WebGL2RenderingContext
+  readonly ready: Promise<void>
+  /** Something the ambient sound should answer. */
+  onMoment: (moment: Moment) => void
+  /** A key went down. `place` runs from 0 at the lowest note to 1 at the highest. */
+  press(id: number, place: number, time: number): void
+  release(id: number, time: number): void
+  resize(width: number, height: number): void
+  frame(covered: number): void
+  draw(time: number, energy: number, eye: Point, target: Point, playing: number | null): void
+}
+
+/** The Scene's seamless noise, ready for shaders. */
+export function noiseTexture(spec: SceneSpec) {
+  const noise = new DataTexture(spec.noise.data, spec.noise.size, spec.noise.size)
+  noise.wrapS = noise.wrapT = RepeatWrapping
+  noise.magFilter = LinearFilter
+  noise.minFilter = LinearMipmapLinearFilter
+  noise.generateMipmaps = true
+  noise.needsUpdate = true
+  return noise
+}
+
+/** Fits the lens to the part of the picture the overlay piano leaves visible. */
+export function fitLens(camera: PerspectiveCamera, aspect: number, visible: number, firstPerson: boolean) {
+  // Keep both end keys inside the horizontal field even on a narrow screen.
+  camera.fov = firstPerson ? Math.max(50, 360 / Math.PI * Math.atan(.73 * visible / aspect)) : 50
+  // The camera fills the visible part; the rest continues the same picture below it.
+  camera.setViewOffset(aspect, visible, 0, 0, aspect, 1)
+}
+
+/** Draws Infinite Horizon with Three.js. Keeps rendering inside the graphics worker. */
+export class View implements SceneView {
   readonly gl: WebGL2RenderingContext
   readonly ready: Promise<void>
   /** What the music does to Infinite Horizon. */
@@ -41,12 +75,7 @@ export class View {
     this.#renderer.setClearColor(0x17142d, 1)
     this.gl = this.#renderer.getContext() as WebGL2RenderingContext
 
-    const noise = new DataTexture(spec.noise.data, spec.noise.size, spec.noise.size)
-    noise.wrapS = noise.wrapT = RepeatWrapping
-    noise.magFilter = LinearFilter
-    noise.minFilter = LinearMipmapLinearFilter
-    noise.generateMipmaps = true
-    noise.needsUpdate = true
+    const noise = noiseTexture(spec)
 
     // Only the player. They stand against the light: dim toward the eye, warm along the sunlit edge,
     // with the blossom above and the glowing water below.
@@ -63,13 +92,13 @@ export class View {
     this.conductor = new Conductor(around)
     const reflections = new Reflections(environment)
     this.#scene.add(cherryTree(around, quality), this.conductor.group)
-    const instrument = loadPiano(quality, spec.presses, this.#shared.uTime, this.#shared.uEnergy, reflections).then(piano => {
+    const instrument = loadPiano(quality, spec.presses, this.#shared.uTime, this.#shared.uEnergy, horizonPiano(reflections)).then(piano => {
       this.#scene.add(piano)
     })
     this.ready = Promise.all([instrument, this.#horizon.load(), reflections.load()]).then(() => {})
     seatedMannequin().then(({ figure, animate }) => {
       figure.traverse(part => {
-        if (part instanceof Mesh) addAtmosphere(part.material, reflections)
+        if (part instanceof Mesh) addAtmosphere(part.material, horizonFigure(reflections))
       })
       this.#character.add(figure)
       this.#animate = animate
@@ -95,16 +124,21 @@ export class View {
   }
 
   #frameCamera() {
-    // Keep both end keys inside the horizontal field even on a narrow screen.
-    const visible = this.#visible
-    this.#camera.fov = this.#firstPerson ? Math.max(50, 360 / Math.PI * Math.atan(.73 * visible / this.#aspect)) : 50
-    // The camera fills the visible part; the rest continues the same picture below it.
-    this.#camera.setViewOffset(this.#aspect, visible, 0, 0, this.#aspect, 1)
+    fitLens(this.#camera, this.#aspect, this.#visible, this.#firstPerson)
   }
 
-  /** Sends a ring across the water from a note's place along the piano. */
-  ripple(place: number, time: number) {
+  set onMoment(listener: (moment: Moment) => void) {
+    this.conductor.onMoment = listener
+  }
+
+  /** Sends a ring across the water from a note's place along the piano, and hands the note to the conductor. */
+  press(id: number, place: number, time: number) {
     this.#horizon.ripple(place, time)
+    this.conductor.press(id, place, time)
+  }
+
+  release(id: number, time: number) {
+    this.conductor.release(id, time)
   }
 
   draw(time: number, energy: number, eye: Point, target: Point, playing: number | null) {

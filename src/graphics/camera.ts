@@ -1,9 +1,14 @@
-import type { CameraPlace } from "./protocol"
+import type { CameraPlace, SceneId } from "./protocol"
 
 /** Down at the keys. */
 const START_LOOK = { lookYaw: 0, lookPitch: -0.436 }
 /** Low and to the side, tilted up, with the sun, the piano and the whole tree in frame. */
 export const START_CAMERA: CameraPlace = { yaw: 0.86, pitch: -0.15, distance: 14.5, firstPerson: false, ...START_LOOK }
+
+/** Where each Scene opens. The winter clearing opens low at the creek's end, the piano side-on and the sky above it. */
+export function startCamera(scene: SceneId): CameraPlace {
+  return scene === "winter" ? { ...START_CAMERA, yaw: 1.5, pitch: -0.22, distance: 12.5 } : START_CAMERA
+}
 const NEAREST = 3
 const FARTHEST = 18
 /** Distance to return to when leaving first person by zooming out. */

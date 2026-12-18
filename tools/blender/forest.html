@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Winter Clearing · Forest studio</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/fonts.css">
+<link rel="stylesheet" href="./forest.css">
+<header>
+  <div><div class="kicker">Sonata &nbsp; / &nbsp; Forest studio</div><h1>Winter Clearing</h1></div>
+  <nav><span id="status" role="status">Loading the clearing…</span><button id="import">Import</button><input hidden type="file" id="file" accept=".json,application/json"><button id="export" class="gold">Export plan</button></nav>
+</header>
+<main>
+  <section id="preview">
+    <div class="bar">
+      <h2>Scene</h2>
+      <nav class="tabs" id="views"><button data-view="open" aria-pressed="true">Opening</button><button data-view="right">Reverse</button><button data-view="seat">Piano</button></nav>
+    </div>
+    <div id="window"><canvas id="winter" aria-label="Winter Clearing, drag to orbit and scroll to zoom"></canvas><span id="loading">Preparing the spruces…</span></div>
+    <div class="bar muted"><span>Drag to orbit &nbsp; · &nbsp; Scroll to zoom</span><button class="text" id="expand">Enlarge scene</button></div>
+    <div id="report">
+      <div><span>Spruces</span><strong id="count"></strong></div>
+      <div><span>Pinned</span><strong id="pins"></strong></div>
+      <div class="profile"><span>Height distribution</span><div id="hist"></div><div class="axis"><small>4 m</small><small>23 m</small></div></div>
+      <div id="seedbox"><span>Grove seed</span><div><input type="number" id="seed" aria-label="Grove seed" min="1" max="999999" step="1"><button id="regenerate" title="Regrow unpinned trees. Pinned trees stay where they are.">Regrow</button></div></div>
+    </div>
+    <div id="mix">
+      <span>Spruce variety</span>
+      <select id="variety" aria-label="Spruce variety for planting"><option value="">Natural mix</option></select>
+      <button id="diversify" hidden title="Keep positions, heights, turns and pins">Vary existing trees</button>
+      <a href="./family.html" target="_blank" rel="noopener">View all eight</a>
+    </div>
+    <div id="previewBar">
+      <div><span id="active">Development preview</span><p id="note">Apply a snapshot, then reload Winter Clearing in Sonata.</p></div>
+      <nav><button class="text" id="restore" hidden>Remove</button><button id="apply">Apply to Sonata</button></nav>
+    </div>
+  </section>
+  <aside>
+    <div class="bar"><h2>Planting map</h2><nav><button class="text" id="undo" disabled>Undo</button><button class="text" id="redo" disabled>Redo</button></nav></div>
+    <div class="mapbox"><canvas id="map" aria-label="Top-down planting map. Paint outside the protected clearing." width="990" height="990"></canvas>
+      <span class="scale">20 m</span><span class="coords" id="coords">150 m across</span>
+    </div>
+    <nav id="tools" class="tabs"><button data-brush="plant" aria-pressed="true">Plant</button><button data-brush="clear">Clear</button><button data-brush="height">Height</button><button data-brush="pin">Pin</button></nav>
+    <p id="hint"></p>
+    <label>Radius<input id="radius" type="range" min="3" max="26" value="11"><output></output></label>
+    <label><span id="strengthLabel">Density</span><input id="strength" type="range" min="5" step="5" max="100" value="70"><output></output></label>
+    <label>Height<input id="height" type="range" min="4" max="23" value="15"><output></output></label>
+  </aside>
+</main>
+<script type="module" src="./forest.ts"></script></html>
