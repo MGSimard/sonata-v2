@@ -10,7 +10,6 @@ import { SheetPopout } from "./SheetPopout"
 import { SoundfontStatus } from "./SoundfontStatus"
 import { StartScreen } from "./StartScreen"
 import { TopBar } from "./TopBar"
-import { WinterSounds } from "./WinterSounds"
 
 /** How long after the last note the controls come back on their own. */
 const QUIET_MS = 2500
@@ -61,11 +60,6 @@ export function App(props: { sonata: Sonata }) {
       >
         <i class="floor" />
         <TopBar sonata={props.sonata} sheets={sheets} onSettings={() => openSettings(true)} />
-        {import.meta.env.DEV && (
-          <Show when={props.sonata.settings().scene === "winter"}>
-            <WinterSounds sonata={props.sonata} />
-          </Show>
-        )}
         {/* The piano shows how a Soundfont change is going on its own glass. */}
         <Show when={!pianoShown()}>
           <SoundfontStatus sonata={props.sonata} class="notice" />

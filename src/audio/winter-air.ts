@@ -2,7 +2,6 @@ import { hear, type Ears } from "./hearing"
 
 const clips = ["spruce-a", "spruce-b", "owl"] as const
 type Clip = typeof clips[number]
-export type WinterSound = Clip | "flakes" | "snow" | "floor"
 const bands = {
   floor: [.61, 130, 530, .014],
   snow: [1.07, 3400, 8100, .011],
@@ -30,7 +29,7 @@ export class WinterAir {
   #owl = Infinity
   #brush = Infinity
   #samples = new Map<Clip, AudioBuffer>()
-  #loading = new Map<Clip, Promise<void>>()
+  #loading = new Set<Clip>()
   ears: Ears = { x: 0, y: 1.5, z: 1, yaw: 0 }
 
   constructor(context: BaseAudioContext, output: AudioNode, noise: AudioBuffer) {
@@ -43,16 +42,15 @@ export class WinterAir {
     this.#snow = this.#band("snow")
   }
 
-  #band(name: keyof typeof bands, preview?: GainNode) {
-    const [rate, low, high, level] = bands[name]
+  #band(name: keyof typeof bands) {
+    const [rate, low, high] = bands[name]
     const ctx = this.#context
     const source = new AudioBufferSourceNode(ctx, { buffer: this.#noise, loop: true, playbackRate: rate })
-    const volume = new GainNode(ctx, { gain: preview ? level : 0 })
+    const volume = new GainNode(ctx, { gain: 0 })
     source.connect(new BiquadFilterNode(ctx, { type: "highpass", frequency: low, Q: 0 }))
       .connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: high, Q: 0 }))
-      .connect(volume).connect(preview ?? this.#bus)
+      .connect(volume).connect(this.#bus)
     source.start(0, random(0, this.#noise.duration))
-    if (preview) source.stop(ctx.currentTime + 8)
     return volume
   }
 
@@ -102,14 +100,9 @@ export class WinterAir {
     }
   }
 
-  #load(clip: Clip) {
-    if (this.#samples.has(clip)) return
-    const pending = this.#loading.get(clip) ?? this.#download(clip)
-    this.#loading.set(clip, pending)
-    return pending
-  }
-
-  async #download(clip: Clip) {
+  async #load(clip: Clip) {
+    if (this.#samples.has(clip) || this.#loading.has(clip)) return
+    this.#loading.add(clip)
     try {
       const response = await fetch(`${import.meta.env.BASE_URL}winter/${clip}.mp3`)
       if (!response.ok) throw Error(String(response.status))
@@ -121,7 +114,7 @@ export class WinterAir {
     }
   }
 
-  #distant(clip: Clip, output = this.#bus) {
+  #distant(clip: Clip) {
     const buffer = this.#samples.get(clip)
     if (!buffer) return
     const ctx = this.#context
@@ -134,16 +127,15 @@ export class WinterAir {
     const gain = place.gain * (owl ? .016 : .026) * random(.75, 1)
     source.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1650 * place.clear }))
       .connect(new StereoPannerNode(ctx, { pan: place.pan * .7 }))
-      .connect(new GainNode(ctx, { gain })).connect(output)
+      .connect(new GainNode(ctx, { gain })).connect(this.#bus)
     source.start()
-    return buffer.duration / source.playbackRate.value
   }
 
   // A handful of soft, overlapping grains, each taken from a different part of the noise.
-  #flakes(now: number, output = this.#bus) {
+  #flakes(now: number) {
     const ctx = this.#context
     const band = new BiquadFilterNode(ctx, { type: "bandpass", frequency: random(3800, 6300), Q: .8 })
-    band.connect(new StereoPannerNode(ctx, { pan: random(-.6, .6) })).connect(output)
+    band.connect(new StereoPannerNode(ctx, { pan: random(-.6, .6) })).connect(this.#bus)
     for (let i = 0; i < 14; i++) {
       const start = now + random(0, .85), length = random(.045, .18)
       const source = new AudioBufferSourceNode(ctx, { buffer: this.#noise })
@@ -153,36 +145,5 @@ export class WinterAir {
       source.connect(grain).connect(band)
       source.start(start, random(0, this.#noise.duration - length), length)
     }
-  }
-
-  // Audition one sound through the master volume without changing the scene clock or mix.
-  async audition(sound: WinterSound, boost: boolean, signal: AbortSignal) {
-    if (!import.meta.env.DEV) return
-    const bed = sound === "snow" || sound === "floor"
-    if (!bed && sound !== "flakes") await this.#load(sound)
-    if (signal.aborted) return
-    const ctx = this.#context, now = ctx.currentTime
-    const out = new GainNode(ctx, { gain: 0 })
-    out.connect(this.#output)
-    let seconds = 8
-    if (bed) this.#band(sound, out)
-    else if (sound === "flakes") {
-      this.#flakes(now, out)
-      seconds = 1.1
-    } else seconds = this.#distant(sound, out) ?? 0
-    if (!seconds) {
-      out.disconnect()
-      throw Error("Recording unavailable")
-    }
-    const level = boost ? 10 ** (28 / 20) : 1
-    out.gain.setValueAtTime(0, now).linearRampToValueAtTime(level, now + (bed ? .3 : .02))
-      .setValueAtTime(level, now + seconds - .2).linearRampToValueAtTime(0, now + seconds)
-    const end = setTimeout(() => out.disconnect(), seconds * 1000 + 30)
-    signal.addEventListener("abort", () => {
-      clearTimeout(end)
-      holdGain(out.gain, ctx.currentTime).linearRampToValueAtTime(0, ctx.currentTime + .03)
-      setTimeout(() => out.disconnect(), 50)
-    }, { once: true })
-    return seconds
   }
 }

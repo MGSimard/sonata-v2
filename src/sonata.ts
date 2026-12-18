@@ -189,7 +189,6 @@ export function createSonata() {
 
   return {
     container, phone, settings, stage, progress, sustain, fullscreen, firstPerson, sceneFailed, sceneLoading, keyNames, readout,
-    audition: import.meta.env.DEV ? ambience.winter.audition.bind(ambience.winter) : undefined,
     detectsLayout: () => detected() !== null,
     canFullscreen: canFullscreen(),
     begin, load, play, change, chooseSoundfont, switchingTo, switchFailed,

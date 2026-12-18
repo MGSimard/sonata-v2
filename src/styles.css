@@ -456,21 +456,43 @@
     }
   }
 
-  .brand {
-    flex: 1;
+  .bar-scene {
     display: flex;
     align-items: center;
-    gap: 1.5rem;
-    min-width: 0;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
 
-    svg {
-      flex: none;
+  .bar-scene [data-slot="select-content"] {
+    pointer-events: auto;
+  }
+
+  .bar-scene [data-slot="select-trigger"] {
+    min-width: 0;
+    width: 9.5rem;
+    pointer-events: auto;
+    height: 2.5rem;
+    padding-inline: 0.625rem;
+    color: inherit;
+    font: 400 0.875rem/1.5 var(--font-sans);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+
+    &:hover, &[data-open] {
+      background: rgb(241 213 212 / 0.1);
     }
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
 
     &::after {
       content: "";
-      flex: 0 1 10rem;
-      height: 1px;
+      width: 1px;
+      height: 1rem;
       background: currentColor;
       opacity: 0.35;
     }
@@ -528,13 +550,13 @@
     }
   }
 
-  [data-playing] .bar:not(:hover, :has(:focus-visible)) > * {
+  [data-playing] .bar:not(:hover, :has(:focus-visible, [data-open])) > * {
     opacity: 0;
     transition-duration: 800ms;
   }
 
   /* On a narrow screen the buttons go on top, spread across the width, and the logo goes under them. */
-  @media (width < 36rem) {
+  @media (width < 46rem) {
     .bar {
       flex-direction: column-reverse;
       justify-content: flex-end;
@@ -543,11 +565,16 @@
       padding-block: 0.5rem;
     }
 
-    .brand {
-      flex: none;
+    .bar-scene {
+      gap: 0.25rem;
+    }
 
-      &::after {
-        display: none;
+    .brand {
+      gap: 0.75rem;
+
+      svg {
+        width: min(40vw, 13rem);
+        height: auto;
       }
     }
 
@@ -595,7 +622,7 @@
     }
 
     /* Below the stacked top bar. */
-    @media (width < 36rem) {
+    @media (width < 46rem) {
       top: 6.5rem;
     }
   }

@@ -10,6 +10,7 @@ import sheets from "../../docs/icons/sheets.svg?raw"
 import lockup from "../../docs/logo-lockup.svg?raw"
 import type { Sheets } from "../sheets/sheets"
 import type { Sonata } from "../sonata"
+import { ScenePicker } from "./ScenePicker"
 import { Tip } from "./Tip"
 
 const Icon = (props: { svg: string }) => <span class="icon" aria-hidden="true" innerHTML={props.svg} />
@@ -18,7 +19,10 @@ export function TopBar(props: { sonata: Sonata; sheets: Sheets; onSettings: () =
   return (
     <header class="bar">
       <div class="bar-shade" />
-      <div class="brand" role="img" aria-label="Sonata" innerHTML={lockup} />
+      <div class="bar-scene glass-ui">
+        <div class="brand" role="img" aria-label="Sonata" innerHTML={lockup} />
+        <ScenePicker sonata={props.sonata} />
+      </div>
       <div class="bar-controls">
         <Tip label="Sheets" side="bottom">
           {(trigger) => (

@@ -74,4 +74,4 @@ The owner then chose to follow it over the creek, the moon and the teal-only aur
 
 ## Before the Scene can exist
 
-Players choose a Scene in Settings and the choice is remembered locally. The Horizon-specific parts of the graphics worker, such as the motes and petals in `src/graphics/scene.ts`, move behind a Scene so a second one can be swapped in.
+Players choose a Scene beside the Sonata logo during play. The app remembers their choice locally. The Horizon-specific parts of the graphics worker, such as the motes and petals in `src/graphics/scene.ts`, move behind a Scene so a second one can be swapped in.

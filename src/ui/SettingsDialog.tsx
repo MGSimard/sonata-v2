@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, 
 import { Switch, SwitchThumb } from "@ui-sdk/solid/switch"
 import { For, createEffect, createSignal } from "solid-js"
 import { DEFAULT_BINDINGS, canBind, rebind, type Control } from "../engine/engine"
-import type { Quality, SceneId } from "../graphics/protocol"
+import type { Quality } from "../graphics/protocol"
 import { LAYOUTS, nameOfKey } from "../input/layouts"
 import { MAX_SHEET_TEXT, MIN_SHEET_TEXT, type Settings } from "../settings"
 import type { Sonata } from "../sonata"
@@ -142,19 +142,6 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
 
           <section class="settings-group" aria-labelledby="settings-view">
             <h3 id="settings-view">View and sound</h3>
-            <Field class="setting">
-              <div class="setting-text">
-                <FieldLabel>Scene</FieldLabel>
-              </div>
-              <SegmentedControl
-                value={settings().scene}
-                onValueChange={(scene) => scene && props.sonata.change({ scene: scene as SceneId })}
-              >
-                <SegmentedControlIndicator />
-                <SegmentedControlItem value="horizon">Infinite Horizon</SegmentedControlItem>
-                <SegmentedControlItem value="winter">Winter Clearing</SegmentedControlItem>
-              </SegmentedControl>
-            </Field>
             <Field class="setting">
               <div class="setting-text">
                 <FieldLabel>Graphics</FieldLabel>
