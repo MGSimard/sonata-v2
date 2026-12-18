@@ -10,6 +10,12 @@ const bands = {
 
 const random = (low: number, high: number) => low + Math.random() * (high - low)
 
+function holdGain(gain: AudioParam, now: number) {
+  if (gain.cancelAndHoldAtTime) return gain.cancelAndHoldAtTime(now)
+  const current = gain.value
+  return gain.cancelScheduledValues(now).setValueAtTime(current, now)
+}
+
 /** The air stays the same under moonlight and aurora. Only isolated sounds wait for calm. */
 export class WinterAir {
   #context: BaseAudioContext
@@ -64,7 +70,7 @@ export class WinterAir {
       setTimeout(() => { if (!this.#on) this.#bus.disconnect() }, 400)
     }
     const now = this.#context.currentTime
-    this.#bus.gain.cancelAndHoldAtTime(now).linearRampToValueAtTime(on ? 1 : 0, now + (on ? 3 : .15))
+    holdGain(this.#bus.gain, now).linearRampToValueAtTime(on ? 1 : 0, now + (on ? 3 : .15))
   }
 
   update(playing: boolean) {
@@ -174,7 +180,7 @@ export class WinterAir {
     const end = setTimeout(() => out.disconnect(), seconds * 1000 + 30)
     signal.addEventListener("abort", () => {
       clearTimeout(end)
-      out.gain.cancelAndHoldAtTime(ctx.currentTime).linearRampToValueAtTime(0, ctx.currentTime + .03)
+      holdGain(out.gain, ctx.currentTime).linearRampToValueAtTime(0, ctx.currentTime + .03)
       setTimeout(() => out.disconnect(), 50)
     }, { once: true })
     return seconds
