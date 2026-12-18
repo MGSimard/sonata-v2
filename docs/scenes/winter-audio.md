@@ -1,6 +1,6 @@
 ﻿# Winter Clearing recordings
 
-Stillness and snowfall continue through the hush and aurora. The mix softens while the piano plays. Snow brushes, spruce creaks and the owl wait for quiet moonlight. Ice is silent pending [issue #10](https://github.com/MGSimard/sonata-v2/issues/10).
+Stillness and snowfall continue through the hush and aurora. The mix softens while the piano plays. Snow brushes, spruce creaks and the owl wait for quiet moonlight. Ice is silent pending [issue #11](https://github.com/MGSimard/sonata-v2/issues/11).
 
 These excerpts come from CC0 recordings on Freesound. The local mono MP3s are filtered, faded and mixed with a short diffuse tail. Playback adds distance filtering, gain and stereo placement.
 
