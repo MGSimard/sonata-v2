@@ -1,4 +1,4 @@
-import { readPlan, type Plan } from "./groves"
+import { readPlan, type Plan } from "../../src/graphics/groves"
 
 // The graphics worker has no localStorage. Only the explicitly applied
 // snapshot crosses from the brush's draft into the development player.

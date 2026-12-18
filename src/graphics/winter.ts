@@ -1,6 +1,6 @@
 import {
   CubeCamera, DirectionalLight, Group, HalfFloatType, HemisphereLight, LinearMipmapLinearFilter, Mesh, type Object3D, PerspectiveCamera,
-  PointLight, Scene, Vector3, WebGLCubeRenderTarget, WebGLRenderTarget, WebGLRenderer,
+  PointLight, Scene, type Texture, Vector3, WebGLCubeRenderTarget, WebGLRenderTarget, WebGLRenderer,
 } from "three"
 import type { Moment } from "../audio/ambience"
 import { AURORA_GLSL, Aurora, type Pulse, type SkyState } from "./aurora"
@@ -12,8 +12,7 @@ import { handLantern } from "./hand-lantern"
 import { seatedMannequin } from "./mannequin"
 import { NightSky } from "./night-sky"
 import { loadPiano, type PianoLook } from "./piano"
-import { useBlender } from "../../tools/blender/selection"
-import { pines } from "./pines"
+import { initial } from "./groves"
 import { rocks } from "./rocks"
 import type { Quality } from "./protocol"
 import { PLACE } from "./reflection"
@@ -21,6 +20,7 @@ import type { SceneSpec } from "./scene"
 import { Shadows } from "./shadows"
 import { snowfall } from "./snowfall"
 import { snowfield } from "./snowfield"
+import { spruceForest } from "./spruces"
 import { fitLens, noiseTexture, type Point, type SceneView } from "./view"
 import { WinterMusic } from "./winter-music"
 import { AIR, KEY, LAMP, NIGHT } from "./winter-place"
@@ -80,6 +80,19 @@ const GLARE: GlareLook = {
   streak: 0,
 }
 
+/** The forest of the Scene. In development, a planting applied from the Forest studio takes its place. */
+async function plant(renderer: WebGLRenderer, sky: Texture): Promise<Group> {
+  const plan = import.meta.env.DEV ? await (await import("../../tools/blender/preview-plan")).previewPlan() : null
+  if (import.meta.env.DEV && plan?.mode === "current") {
+    return (await import("../../tools/blender/clearing")).placedForest(sky, plan.trees)
+  }
+  if (import.meta.env.DEV && plan?.mode === "candidate") {
+    const { treeline } = await import("../../tools/blender/treeline")
+    return (await spruceForest(sky, plan.trees, plan.trees.length, cards => treeline(renderer, sky, cards))).root
+  }
+  return (await spruceForest(sky, plan?.trees ?? initial().trees)).root
+}
+
 /** Draws the winter clearing at night. */
 export class WinterView implements SceneView {
   readonly gl: WebGL2RenderingContext
@@ -111,7 +124,7 @@ export class WinterView implements SceneView {
   #lantern = new Group()
 
   constructor(canvas: OffscreenCanvas | HTMLCanvasElement, spec: SceneSpec, quality: Quality,
-    grove?: (sky: import("three").Texture, reflect: () => void, renderer: WebGLRenderer) => Promise<Group>,
+    grove?: (sky: Texture, reflect: () => void, renderer: WebGLRenderer) => Promise<Group>,
   ) {
     this.#renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" })
     this.#renderer.setClearColor(0x050912, 1)
@@ -130,12 +143,8 @@ export class WinterView implements SceneView {
     // The ice looks the aurora up as the sky does.
     Object.assign(uniformsOf(ground), { uAurora: sky.uniforms.uAurora, uAuroraOn: sky.uniforms.uAuroraOn })
     this.#snow = snowfall(quality, this.#fall)
-    const compare = import.meta.env.DEV && useBlender
-    const parts = [this.#ground]
-    const original = grove || compare ? null : pines(noise, quality)
-    if (original) parts.splice(1, 0, original)
-    for (const part of parts) uniformsOf(part).environment = environment
-    this.#scene.add(sky.mesh, ...parts, this.#snow, this.#character)
+    uniformsOf(ground).environment = environment
+    this.#scene.add(sky.mesh, ground, this.#snow, this.#character)
     this.#glare = new Glare(samples, GLARE)
 
     // Only the player: the cold night sky, and warm light from the lantern.
@@ -169,48 +178,24 @@ export class WinterView implements SceneView {
     const casting = { low: [this.#character] as Object3D[], piano: [] as Object3D[], trees: [] as Object3D[] }
     const shade = () => shadows.trace(renderer, this.#scene, ground, casting)
     this.ready = (async () => {
-      const [ice, boulders, lantern] = await Promise.all([loadIce(), rocks(noise, environment, shadow), handLantern(this.#shared.uTime, noise, environment)])
-      this.#scene.add(boulders, lantern)
+      let instrument: Awaited<ReturnType<typeof loadPiano>> | undefined
+      const planting = grove ? grove(environment.value, () => {
+        if (!instrument) return
+        // Keep the piano out of its own environment when repainting.
+        instrument.visible = false
+        try { reflect() } finally { instrument.visible = true }
+        shade()
+      }, renderer) : plant(renderer, environment.value)
+      const [ice, boulders, lantern, forest] = await Promise.all([
+        loadIce(), rocks(noise, environment, shadow), handLantern(this.#shared.uTime, noise, environment), planting,
+      ])
+      this.#scene.add(boulders, lantern, forest)
       casting.low.push(boulders)
       // The lantern stands too close to the piano to be in its photograph. The flame is mirrored from where it burns instead.
       this.#lantern = lantern
-      if (original) casting.trees = [original]
+      casting.trees = [forest]
       uniformsOf(ground).uIceRelief!.value = ice.relief
       uniformsOf(ground).uIceLayers!.value = ice.layers
-      let instrument: Awaited<ReturnType<typeof loadPiano>> | undefined
-      if (grove) {
-        const planted = await grove(environment.value, () => {
-          if (!instrument) return
-          // Keep the piano out of its own environment when repainting.
-          instrument.visible = false
-          try { reflect() } finally { instrument.visible = true }
-          shade()
-        }, renderer)
-        this.#scene.add(planted)
-        casting.trees = [planted]
-      } else if (compare) {
-        const { clearing: blenderForest } = await import("../../tools/blender/clearing")
-        this.#scene.add(await blenderForest(environment.value, quality))
-      } else if (import.meta.env.DEV && original) {
-        try {
-          const { previewPlan } = await import("../../tools/blender/preview-plan")
-          const plan = await previewPlan()
-          let stand: Group
-          if (plan?.mode === "current") {
-            const { placedForest } = await import("../../tools/blender/clearing")
-            stand = await placedForest(environment.value,plan.trees)
-          } else {
-            const { experimentalForest } = await import("../../tools/blender/lod")
-            const trees = plan?.trees ?? (await import("../../tools/blender/groves")).initial().trees
-            stand = (await experimentalForest(renderer,environment.value,trees,plan?.mode==="candidate")).root
-          }
-          this.#scene.remove(original)
-          this.#scene.add(stand)
-          casting.trees = [stand]
-        } catch (error) {
-          console.warn("Winter planting unavailable. Using the default forest.", error)
-        }
-      }
       reflect()
       instrument = await loadPiano(quality, spec.presses, this.#shared.uTime, this.#shared.uEnergy, piano(uniforms))
       this.#scene.add(instrument)

@@ -1,5 +1,5 @@
 import { groundHeight } from "../../src/graphics/winter-place"
-import { inner, outer, type Tree, type Point } from "./groves"
+import { inner, outer, type Tree, type Point } from "../../src/graphics/groves"
 
 const span = 162
 const tau = Math.PI*2

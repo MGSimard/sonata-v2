@@ -18,6 +18,9 @@ The owner's direction for the second Scene, and what was chosen along the way. W
 - **The music moves through the sheet's four states:** calm, build, peak and resolution.
 - **The large moment follows the sheet's sequence:** snowfall, hush, the aurora opens, full resonance. The band that winds from the gap to overhead takes the place of the sheet's golden ribbon.
 - **A hush, not a burst.** Horizon's night arrives fast, as a front with a ragged glowing edge. Here the world goes still and quiet first, and the falling snow stops in mid-air. The aurora is the exhale.
+- **What sets it off** is in `src/graphics/winter-music.ts`. After about 30 seconds of playing, the next strong moment (a chord, or a quick run) starts the hush, or it starts by itself 8 seconds later. The aurora opens 7.5 seconds after that, stays 35 to 170 seconds, and leaves when the music stops.
+- **Its light never flickers.** Notes brighten the aurora in waves at least 1.2 seconds apart, so fast playing swells one wave instead of starting many.
+- **The spruces are the Blender family,** eight varieties shown as meshes near the piano and as pictures further out. They replaced the trees built in code.
 
 ## The references
 

@@ -1,8 +1,8 @@
 import * as T from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { models } from "./distance"
-import { varieties } from "./varieties"
-import { dress } from "./material"
+import { varieties } from "../../src/graphics/spruces"
+import { dress } from "../../src/graphics/spruce-material"
 
 const renderer = new T.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true })
 renderer.setSize(640,960)

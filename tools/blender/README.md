@@ -7,7 +7,7 @@ $blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
 & $blender --background --factory-startup --python-exit-code 1 --python tools/blender/surface.py
 ```
 
-After exporting the family, run `pnpm dev` on port 5173 and run `pnpm spruce:pack` from another terminal with Chrome installed. Repeat the packing step after changing the family or its baked material. Keep the original GLB for editing and distance captures. The studio and development player load the packed files.
+After exporting the family, run `pnpm dev` on port 5173 and run `pnpm spruce:pack` from another terminal. It needs Chrome, and Python with Pillow and NumPy. Repeat the packing step after changing the family or its baked material. Keep the original GLB for editing and distance captures. The app and the studio load the packed files from `public/winter/`, which are committed.
 
 Open [the textured study](http://localhost:5173/tools/blender/surface.html) on the Vite dev server. Drag to rotate the original A and B layouts. Open the [family study](http://localhost:5173/tools/blender/family.html) for all eight silhouettes at equal height. Add `?source` to either study to inspect the full Blender export before packing. Drag any specimen to inspect it. The winter switch uses the scene's night key, lanterns and AIR with a neutral stand-in sky. The studio view makes the snow shapes easier to inspect.
 
@@ -19,7 +19,7 @@ To inspect growth without changing the family export, generate a matched pair fr
 & $blender --background --factory-startup --python-exit-code 1 --python tools/blender/surface.py -- --reuse-atlas --growth
 ```
 
-The `Snow` class joins deposits across neighbouring shoots by voxel remeshing each whorl. The snow lip keeps its thickness in profile. Baked cards carry the exposed needles and smaller traces of snow. The Three.js shader adds fine snow relief, bark scales and reflected light from the snow below. Those details require the shader in `material.ts` when integrating the GLB. A generic GLB viewer shows the underlying materials.
+The `Snow` class joins deposits across neighbouring shoots by voxel remeshing each whorl. The snow lip keeps its thickness in profile. Baked cards carry the exposed needles and smaller traces of snow. The Three.js shader adds fine snow relief, bark scales and reflected light from the snow below. Those details require the shader in `src/graphics/spruce-material.ts` when integrating the GLB. A generic GLB viewer shows the underlying materials.
 
 The surface script rebuilds the branch sources, bakes the atlas and exports the eight named roots in `Spruce.glb`. It also saves the high-poly sources in `Spruce-atlas.blend` and the assembled trees in `Spruce.blend`. To adjust placement without baking again, append `-- --reuse-atlas` to the command above.
 
@@ -61,7 +61,7 @@ Generated files and review captures stay in `assets/winter-clearing/trees/blende
 
 `pack.mjs` groups neighbouring whorls by material so the camera can reject parts of a crown. It locks open mesh borders, limits simplification error locally and writes a Meshopt-compressed `Spruce-runtime.glb`. Keep floating-point positions in tree space for procedural bark and snow. The loader measures tighter bounding spheres once on the shared geometry.
 
-`bake-distance.mjs` renders the original family with the studio shaders in Chrome. It saves `Spruce-colour.bin` and `Spruce-normal.bin` as losslessly deflated RGBA, bottom row first. Both retain the 4× multisample coverage. Each row has eight 320 × 480 views. Regenerate both together when the view count, layout order, framing, surface maps or capture shaders change.
+`bake-distance.mjs` renders the original family with the studio shaders in Chrome. It saves `Spruce-colour.bin` and `Spruce-normal.bin` as losslessly deflated RGBA, bottom row first. Both retain the 4× multisample coverage. `atlas.py` then turns them into the app's WebPs, with that coverage exact and the normals within about 1.5° for half the pixels. Each row has eight 320 × 480 views. Regenerate both together when the view count, layout order, framing, surface maps or capture shaders change.
 
 [Distance study](http://localhost:5173/tools/blender/distance.html) pairs each ten metre tree with its impostor at 40 m in a neutral sky. The first and third are meshes. The impostors use camera-facing quads. The atlases store coverage, square-root encoded colour with occlusion, and normals. The winter shader lights both representations with the scene key, lanterns and AIR.
 
@@ -71,36 +71,16 @@ With Vite running, use `node tools/blender/measure.mjs candidate` to save a fres
 
 ## Forest levels of detail
 
-`pnpm spruce:pack` includes both mesh levels. Run `pnpm spruce:lod` to regenerate just those meshes. The [default studio](http://localhost:5173/tools/blender/forest.html) and development player use individual directional impostors with the lighter meshes. The player starts with seed 281 unless a saved preview is active. The [previous mesh version](http://localhost:5173/tools/blender/forest.html?forest=current) and [treeline experiment](http://localhost:5173/tools/blender/forest.html?forest=candidate) share the same studio draft. **Apply to Sonata** carries the selected version into the development preview. The export JSON remains independent of the renderer.
+`pnpm spruce:pack` includes both mesh levels. Run `pnpm spruce:lod` to regenerate just those meshes. The app and the [default studio](http://localhost:5173/tools/blender/forest.html) use individual directional impostors with the lighter meshes, drawn by `src/graphics/spruces.ts`. The app plants seed 281. On the development server, a planting applied from the studio replaces it.
 
-- Inside 20 m of the piano, both alternatives select between `Spruce-lod.glb` and `Spruce-mid.glb` at four tree heights from the camera. A 12% hysteresis band keeps small camera changes from repeatedly switching meshes. The ice uses a separate batch of the same directional impostors.
+The forest downloads about 21.5 MB: `spruce-near.glb`, `spruce-mid.glb`, two `spruce-far` pictures and three `spruce-needles` textures shared by both meshes. gltfpack cannot read those linked textures and would make the needles opaque, so `pack.mjs` copies their cut-out back. Meshopt decodes in WebAssembly, which is why `public/_headers` allows `wasm-unsafe-eval`. The [previous mesh version](http://localhost:5173/tools/blender/forest.html?forest=current) and [treeline experiment](http://localhost:5173/tools/blender/forest.html?forest=candidate) share the same studio draft. **Apply to Sonata** carries the selected version into the development preview. The export JSON remains independent of the renderer.
+
+- Inside 20 m of the piano, both alternatives select between `spruce-near.glb` and `spruce-mid.glb` at four tree heights from the camera. A 12% hysteresis band keeps small camera changes from repeatedly switching meshes. The ice uses a separate batch of the same directional impostors.
 - The individual version keeps separate impostors for the entire outer forest. The strip version projects the actual planting beyond 45 m onto two octagons, splitting it again at 59 m. Each layer has eight panels. They retain fixed night lighting, with atmospheric perspective evaluated from the active camera. This adds a 2560 × 2560 RGBA atlas and rebakes on planting changes. Distant trunks within the same layer lose their relative parallax.
 
 With Vite on port 5173, run `node tools/blender/benchmark.mjs` in a quiet Chrome environment. It uses WinterView at 1920 × 1080, high quality, seed 281. Each case runs in a fresh page, with the order rotated over four rounds. Each round warms up for 36 frames and times a full 144-frame orbit. A one-pixel readback synchronizes each group of 12 draws. Draw counts and triangles come from a separate 36-view pass including the mirror. The empty case supplies an empty grove before capturing the piano reflections.
 
 Read the per-round timings and opening, reverse, close and seated captures under `assets/winter-clearing/trees/blender/benchmark/`. Timings exclude asset load, strip baking, editor work and presentation to a display. For a single trial, pass case names such as `candidate individual` to the command. A trial writes `trial.json` and refreshes those screenshots. The full run writes `results.json`.
-
-## Comparison
-
-The temporary development switch is `useBlender` in `selection.ts`. Reload after changing it. Both paths use the same `pineStands` result, including height, breadth and turn. Leave the switch false after the comparison. Generated pictures stay under the ignored Blender directory.
-
-With Vite already on port 5173, run the [flat study](http://localhost:5173/tools/blender/flat.html) capture once. Each prop is unturned and full width. The transparent view uses an orthographic camera, a common dark cubemap and each tree's own night shader. Use the mask for registration. It omits the trunk and clips some of the lower fringe.
-
-```powershell
-node tools/blender/flat.mjs
-$trees = "assets/winter-clearing/trees"
-foreach ($name in "code","blender") {
-  python .agents/skills/reference-modeling/scripts/compare.py overlay "$trees/ref.png" "$trees/blender/$name/flat.png" "$trees/blender/$name/flat" --mask "$trees/mask.png"
-}
-```
-
-Run the following with `$name = "code"` when the switch is false and `$name = "blender"` when true. The camera gestures accumulate within each invocation, so start right from a fresh load.
-
-```powershell
-$out = "assets/winter-clearing/trees/blender/$name"
-node assets/winter-clearing/blockout/shoot.mjs . $out winter open close
-node assets/winter-clearing/blockout/shoot.mjs . $out winter right
-```
 
 ## Forest studio
 
@@ -109,13 +89,13 @@ Open [Forest studio](http://localhost:5173/tools/blender/forest.html) in develop
 - **Plant** adds groups with shorter neighbours around a taller core. **Clear** thins them or removes every unpinned tree at full strength. **Height** blends existing trees toward a chosen height. **Pin** toggles a tree's lock or places a locked tree on empty ground.
 - The map follows a stroke as it moves. Release to update the scene and its reflections. Undo and redo operate on whole strokes in the current session.
 - **Next seed** replaces unpinned trees and starts a fresh stroke history. Type a particular seed to regrow that arrangement. The starting composition is seed 281. Export the plan for exact restoration, especially when using pins.
-- The browser saves the draft locally. Export includes the seed, strokes since generation and the resolved transforms. Import uses the resolved trees directly. **Apply to Sonata** stores an independent development snapshot in the browser cache. Reload Winter Clearing on the same origin and browser. **Remove** clears that snapshot on the next reload and keeps the draft. Leave the comparison switch off for this workflow.
+- The browser saves the draft locally. Export includes the seed, strokes since generation and the resolved transforms. Import uses the resolved trees directly. **Apply to Sonata** stores an independent development snapshot in the browser cache. Reload Winter Clearing on the same origin and browser. **Remove** clears that snapshot on the next reload and keeps the draft.
 
-The generator in `groves.ts` owns distribution and brush behaviour. The studio and the player use the same distance split in `clearing.ts`. Each model has its own wood, snow and eight impostor views. The family shares one baked spray atlas. The brush's density controls spacing between trees.
+The generator in `src/graphics/groves.ts` owns distribution and brush behaviour. Each model has its own wood, snow and eight impostor views. The family shares one baked spray atlas. The brush's density controls spacing between trees.
 
 Use **Natural mix** for height and breadth dependent selection. Pick a specific variety to override it for new trees with Plant or Pin. **Vary existing trees** appears for older two-layout plans. It preserves pinned trees, positions, scales and rotations. Export the result as a new plan to retain that selection.
 
-The root letters in `spruce.py` and their order in `varieties.ts` are persistent plan identifiers. Keep A and B for the original studies, C and D for younger forms, E for a raised crown, F for one-sided growth, G for heavy snow and H for old, uneven branches. Append new entries without reordering the old ones.
+The root letters in `spruce.py` and their order in `varieties` (`src/graphics/spruces.ts`) are persistent plan identifiers. Keep A and B for the original studies, C and D for younger forms, E for a raised crown, F for one-sided growth, G for heavy snow and H for old, uneven branches. Append new entries without reordering the old ones.
 
 ## Ice
 

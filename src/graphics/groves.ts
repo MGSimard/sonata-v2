@@ -1,6 +1,5 @@
-import { VALLEY_TREES, groundHeight, treeRoom } from "../../src/graphics/winter-place"
-import type { Stand } from "./distance"
-import { varieties } from "./varieties"
+import { VALLEY_TREES, groundHeight, treeRoom } from "./winter-place"
+import { varieties, type Stand } from "./spruces"
 
 export type Point = { x: number, z: number }
 export type Tree = Stand & { pinned?: boolean }

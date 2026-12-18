@@ -4,8 +4,8 @@ import { WinterView } from "../../src/graphics/winter"
 import { forestMode, previewPlan, publish } from "./preview-plan"
 import { levels } from "./clearing"
 import { planting } from "./distance"
-import { varieties } from "./varieties"
-import { apply, distance, diversify, initial, limit, readPlan, type Brush, type Plan, type Point, type Stroke } from "./groves"
+import { spruceForest, varieties } from "../../src/graphics/spruces"
+import { apply, distance, diversify, initial, limit, readPlan, type Brush, type Plan, type Point, type Stroke } from "../../src/graphics/groves"
 import { plantingMap } from "./map"
 
 if (!import.meta.env.DEV) throw new Error("Run the forest studio on the development server.")
@@ -251,8 +251,8 @@ describe(plan)
 const view = new WinterView(canvas, buildScene("high","winter"), "high", async (sky,reflect,renderer) => {
   async function stand() {
     if (mode !== "current") {
-      const { experimentalForest } = await import("./lod")
-      return experimentalForest(renderer,sky,plan.trees,mode==="candidate",limit)
+      const { treeline } = await import("./treeline")
+      return spruceForest(sky,plan.trees,limit,mode==="candidate" ? cards => treeline(renderer,sky,cards) : undefined)
     }
     const original = await planting(sky,limit)
     function update(trees: Plan["trees"]) {

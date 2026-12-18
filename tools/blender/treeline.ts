@@ -1,6 +1,6 @@
 import * as T from "three"
 import { AIR, NIGHT } from "../../src/graphics/winter-place"
-import { updateImpostors, type Stand } from "./distance"
+import { updateImpostors, type Stand } from "../../src/graphics/spruces"
 
 // Project a planting onto two octagons from the piano. Adjacent tiles share
 // the same rays at the corners. The two radii retain parallax when orbiting.

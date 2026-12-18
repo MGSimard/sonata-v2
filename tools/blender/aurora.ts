@@ -4,13 +4,13 @@ import { enterFirstPerson, firstPersonView, followPointers, orbitView, startCame
 import type { CameraPlace } from "../../src/graphics/protocol"
 import { buildScene } from "../../src/graphics/scene"
 import { WinterView } from "../../src/graphics/winter"
-import { initial } from "./groves"
-import { experimentalForest } from "./lod"
+import { initial } from "../../src/graphics/groves"
+import { spruceForest } from "../../src/graphics/spruces"
 import { WinterMusic } from "../../src/graphics/winter-music"
 
 const canvas = document.querySelector<HTMLCanvasElement>("#scene")!
 const start = startCamera("winter")
-const view = new WinterView(canvas, buildScene("high", "winter"), "high", async (sky, _, renderer) => (await experimentalForest(renderer, sky, initial().trees)).root)
+const view = new WinterView(canvas, buildScene("high", "winter"), "high", async sky => (await spruceForest(sky, initial().trees)).root)
 
 const views: Record<string, CameraPlace> = {
   open: start, left: { ...start, yaw: 2.5 }, right: { ...start, yaw: .5 }, back: { ...start, yaw: -1.64 }, up: { ...start, pitch: -.8, distance: 9 }, zenith: { ...start, pitch: -1.4, distance: 5 }, stream: { ...start, yaw: 1.36, pitch: .3, distance: 17 },

@@ -22,15 +22,17 @@ async function measure(mode, round) {
     const { WinterView } = await import("/src/graphics/winter.ts")
     const { buildScene } = await import("/src/graphics/scene.ts")
     const { startCamera, orbitView, firstPersonView } = await import("/src/graphics/camera.ts")
-    const { initial } = await import("./groves.ts")
+    const { initial } = await import("/src/graphics/groves.ts")
     const { placedForest } = await import("./clearing.ts")
-    const { experimentalForest, Group } = await import("./lod.ts")
+    const { spruceForest } = await import("/src/graphics/spruces.ts")
+    const { treeline } = await import("./treeline.ts")
+    const { Group } = await import("three")
     const trees = initial(281).trees
     const canvas = document.querySelector("canvas")
     const view = new WinterView(canvas,buildScene("high","winter"),"high",async (sky,_,renderer)=>{
       if (mode==="empty") return new Group()
       if (mode==="current") return placedForest(sky,trees)
-      return (await experimentalForest(renderer, sky, trees, mode==="candidate")).root
+      return (await spruceForest(sky, trees, trees.length, mode==="candidate" ? cards => treeline(renderer, sky, cards) : undefined)).root
     })
     await view.ready
     view.resize(1920,1080)

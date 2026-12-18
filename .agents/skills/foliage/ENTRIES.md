@@ -28,6 +28,8 @@ The Sketchfab API's CC0 filter (`licenses=7c23a1ba438d4306920229c12afcb5f9`) ret
 - [Anime foliage pipeline](https://trungduyng.substack.com/p/tutorial-blender-anime-foliage-pipeline): normals transferred from a smooth emitter onto the leaf cards, then a colour ramp.
 - [Fluffy stylized pines](https://80.lv/articles/tutorial-creating-fluffy-stylized-pine-trees-in-maya-zbrush-unreal): not read, as only the summary loaded.
 
-**Built so far.** `src/graphics/pines.ts`, rebuilt with `reference-modeling`. Its outline is traced from the props strip (constants `SPRUCE_FOOT`, `SPRUCE_TOP`, `ROOTS`, `TIPS` in reference pixels). Each bough is a bent card with a dome of snow above it, and both are textured only by noise in the shader. The owner judged it "not great": up close it reads as paddles and planks, every tree is the same tree, and there is no needle texture. The flat-view tools are in `assets/winter-clearing/trees/` (`flat.mjs`, `refmask.py`, `ref.png`, `mask.png`).
+**Built now.** The Blender family in `src/graphics/spruces.ts`, described in `tools/blender/README.md`.
+
+**Built before it,** and since removed: `src/graphics/pines.ts`, rebuilt with `reference-modeling`. Its outline is traced from the props strip (constants `SPRUCE_FOOT`, `SPRUCE_TOP`, `ROOTS`, `TIPS` in reference pixels). Each bough is a bent card with a dome of snow above it, and both are textured only by noise in the shader. The owner judged it "not great": up close it reads as paddles and planks, every tree is the same tree, and there is no needle texture. The flat-view tools are in `assets/winter-clearing/trees/` (`flat.mjs`, `refmask.py`, `ref.png`, `mask.png`).
 
 **Open.** Bake a bough texture (needles plus painted snow) into an atlas, move to hull normals from a cone, bake occlusion into vertex colour, add two or three tree layouts, and use impostors for the outer ring.
