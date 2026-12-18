@@ -91,7 +91,7 @@ export function snowfield(noise: Texture, mirror: Texture, shadow: Texture, qual
     glslVersion: GLSL3, vertexShader, fragmentShader,
     uniforms: {
       environment: { value: null }, uNoise: { value: noise }, uMirror: { value: mirror },
-      uScreen: { value: new Vector2(1, 1) }, uMirrorOn: { value: 0 },
+      uScreen: { value: new Vector2(1, 1) }, uMirrorOn: { value: 0 }, uAwake: { value: 0 }, uAurora: { value: null }, uAuroraOn: { value: 0 },
       uShadow: { value: shadow }, uIceRelief: { value: null }, uIceLayers: { value: null },
     },
   })

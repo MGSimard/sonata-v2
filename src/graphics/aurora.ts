@@ -102,7 +102,8 @@ void main() {
   // Bright patches travel along the band, and fine rays drift through them.
   float patch_ = mix(.75, .12 + 1.5 * pow(noise(s / 38. - t * .09), 1.6), .35 + .65 * uActive) * (.55 + .9 * noise(s / 170. + t * .02));
   // Rays too fine for this distance melt together.
-  float facing = abs(dot(normalize(N), d.xz)), width = length(P) * .0012 / max(facing, .1);
+  // Where the sheet doubles back, its normal passes through zero.
+  float facing = abs(dot(N / max(length(N), 1e-4), d.xz)), width = length(P) * .0012 / max(facing, .1);
   float fine = noise(s * .95 - t * .55) * .6 + noise(s * 2.3 + t * .8) * .4;
   fine = mix(fine, .5, smoothstep(.35, 1.1, width));
   float broad = mix(noise(s * .27 - t * .22), .5, smoothstep(1.2, 4., width));
@@ -129,7 +130,8 @@ void main() {
   float air = exp(-.11 / max(d.y, .012)) * smoothstep(0., .05, d.y);
   // The ends of the sheet and its top fade out of sight.
   c *= front * air * uBand.y * mix(vec3(1.), vec3(1.15, .9, .72), exp(-d.y * 9.)) * smoothstep(270., 200., above) * smoothstep(-780., -560., along);
-  o = vec4(c, 0.);
+  // One bad point would spread into a black square through the map's smaller copies.
+  o = dot(c, c) < 1e6 ? vec4(max(c, vec3(0.)), 0.) : vec4(0.);
 }`
 
 /** Every band's sheet, drawn onto a round map of the whole sky. */

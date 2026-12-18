@@ -35,7 +35,7 @@ vec3 surroundings(vec3 from, vec3 ray, float blur) {
   float soft = max(blur * 7., spread + log2(float(textureSize(clearing, 0).x)));
   vec4 seen = textureLod(clearing, ray, soft);
   // Open sky has no alpha. The aurora moves, so it is added to the photograph there.
-  vec3 c = toLight(seen.rgb) + aurora(ray, soft + 1.) * (1. - clamp(seen.a, 0., 1.)) * smoothstep(-.02, .06, ray.y);
+  vec3 c = toLight(seen.rgb) + 1.7 * aurora(ray, soft + 1.) * (1. - clamp(seen.a, 0., 1.)) * smoothstep(-.02, .06, ray.y);
   // The hand lantern's flame is close, so it is mirrored from where it stands.
   vec3 to = LANTERN.xyz - from;
   float along = max(dot(to, ray), 0.), miss = length(to - ray * along), size = .016 + blur * .5 * along;
@@ -48,9 +48,11 @@ const piano = (uniforms: PianoLook["uniforms"]): PianoLook => ({
   uniforms,
   glsl: `${NIGHT} ${AIR} ${SURROUNDINGS}
 const vec3 SKYLIGHT = vec3(.05,.07,.13), KEYTOP = vec3(.05,.06,.09), KEYLIGHT = vec3(.34,.42,.70);
-const vec3 EDGELIGHT = vec3(.25,.32,.60), GILT = vec3(.16), LIVELY = vec3(.05,.20,.20), HELD = vec3(1.,.70,.32);
+const vec3 EDGELIGHT = vec3(.25,.32,.60), LIVELY = vec3(.05,.20,.20), HELD = vec3(1.,.70,.32);
+// The gilded frame under the lid: a little lantern light gets in past the shelf, and the open sky fills the rest.
+vec3 gilt(vec3 p) { return lanternLight(p, vec3(0., 1., 0.)) * .10 + (NIGHTSKY + SKYGLOW * .5) * 1.6; }
 // The shelf under the lantern keeps most of its light off the keys.
-vec3 lamps(vec3 p, vec3 n) { return lanternLight(p, n) * (p.y < .82 && p.z > 0. ? .38 : 1.); }`,
+vec3 lamps(vec3 p, vec3 n) { return lanternLight(p, n) * (p.y < .82 && p.z > 0. ? .38 : p.y > 1.1 ? .3 : 1.); }`,
 })
 
 const figure = (uniforms: FigureLook["uniforms"]): FigureLook => ({
@@ -121,6 +123,8 @@ export class WinterView implements SceneView {
     })
     const shadows = new Shadows(quality), shadow = shadows.target.texture
     const ground = this.#ground = snowfield(noise, this.#mirror.texture, shadow, quality)
+    // The ice looks the aurora up as the sky does.
+    Object.assign(uniformsOf(ground), { uAurora: sky.uniforms.uAurora, uAuroraOn: sky.uniforms.uAuroraOn })
     this.#snow = snowfall(quality, this.#shared.uTime)
     const compare = import.meta.env.DEV && useBlender
     const parts = [this.#ground]
@@ -266,12 +270,13 @@ export class WinterView implements SceneView {
     if (open > 0) (this.#aurora ??= new Aurora()).draw(this.#renderer, time, night)
     sky.uMoon.value = moon
     sky.uAuroraOn.value = open > 0 ? 1 : 0
+    uniformsOf(this.#ground).uAwake!.value = open
     sky.uAurora.value = this.#aurora?.texture ?? null
     this.#sky.capture(this.#renderer)
     // Everything in the clearing shares two cold lights. Moonlight gives way to the aurora's, which comes from the whole sky.
     const glow = open * (.25 + .75 * active) * (.92 + .08 * Math.sin(time * .7) * Math.sin(time * .31))
     const shift = (base: number[], lit: number[], aurora: number[]) => base.map((v, i) => lit[i]! * moon + v * .22 + aurora[i]! * glow - v)
-    const key = shift([.035, .050, .110], [.105, .142, .225], [.012, .062, .046]), all = shift([.020, .030, .068], [.016, .026, .050], [.012, .062, .046])
+    const key = shift([.035, .050, .110], [.105, .142, .225], [.010, .046, .034]), all = shift([.020, .030, .068], [.016, .026, .050], [.010, .046, .034])
     const gl = this.gl
     for (const { program } of programs) {
       for (const [name, value] of [["uMoonShift", key], ["uSkyShift", all]] as const) {
