@@ -1,4 +1,4 @@
-import { groundHeight } from "../../src/graphics/winter-place"
+import { VALLEY_TREES, groundHeight, treeRoom } from "../../src/graphics/winter-place"
 import type { Stand } from "./distance"
 import { varieties } from "./varieties"
 
@@ -104,7 +104,18 @@ export function initial(seed = 281, pins: Tree[] = []): Plan {
   // into the gap so the near crowns overlap the distant stand.
   grove(-27,-9,21,8,18)
   grove(-9,-20,20,6,10)
-  return { version:1, seed, trees, strokes:[] }
+  return { version:1, seed, trees:valley(trees,rand), strokes:[] }
+}
+
+// Lower the forest behind the piano and step the sides in.
+function valley(trees: Tree[], rand: () => number) {
+  const kept = trees.flatMap(t => {
+    if (t.pinned) return [t]
+    const height = Math.min(t.height,treeRoom(t.x,t.z))
+    return height < 4 ? [] : [{ ...t, height, layout: height < 8.5 && height < t.height ? form(height,t.breadth ?? 1,rand()) : t.layout }]
+  })
+  const walls = VALLEY_TREES.map(([x,z,height]) => specimen({x,z},height,.92,rand))
+  return [...kept.filter(t => t.pinned || walls.every(w => distance(w,t) > 2.6)), ...walls].slice(0,limit)
 }
 
 export function apply(plan: Plan, stroke: Stroke): Plan {
@@ -156,7 +167,7 @@ export function readPlan(source: string): Plan {
     p.trees.length > limit || !Array.isArray(p.strokes) ||
     !p.strokes.every(s => ["plant","height","clear","pin"].includes(s.brush) &&
       [s.seed,s.radius,s.strength,s.height].every(Number.isFinite) && Array.isArray(s.path) && s.path.every(validPoint)) ||
-    !p.trees.every(t => validPoint(t) && allowed(t) && [t.y,t.yaw,t.height,t.breadth].every(Number.isFinite) &&
+    !p.trees.every(t => validPoint(t) && Math.hypot(t.x,t.z) >= 14 && Math.hypot(t.x,t.z) <= 125 && [t.y,t.yaw,t.height,t.breadth].every(Number.isFinite) &&
       t.height >= 4 && t.height <= 23 && t.breadth! > 0 && t.breadth! <= 1.1 &&
       Number.isInteger(t.layout) && t.layout >= 0 && t.layout < varieties.length && (t.pinned === undefined || typeof t.pinned === "boolean"))) {
     throw new Error("Invalid spruce plan")

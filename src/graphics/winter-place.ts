@@ -2,21 +2,26 @@
 // assets/winter-clearing/05-concept-sheet.png: a round clearing ringed by spruces, the piano at its heart,
 // lanterns in a loose ring around it. The piano stands at the origin, its keys toward +z. The opening view looks in from +x.
 
-/** The cold light of the night sky: from high up, beyond the piano as the opening view sees it. */
-export const KEY = [-.548, .818, -.177] as const
+/** Toward the moon, which hangs low in the valley's gap as the opening view sees it. */
+export const KEY: readonly [number, number, number] = [-.9245, .3746, .0702]
 
-// The shore is still undecided: a round sheet under the piano, or one that also runs out toward the opening view.
-// On the development server, ?ice=channel shows the second.
-const channel = import.meta.env.DEV && new URLSearchParams(globalThis.location?.search).get("ice") === "channel"
+/** The valley runs this way from the piano, in x and z: straight away from the opening view. */
+export const VALLEY = [-.99104, -.13357] as const
+/** Metres down the valley, and metres to the right of its line. */
+export const inValley = (x: number, z: number) => [x * VALLEY[0] + z * VALLEY[1], z * VALLEY[0] - x * VALLEY[1]] as const
 
-/** Metres from the ice's edge: negative on the ice, positive on the snow. */
+const clamped = (from: number, to: number, x: number) => { const t = Math.min(1, Math.max(0, (x - from) / (to - from))); return t * t * (3 - 2 * t) }
+/** How far right of the valley's line the frozen stream runs, at each distance down it. */
+export const streamAt = (down: number) => -4.2 * Math.sin(down * .11) * clamped(3, 14, down)
+
+/** Metres from the ice's edge: negative on the ice, positive on the snow. A round sheet under the piano, fed by a stream from the valley. */
 export function shore(x: number, z: number) {
   const a = Math.atan2(z, x)
   const ring = Math.hypot(x, z) - 5.35 - .34 * Math.sin(3 * a + 1) - .2 * Math.sin(5 * a + 2) - .1 * Math.sin(9 * a)
-  if (!channel) return ring
-  const run = Math.max(Math.abs(z - .6 * Math.sin(x * .4)) - 1.3 - .17 * x, x - 19, -x)
-  const h = Math.max(1.4 - Math.abs(ring - run), 0) / 1.4
-  return Math.min(ring, run) - h * h * .35
+  const [down, right] = inValley(x, z)
+  const run = Math.max(Math.abs(right - streamAt(down)) - 1.25 - .03 * down - .3 * Math.sin(down * .37), down - 88, 2 - down)
+  const h = Math.max(1.8 - Math.abs(ring - run), 0) / 1.8
+  return Math.min(ring, run) - h * h * .45
 }
 
 /** The same in GLSL. */
@@ -24,9 +29,12 @@ export const SHORE_GLSL = `
 float shore(vec2 p) {
   float a = atan(p.y, p.x);
   float ring = length(p) - 5.35 - .34 * sin(3. * a + 1.) - .2 * sin(5. * a + 2.) - .1 * sin(9. * a);
-  ${channel ? `float run = max(max(abs(p.y - .6 * sin(p.x * .4)) - 1.3 - .17 * p.x, p.x - 19.), -p.x);
-  float h = max(1.4 - abs(ring - run), 0.) / 1.4;
-  return min(ring, run) - h * h * .35;` : "return ring;"}
+  const vec2 V = vec2(${VALLEY.join(",")});
+  float down = dot(p, V), right = p.y * V.x - p.x * V.y;
+  float run = abs(right + 4.2 * sin(down * .11) * smoothstep(3., 14., down)) - 1.25 - .03 * down - .3 * sin(down * .37);
+  run = max(max(run, down - 88.), 2. - down);
+  float h = max(1.8 - abs(ring - run), 0.) / 1.8;
+  return min(ring, run) - h * h * .45;
 }`
 
 const hash = (x: number, y: number) => {
@@ -44,15 +52,17 @@ function valueNoise(x: number, y: number) {
   return near * (1 - q) + far * q
 }
 
-/** The snow before it drifts against the rocks. Level on the ice, banked along its shore, mounded toward the trees, rising to hills beyond them. */
+/** The snow before it drifts against the rocks. Level on the ice, banked along its shore, mounded toward the trees, rising to hills beyond them. The valley's floor stays open and climbs gently, so a low eye can follow the stream up it. */
 function openGround(x: number, z: number) {
-  const r = Math.hypot(x, z)
+  const r = Math.hypot(x, z), [down, right] = inValley(x, z)
+  const flank = 1 - (1 - smoothstep(5, 22, Math.abs(right - streamAt(down)))) * smoothstep(6, 14, down)
+  const floor = 4.6 * smoothstep(7, 58, down)
   const drifts = (valueNoise(x * .2, z * .2) * .5 + valueNoise(x * .7 + 7, z * .7) * .12) * smoothstep(5, 10, r)
   const mounds = valueNoise(x * .35 + 3, z * .35) ** 2 * 1.1 * smoothstep(8, 13, r)
   const bowl = 9 * smoothstep(22, 95, r) ** 2 + valueNoise(x * .035, z * .035) * 5 * smoothstep(24, 80, r)
   const off = shore(x, z)
   const bank = (.10 + .16 * valueNoise(x * .9 + 11, z * .9)) * smoothstep(-.05, .8, off)
-  return (drifts + mounds + bowl) * smoothstep(0, 2.5, off) + bank
+  return ((drifts + mounds) * (.2 + .8 * flank) + bowl * (.3 + .7 * flank)) * smoothstep(0, 2.5, off) + floor + bank
 }
 
 /** A repeatable sequence between 0 and 1, so the clearing is the same every visit. */
@@ -65,15 +75,15 @@ export function seeded(seed: number) {
   }
 }
 
-/** Eight lanterns in a loose ring: angle from +x in degrees, distance from the piano, and size. */
-const LANTERN_RING = [[42, 7.1, 1.06], [80, 6.4, .92], [125, 7.6, 1], [165, 6.8, .95], [-155, 7.4, 1.03], [-115, 6.2, .92], [-92, 7.3, .97], [-38, 6.9, 1.1]] as const
+/** Gaps the small rocks leave open around the ice: angle from +x in degrees, and distance from the piano. */
+const GAPS = [[42, 7.1], [80, 6.4], [125, 7.6], [165, 6.8], [-155, 7.4], [-115, 6.2], [-92, 7.3], [-38, 6.9]] as const
 
 export const ROCK_KINDS = "abcd"
 
 /** Where each group of rocks gathers: its largest rock's place, width in metres and kind, then how many lie around it. */
 const ROCK_GROUPS = [
   [1.6, 8.9, 2.5, "c", 2], [-.2, -9.3, 2.6, "d", 3], [-5.2, 8.6, 2.1, "a", 2], [-9.6, 3.6, 2.4, "b", 2],
-  [-6.4, -8.6, 2.7, "c", 3], [8, -9.6, 2.3, "a", 2], [8.6, 9.4, 2.4, "d", 2], [-12.6, -5.6, 3, "b", 2],
+  [-6.4, -8.6, 2.7, "c", 3], [10.6, -12.6, 2.3, "a", 2], [13.2, 11.6, 2.4, "d", 2], [-12.6, -5.6, 3, "b", 2],
 ] as const
 
 /** Every rock, resting a little below the snow. `foot` is the height the snow reaches on it. */
@@ -84,14 +94,14 @@ export const ROCKS = (() => {
     const level = openGround(x, z)
     rocks.push({ x, y: level - size * .05, z, foot: level + size * .085, size, turn: random() * Math.PI * 2, lean: (random() - .5) * .12, kind })
   }
-  const lanterns = LANTERN_RING.map(([degrees, distance]) => [Math.cos(degrees * Math.PI / 180) * distance, Math.sin(degrees * Math.PI / 180) * distance] as const)
+  const gaps = GAPS.map(([degrees, distance]) => [Math.cos(degrees * Math.PI / 180) * distance, Math.sin(degrees * Math.PI / 180) * distance] as const)
   for (const [x, z, size, kind, around] of ROCK_GROUPS) {
     stand(x, z, size, kind)
     for (let left = around, tries = 0; left > 0 && tries < 60; tries++) {
       // Smaller ones lie close in, mostly to either side along the shore.
       const small = size * (.18 + .55 * random() ** 1.7), a = random() * Math.PI * 2, reach = size * .42 + small * (.1 + 1.6 * random())
       const px = x + Math.cos(a) * reach, pz = z + Math.sin(a) * reach
-      if (shore(px, pz) < .35 + small * .5 || lanterns.some(([lx, lz]) => Math.hypot(lx - px, lz - pz) < .55 + small * .5)) continue
+      if (shore(px, pz) < .35 + small * .5 || gaps.some(([lx, lz]) => Math.hypot(lx - px, lz - pz) < .55 + small * .5)) continue
       if (rocks.some(rock => Math.hypot(rock.x - px, rock.z - pz) < (rock.size + small) * .33)) continue
       stand(px, pz, small, ROCK_KINDS[Math.floor(random() * 4)]!)
       left--
@@ -110,20 +120,48 @@ export function groundHeight(x: number, z: number) {
   return openGround(x, z) + drift * smoothstep(0, .6, shore(x, z))
 }
 
-/** Where a lantern's flame burns, in metres above the ground at size 1 (see tools/blender/lantern.py). */
-export const LANTERN_FLAME = .925
+/** The tallest a treetop may stand, in degrees above the opening view's horizon, at each angle from the valley's line: low behind the piano, climbing to the sides. */
+const SKYLINE = [[0, 5], [5, 6], [10, 8.5], [15, 12.5], [20, 17], [26, 23], [34, 33], [60, 50]] as const
+/** Where the opening view stands, down at the snow. */
+const OPENING = [12.47, .76, .88] as const
 
-/** Where each lantern stands on the snow, the flame's height above it, and its size. */
-export const LANTERNS = LANTERN_RING.map(([degrees, distance, size]) => {
-  const a = degrees * Math.PI / 180, x = Math.cos(a) * distance, z = Math.sin(a) * distance
-  return [x, groundHeight(x, z), z, LANTERN_FLAME * size, size] as const
-})
+/** How tall a tree may grow here, in metres. Nothing grows on the ice. */
+export function treeRoom(x: number, z: number) {
+  if (shore(x, z) < 2) return 0
+  const [down, right] = inValley(x - OPENING[0], z - OPENING[2])
+  const a = Math.abs(Math.atan2(right, down)) * 180 / Math.PI
+  const i = SKYLINE.findIndex(([at]) => a <= at)
+  if (i < 0) return Infinity
+  const [x1, y1] = SKYLINE[i]!, [x0, y0] = SKYLINE[Math.max(0, i - 1)]!
+  const up = y0 + (y1 - y0) * (a - x0) / (x1 - x0 || 1)
+  // No two tops line up.
+  const uneven = .86 + .24 * Math.abs(Math.sin(x * 5.1 + z * 3.7))
+  return OPENING[1] + Math.hypot(down, right) * Math.tan(up * Math.PI / 180) * uneven - groundHeight(x, z)
+}
 
-/** The gold light inside the open piano, over the strings. */
-export const PIANO_GLOW = [0, 1.02, -.95] as const
+/** Trees that make the valley, as x, z and height: tall ones stepping down each side of the clearing, then a far wood that closes its end around the stream. */
+export const VALLEY_TREES = (() => {
+  const trees: [number, number, number][] = [
+    [4.5, 15.2, 21], [-.5, 14.2, 17], [-5.5, 14.6, 14], [-10.5, 13, 10.5], [-14.5, 10.2, 8], [8.6, 14.8, 12],
+    [4.2, -15.4, 20], [-1.2, -14.6, 16], [-6.2, -14.4, 13], [-11.2, -12.4, 9.5], [-15, -9.4, 7], [8.8, -14.4, 14],
+  ]
+  const random = seeded(19)
+  for (let tries = 0; trees.length < 120 && tries < 900; tries++) {
+    const down = 58 + 48 * random(), right = (random() - .5) * 84
+    const height = 4.5 + 4.5 * random() + Math.abs(right) * .06
+    if (Math.abs(right - streamAt(down)) < 3.2 + .05 * down) continue
+    const x = VALLEY[0] * down - VALLEY[1] * right, z = VALLEY[1] * down + VALLEY[0] * right
+    if (trees.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 1.3 + height * .12)) continue
+    trees.push([x, z, height])
+  }
+  return trees
+})()
 
-/** Every warm light, as x, y, z and strength. The piano's comes last. */
-export const LIGHTS = [...LANTERNS.map(([x, y, z, flame]) => [x, y + flame, z, 1.15] as const), [...PIANO_GLOW, 5] as const]
+/** The player's hand lantern on the piano, above the treble keys: where it stands, then its flame's height above its foot (see tools/blender/hand_lantern.py). */
+export const HAND_LANTERN = [.60, 1.066, -.13, .104] as const
+
+/** The only warm light: its flame, as x, y and z, and its strength. */
+export const LAMP = [HAND_LANTERN[0], HAND_LANTERN[1] + HAND_LANTERN[3], HAND_LANTERN[2], 7.5] as const
 
 const linear = (hex: string) => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2)
 const vec3 = (c: number[]) => `vec3(${c.map(v => v.toFixed(4)).join(",")})`
@@ -134,30 +172,26 @@ const vec3 KEY = vec3(${KEY.join(",")});
 // The piano's shading calls its key light SUN.
 const vec3 SUN = KEY;
 // Cold light from the sky, and the ambient night.
-const vec3 SKYGLOW = vec3(.035,.050,.110);
-const vec3 NIGHTSKY = vec3(.020,.030,.068);
-// The sheet's orange, for the light the lanterns and the piano throw, and its cream for their hot hearts.
+// Both shift as the moon gives way to the aurora. Left alone, they stand at zero.
+uniform vec3 uMoonShift, uSkyShift;
+#define SKYGLOW (vec3(.035,.050,.110) + uMoonShift)
+#define NIGHTSKY (vec3(.020,.030,.068) + uSkyShift)
+// The sheet's orange, for the light the lantern throws, and its cream for the flame's hot heart.
 const vec3 EMBER = ${vec3(linear("#da8445").map((v, _, all) => v / all[0]!))};
 const vec3 CREAM = ${vec3(linear("#f3ccab"))};
-const int LIGHTS = ${LIGHTS.length};
-const vec4 LANTERN[LIGHTS] = vec4[LIGHTS](${LIGHTS.map(l => `vec4(${l.map(v => v.toFixed(3)).join(",")})`).join(",")});
+const vec4 LANTERN = vec4(${LAMP.map(v => v.toFixed(3)).join(",")});
 vec3 toLight(vec3 c) { return pow(max(c, vec3(0.)), vec3(2.2)); }
 vec3 toDisplay(vec3 c) { return pow(max(c, vec3(0.)), vec3(1. / 2.2)); }
-// Warm light from the lanterns and the piano, on a surface facing n.
+// Warm light from the lantern, on a surface facing n.
 vec3 lanternLight(vec3 p, vec3 n) {
-  float sum = 0.;
-  for (int i = 0; i < LIGHTS; i++) {
-    vec3 d = LANTERN[i].xyz - p;
-    float r2 = dot(d, d);
-    sum += LANTERN[i].w * max(dot(n, d) * inversesqrt(r2), 0.) / (r2 + .25);
-  }
-  return mix(EMBER, CREAM, .25) * sum * 1.4;
+  vec3 d = LANTERN.xyz - p;
+  float r2 = dot(d, d);
+  return mix(EMBER, CREAM, .25) * LANTERN.w * max(dot(n, d) * inversesqrt(r2), 0.) / (r2 + .9) * 1.4;
 }
 // The same light where there is no surface, such as on a snowflake.
 vec3 lanternGlow(vec3 p) {
-  float sum = 0.;
-  for (int i = 0; i < LIGHTS; i++) { vec3 d = LANTERN[i].xyz - p; sum += LANTERN[i].w / (dot(d, d) + .25); }
-  return mix(EMBER, CREAM, .25) * sum;
+  vec3 d = LANTERN.xyz - p;
+  return mix(EMBER, CREAM, .25) * LANTERN.w / (dot(d, d) + .9);
 }`
 
 /** The air between the eye and an object, which fades it toward the night sky behind. Needs NIGHT first. */

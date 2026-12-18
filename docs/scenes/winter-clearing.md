@@ -7,13 +7,16 @@ The owner's direction for the second Scene, and what was chosen along the way. W
 
 ## What the owner chose
 
-- **Follow the concept sheet,** `05-concept-sheet.png`. Where an earlier choice disagrees with it, the sheet wins: this replaced the frozen creek, the full moon and a teal-only aurora.
-- **A round clearing** ringed by narrow, snow-laden spruces, with the piano at its heart and about eight low classic lanterns in a loose ring around it. Snow-capped rocks and mounds gather toward the trees. Wet ground in front of the piano mirrors its gold.
+- **Follow the concept sheet,** `05-concept-sheet.png`. Where an earlier choice disagrees with it, the sheet wins: this replaced the frozen creek and the teal-only aurora. The moon and a true aurora came back later, below.
+- **A round clearing** ringed by narrow, snow-laden spruces, with the piano at its heart. Snow-capped rocks and mounds gather toward the trees.
+- **One hand lantern is the only warm light.** An old oil lantern stands on the piano above the high keys, as if the player carried it out. It replaced the sheet's ring of lanterns and the piano's own golden glow, which hid the moonlight and the aurora on the snow. Roman Zavada's concerts under the aurora near Yellowknife are the reference.
 - **The opening view is the sheet's keyframe:** low, the piano side-on with the player on the left, and the sky filling most of the picture.
 - **Its palette:** `#0e1724` `#1c2b41` `#384766` `#7d7f9d` for the night, `#f3ccab` and `#da8445` for the warm light.
-- **No moon.** Before the awakening the sky holds only stars and the snowfall.
+- **A moon first, then the aurora.** Slight moonlight until the awakening, when the moon dims and makes way for the aurora. It hangs low in the valley's gap, behind the piano.
+- **A valley.** The forest is low behind the piano and climbs to the sides, so the opening view looks down it, as in the keyframe. A frozen stream winds from the ice up into the gap.
+- **An aurora as close as possible to a real one,** in its look, path and colour. Its bands run along the valley at their true height, so perspective gathers them into the gap. Green, faint red high above, pink along the lower edge where it is most active. Gold stays with the lantern.
 - **The music moves through the sheet's four states:** calm, build, peak and resolution.
-- **The large moment follows the sheet's sequence:** snowfall, hush, the aurora opens, full resonance, with a ribbon spiralling up from the piano. At its peak the aurora and the ribbon take the sheet's pink and magenta as well as teal and gold.
+- **The large moment follows the sheet's sequence:** snowfall, hush, the aurora opens, full resonance. The band that winds from the gap to overhead takes the place of the sheet's golden ribbon.
 - **A hush, not a burst.** Horizon's night arrives fast, as a front with a ragged glowing edge. Here the world goes still and quiet first, and the falling snow stops in mid-air. The aurora is the exhale.
 
 ## The references
@@ -53,7 +56,7 @@ The owner then chose to follow it over the creek, the moon and the teal-only aur
 ## Starting point
 
 - **The place.** A round clearing ringed by tall spruces, with steep forested hills behind.
-- **Light.** A dark navy night lit warm by a ring of lanterns and by the piano itself. Snowflakes turn gold only where they pass through that light.
+- **Light.** A dark navy night lit warm only by the hand lantern. Snowflakes turn gold only where they pass through that light.
 - **The notes.** Snowflakes near the piano catch the light and hang in the air while the key is held, so a Stem's length still shows the hold. Frost spreads where a note settles.
 - **The large moment.** The awakening above. It is rare and the build-up stays invisible. The snow stopping and rising may still belong in it.
 - **Ambient audio.** The hush of snow, which absorbs sound, with distant creaking pines and an occasional clump falling from a branch. The same restraint as Horizon: no howling wind.

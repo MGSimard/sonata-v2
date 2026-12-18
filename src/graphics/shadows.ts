@@ -3,7 +3,7 @@ import {
   OneFactor, OrthographicCamera, PerspectiveCamera, RawShaderMaterial, Scene, Vector3, WebGLRenderTarget, type WebGLRenderer,
 } from "three"
 import type { Quality } from "./protocol"
-import { KEY, LIGHTS } from "./winter-place"
+import { KEY, LAMP } from "./winter-place"
 
 // Nothing that casts a shadow in the clearing moves, so its shadows are traced once from the real models onto a map
 // of the ground. Red holds the warm light each spot loses, green the warm light it would have, blue the moonlight it loses,
@@ -16,12 +16,12 @@ const FACES: [Vector3, Vector3][] = [
   [new Vector3(0, 0, 1), new Vector3(0, 1, 0)], [new Vector3(0, 0, -1), new Vector3(0, 1, 0)],
   [new Vector3(0, -1, 0), new Vector3(0, 0, 1)],
 ]
-/** Starts outside a lantern's own glass and tray, so only its post and what stands around it cast shadows. */
-const NEAR = .24, FAR = 30
+/** Close enough to catch the lid the lantern stands on. The lantern itself is left out. */
+const NEAR = .06, FAR = 30
 
 export const SHADOW_GLSL = `
 uniform sampler2D uShadow;
-// How much of the light reaches the ground here: the lamps', the moon's and the open sky's.
+// How much of the light reaches the ground here: the lantern's, the moon's and the open sky's.
 vec3 unshaded(vec2 p) {
   vec4 s = texture(uShadow, p / ${SPAN.toFixed(1)} + .5);
   float inside = smoothstep(.5, .46, max(abs(p.x), abs(p.y)) / ${SPAN.toFixed(1)});
@@ -65,7 +65,7 @@ vec2 look(vec3 d) {
 void main() {
   vec3 d = world - uLamp.xyz;
   float r = length(d);
-  float light = uLamp.w * max(-d.y, 0.) / r / (r * r + .25);
+  float light = uLamp.w * max(-d.y, 0.) / r / (r * r + .9);
   if (r > 14. || light < 1e-5) discard;
   vec3 side = normalize(cross(d, vec3(0., 1., 0.)) + 1e-5), up = normalize(cross(side, d));
   // Find what stands between, then blur by how far behind it this spot lies.
@@ -82,8 +82,8 @@ void main() {
       lost += step(z.y, z.x - .02) / 48.;
     }
   }
-  // Far shadows dissolve, and a post leaves none at its own foot.
-  lost *= smoothstep(14., 8., r) * smoothstep(.08, .45, length(d.xz));
+  // Far shadows dissolve.
+  lost *= smoothstep(14., 8., r);
   o = vec4(light * lost, light, 0., 0.);
 }`
 
@@ -123,7 +123,7 @@ export class Shadows {
     this.target.texture.anisotropy = 4
   }
 
-  /** Traces everything again. `low` stands on the ground, `piano` glows from inside and so never shades its own light, `trees` only stop the moon. */
+  /** Traces everything again. `low` stands on the ground, and `trees` only stop the moon. */
   trace(renderer: WebGLRenderer, scene: Scene, ground: Mesh, { low, piano, trees }: Record<"low" | "piano" | "trees", Object3D[]>) {
     const shown = scene.children.map(child => [child, child.visible] as const)
     const only = (parts: Object3D[]) => { for (const [child] of shown) child.visible = parts.includes(child) || "isLight" in child }
@@ -153,8 +153,9 @@ export class Shadows {
       renderer.setRenderTarget(this.target)
       renderer.setClearColor(0, 0)
       renderer.clear()
-      for (const [x, y, z, strength] of LIGHTS) {
-        only(strength === LIGHTS.at(-1)![3] ? low : [...low, ...piano])
+      {
+        const [x, y, z, strength] = LAMP
+        only([...low, ...piano])
         const at = new Vector3(x, y, z)
         renderer.autoClear = true
         const faces = FACES.map(([ahead, up], f) => {

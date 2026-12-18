@@ -1,13 +1,14 @@
 import {
-  AddEquation, CubeCamera, CustomBlending, DirectionalLight, GLSL3, OneFactor, PlaneGeometry, RawShaderMaterial, Group, HalfFloatType, HemisphereLight, LinearMipmapLinearFilter, Mesh, type Object3D, PerspectiveCamera,
+  CubeCamera, DirectionalLight, Group, HalfFloatType, HemisphereLight, LinearMipmapLinearFilter, Mesh, type Object3D, PerspectiveCamera,
   PointLight, Scene, Vector3, WebGLCubeRenderTarget, WebGLRenderTarget, WebGLRenderer,
 } from "three"
 import type { Moment } from "../audio/ambience"
+import { AURORA_GLSL, Aurora, type SkyState } from "./aurora"
 import { addAtmosphere, type FigureLook } from "./atmosphere"
 import type { GlareLook } from "./glare"
 import { Glare } from "./glare"
 import { loadIce } from "./ice"
-import { lanterns } from "./lanterns"
+import { handLantern } from "./hand-lantern"
 import { seatedMannequin } from "./mannequin"
 import { NightSky } from "./night-sky"
 import { loadPiano, type PianoLook } from "./piano"
@@ -21,26 +22,35 @@ import { Shadows } from "./shadows"
 import { snowfall } from "./snowfall"
 import { snowfield } from "./snowfield"
 import { fitLens, noiseTexture, type Point, type SceneView } from "./view"
-import { AIR, KEY, LANTERNS, NIGHT, PIANO_GLOW } from "./winter-place"
+import { AIR, KEY, LAMP, NIGHT } from "./winter-place"
 
 type Uniforms = Record<string, { value: any }>
 const uniformsOf = (mesh: Mesh) => (mesh.material as unknown as { uniforms: Uniforms }).uniforms
 
 // What a polished surface sees: the clearing, photographed once from just above the strings. Returns linear light.
-const SURROUNDINGS = `
+const SURROUNDINGS = `${AURORA_GLSL}
 uniform highp samplerCube clearing;
 vec3 surroundings(vec3 from, vec3 ray, float blur) {
   float spread = log2(length(fwidth(ray)) * .5 + 1e-6);
-  return toLight(textureLod(clearing, ray, max(blur * 7., spread + log2(float(textureSize(clearing, 0).x)))).rgb);
+  float soft = max(blur * 7., spread + log2(float(textureSize(clearing, 0).x)));
+  vec4 seen = textureLod(clearing, ray, soft);
+  // Open sky has no alpha. The aurora moves, so it is added to the photograph there.
+  vec3 c = toLight(seen.rgb) + aurora(ray, soft + 1.) * (1. - clamp(seen.a, 0., 1.)) * smoothstep(-.02, .06, ray.y);
+  // The hand lantern's flame is close, so it is mirrored from where it stands.
+  vec3 to = LANTERN.xyz - from;
+  float along = max(dot(to, ray), 0.), miss = length(to - ray * along), size = .016 + blur * .5 * along;
+  c += mix(EMBER, CREAM, .5) * (3.5 * exp(-miss * miss / (size * size)) * .00026 / (size * size) + .10 * exp(-miss / .05)) * step(1e-4, along);
+  return c;
 }`
 
-/** Moonlight from above, and the lanterns and its own strings lighting it warm from close by. */
+/** Moonlight from above, and the lantern on its lid lighting it warm. */
 const piano = (uniforms: PianoLook["uniforms"]): PianoLook => ({
   uniforms,
   glsl: `${NIGHT} ${AIR} ${SURROUNDINGS}
 const vec3 SKYLIGHT = vec3(.05,.07,.13), KEYTOP = vec3(.05,.06,.09), KEYLIGHT = vec3(.34,.42,.70);
-const vec3 EDGELIGHT = vec3(.25,.32,.60), LIVELY = vec3(.05,.20,.20), HELD = vec3(1.,.70,.32);
-vec3 lamps(vec3 p, vec3 n) { return lanternLight(p, n); }`,
+const vec3 EDGELIGHT = vec3(.25,.32,.60), GILT = vec3(.16), LIVELY = vec3(.05,.20,.20), HELD = vec3(1.,.70,.32);
+// The shelf under the lantern keeps most of its light off the keys.
+vec3 lamps(vec3 p, vec3 n) { return lanternLight(p, n) * (p.y < .82 && p.z > 0. ? .38 : 1.); }`,
 })
 
 const figure = (uniforms: FigureLook["uniforms"]): FigureLook => ({
@@ -54,9 +64,9 @@ const figure = (uniforms: FigureLook["uniforms"]): FigureLook => ({
 }`,
 })
 
-// Gold around the lanterns and the moon, fading to a cold blue veil.
+// Gold around the lantern and the moon, fading to a cold blue veil.
 const GLARE: GlareLook = {
-  // No single light in the sky to look into: only the lanterns and the piano glow.
+  // No single light in the sky to look into: only the lantern glows.
   direction: KEY,
   tints: [
     [.100, .090, .078], [.130, .100, .068], [.115, .078, .045], [.075, .052, .032],
@@ -65,46 +75,6 @@ const GLARE: GlareLook = {
   squint: 1,
   rays: 0,
   streak: 0,
-}
-
-/** Gold light hanging in the air around the piano, drawn just behind it from wherever the eye is. */
-function aura() {
-  const mesh = new Mesh(new PlaneGeometry(2, 2), new RawShaderMaterial({
-    glslVersion: GLSL3, transparent: true, depthWrite: false,
-    blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor,
-    vertexShader: `
-precision highp float;
-uniform mat4 viewMatrix, projectionMatrix;
-uniform vec3 cameraPosition;
-in vec3 position;
-out vec2 P;
-out float height;
-void main() {
-  vec3 centre = vec3(${PIANO_GLOW[0]}, .9, ${PIANO_GLOW[2]});
-  vec3 away = normalize(centre - cameraPosition);
-  vec4 q = viewMatrix * vec4(centre + away * 1.4, 1.);
-  q.xy += position.xy * vec2(4.6, 3.6);
-  P = position.xy;
-  height = (transpose(mat3(viewMatrix)) * (q.xyz - viewMatrix[3].xyz)).y;
-  gl_Position = projectionMatrix * q;
-}`,
-    fragmentShader: `
-precision highp float;
-in vec2 P;
-in float height;
-out vec4 o;
-void main() {
-  vec2 p = P * vec2(1., 1.25) - vec2(0., -.15);
-  float r2 = dot(p, p);
-  float glow = exp(-r2 * 5.) * 1.1 + exp(-r2 * 1.4) * .26;
-  // Fades out above the ground, which would otherwise cut it off in a straight line.
-  glow *= smoothstep(0., .9, height);
-  o = vec4(vec3(1.,.58,.30) * glow * (1. - smoothstep(.8, 1., max(abs(P.x), abs(P.y)))), 0.);
-}`,
-  }))
-  mesh.frustumCulled = false
-  mesh.renderOrder = 9
-  return mesh
 }
 
 /** Draws the winter clearing at night. */
@@ -127,6 +97,12 @@ export class WinterView implements SceneView {
   #mirror: WebGLRenderTarget
   #mirrorCamera = new PerspectiveCamera()
   #ahead = new Vector3()
+  #sky = new NightSky()
+  #aurora?: Aurora
+  /** The moon and the aurora. */
+  night: SkyState = { moon: 1, open: 0, active: 0 }
+  #lit = ""
+  #lantern = new Group()
 
   constructor(canvas: OffscreenCanvas | HTMLCanvasElement, spec: SceneSpec, quality: Quality,
     grove?: (sky: import("three").Texture, reflect: () => void, renderer: WebGLRenderer) => Promise<Group>,
@@ -137,7 +113,7 @@ export class WinterView implements SceneView {
     const noise = noiseTexture(spec)
     const samples = quality === "low" ? 0 : 4
 
-    const sky = new NightSky()
+    const sky = this.#sky
     sky.capture(this.#renderer)
     const environment = { value: sky.environment }
     this.#mirror = new WebGLRenderTarget(1, 1, {
@@ -151,44 +127,45 @@ export class WinterView implements SceneView {
     const original = grove || compare ? null : pines(noise, quality)
     if (original) parts.splice(1, 0, original)
     for (const part of parts) uniformsOf(part).environment = environment
-    this.#scene.add(sky.mesh, ...parts, this.#snow, aura(), this.#character)
+    this.#scene.add(sky.mesh, ...parts, this.#snow, this.#character)
     this.#glare = new Glare(samples, GLARE)
 
-    // Only the player: the cold night sky, and warm light from the lanterns and the strings.
+    // Only the player: the cold night sky, and warm light from the lantern.
     const cold = new DirectionalLight(0x7d8fc0, .5)
     cold.position.set(...KEY)
     this.#scene.add(cold, new HemisphereLight(0x1c2b41, 0x384766, .45))
-    for (const [x, y, z, flame] of LANTERNS) {
-      const light = new PointLight(0xda8445, 3)
-      light.position.set(x, y + flame, z)
-      this.#scene.add(light)
-    }
-    const strings = new PointLight(0xf3ccab, 9)
-    strings.position.set(...PIANO_GLOW)
-    this.#scene.add(strings)
+    const flame = new PointLight(0xefb27c, 2.6)
+    flame.position.set(LAMP[0], LAMP[1], LAMP[2])
+    this.#scene.add(flame)
 
     // The piano and the player mirror the clearing as it stands without them.
     const clearing = new WebGLCubeRenderTarget(512, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter })
-    const uniforms = { environment, clearing: { value: clearing.texture } }
+    const uniforms = { environment, clearing: { value: clearing.texture }, uAurora: sky.uniforms.uAurora, uAuroraOn: sky.uniforms.uAuroraOn }
     const capture = new CubeCamera(.1, 140, clearing)
     capture.position.set(...PLACE)
     const reflect = () => {
-      const visible = this.#character.visible
-      this.#character.visible = this.#snow.visible = false
+      const visible = this.#character.visible, { uMoon, uAuroraOn } = this.#sky.uniforms
+      // The moon and the aurora come and go, so the photograph holds neither.
+      const now = [uMoon.value, uAuroraOn.value]
+      uMoon.value = uAuroraOn.value = 0
+      this.#character.visible = this.#snow.visible = this.#lantern.visible = false
       try {
         capture.update(this.#renderer, this.#scene)
       } finally {
+        ;[uMoon.value, uAuroraOn.value] = now as [number, number]
         this.#character.visible = visible
-        this.#snow.visible = true
+        this.#snow.visible = this.#lantern.visible = true
       }
     }
     const renderer = this.#renderer
     const casting = { low: [this.#character] as Object3D[], piano: [] as Object3D[], trees: [] as Object3D[] }
     const shade = () => shadows.trace(renderer, this.#scene, ground, casting)
     this.ready = (async () => {
-      const [ice, boulders, lamps] = await Promise.all([loadIce(), rocks(noise, environment, shadow), lanterns(this.#shared.uTime, noise, environment, shadow)])
-      this.#scene.add(boulders, lamps)
-      casting.low.push(boulders, lamps)
+      const [ice, boulders, lantern] = await Promise.all([loadIce(), rocks(noise, environment, shadow), handLantern(this.#shared.uTime, noise, environment)])
+      this.#scene.add(boulders, lantern)
+      casting.low.push(boulders)
+      // The lantern stands too close to the piano to be in its photograph. The flame is mirrored from where it burns instead.
+      this.#lantern = lantern
       if (original) casting.trees = [original]
       uniformsOf(ground).uIceRelief!.value = ice.relief
       uniformsOf(ground).uIceLayers!.value = ice.layers
@@ -274,8 +251,37 @@ export class WinterView implements SceneView {
     this.#camera.lookAt(...target)
     // The lens spans only the visible share of the canvas.
     uniformsOf(this.#snow).uPixels!.value = this.#renderer.domElement.height * this.#visible / (2 * Math.tan(this.#camera.fov * Math.PI / 360))
+    this.#lightSky(time, this.night)
     this.#reflect()
     this.#glare.render(this.#renderer, this.#scene, this.#camera)
+  }
+
+  #lightSky(time: number, night: SkyState) {
+    const sky = this.#sky.uniforms, { moon, open, active } = night
+    const programs = this.#renderer.info.programs as unknown as { program: WebGLProgram }[]
+    // Moonlight holds still, so it only needs setting again for a new material.
+    const lit = open > 0 ? "" : `${moon} ${programs.length}`
+    if (lit && lit === this.#lit) return
+    this.#lit = lit
+    if (open > 0) (this.#aurora ??= new Aurora()).draw(this.#renderer, time, night)
+    sky.uMoon.value = moon
+    sky.uAuroraOn.value = open > 0 ? 1 : 0
+    sky.uAurora.value = this.#aurora?.texture ?? null
+    this.#sky.capture(this.#renderer)
+    // Everything in the clearing shares two cold lights. Moonlight gives way to the aurora's, which comes from the whole sky.
+    const glow = open * (.25 + .75 * active) * (.92 + .08 * Math.sin(time * .7) * Math.sin(time * .31))
+    const shift = (base: number[], lit: number[], aurora: number[]) => base.map((v, i) => lit[i]! * moon + v * .22 + aurora[i]! * glow - v)
+    const key = shift([.035, .050, .110], [.105, .142, .225], [.012, .062, .046]), all = shift([.020, .030, .068], [.016, .026, .050], [.012, .062, .046])
+    const gl = this.gl
+    for (const { program } of programs) {
+      for (const [name, value] of [["uMoonShift", key], ["uSkyShift", all]] as const) {
+        const at = gl.getUniformLocation(program, name)
+        if (!at) continue
+        gl.useProgram(program)
+        gl.uniform3fv(at, value)
+      }
+    }
+    this.#renderer.resetState()
   }
 
   /** How high the horizon lies in the picture, from -1 to 1. The view never rolls, so it is level. */

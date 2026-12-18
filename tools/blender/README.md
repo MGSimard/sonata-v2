@@ -126,7 +126,7 @@ blender --background --factory-startup --python-exit-code 1 --python tools/blend
 node tools/blender/ice-shoot.mjs assets/winter-clearing/ice/<round>
 ```
 
-The material is `src/graphics/ice.ts`. The shoreline is `shore` in `src/graphics/winter-place.ts`, and the material never reads it. Judge both on `/tools/blender/ice.html?ice=ring` and `?ice=channel`.
+The material is `src/graphics/ice.ts`. The shoreline is `shore` in `src/graphics/winter-place.ts`, and the material never reads it. Judge both on `/tools/blender/ice.html`, and the moon, aurora and valley on `/tools/blender/aurora.html`.
 
 ## Rocks
 
@@ -140,13 +140,13 @@ node tools/blender/ice-shoot.mjs assets/winter-clearing/rocks ring-open ring-roc
 
 `ROCK_GROUPS` in `src/graphics/winter-place.ts` places them, and `groundHeight` drifts snow against them. Megascans and other Fab assets stay out: this repository is public, and the Fab Standard License bans standalone redistribution.
 
-## Lantern
+## Hand lantern
 
-`lantern.py` models the lantern from the concept sheet's close-up tile. `src/graphics/lanterns.ts` shades it and draws the flame inside the glass.
+`hand_lantern.py` models the oil lantern on the piano, after the Feuerhand Baby Special: 26 cm tall, with side tubes, a guarded globe and a tipped handle. `src/graphics/hand-lantern.ts` shades it and draws its flame, its halo and its pool of light on the lid.
 
 ```
-blender --background --factory-startup --python-exit-code 1 --python tools/blender/lantern.py
-node tools/blender/ice-shoot.mjs assets/winter-clearing/lantern/<round> ring-lantern ring-post ring-open
+blender --background --factory-startup --python-exit-code 1 --python tools/blender/hand_lantern.py
+node tools/blender/aurora-shoot.mjs assets/winter-clearing/aurora/<round> lantern-0 piano-0 seat-0 open-0
 ```
 
-`FLAME` in the generator and `LANTERN_FLAME` in `src/graphics/winter-place.ts` must match.
+`FLAME` in the generator must match the last number of `HAND_LANTERN` in `src/graphics/winter-place.ts`.

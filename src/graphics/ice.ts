@@ -77,17 +77,16 @@ vec3 iceSurface(vec3 p, vec3 v, vec3 sky, float drift, float lit) {
       sum += w * toLight(textureLod(uMirror, at + vec2(0., float(k) * (.004 + .016 * rough)), 1. + 4. * rough).rgb);
       total += w;
     }
-    mirrored = sum / total;
+    // The mirror lies level with the piano, so ice further up the valley reflects the open sky instead.
+    mirrored = mix(sum / total, mirrored, smoothstep(.15, .7, p.y));
   }
-  // Lanterns and piano catch on ridges, crack lips and frost grains.
+  // Lantern light catches on ridges, crack lips and frost grains.
   vec3 glitter = vec3(0.);
   float tight = mix(260., 24., rough);
-  for (int i = 0; i < LIGHTS; i++) {
-    vec3 d = LANTERN[i].xyz - p;
-    float r2 = dot(d, d);
-    vec3 l = d * inversesqrt(r2);
-    glitter += LANTERN[i].w * max(dot(n, l), 0.) / (r2 + .4) * pow(max(dot(n, normalize(l + v)), 0.), tight) * (tight + 2.) * .125;
-  }
+  vec3 d = LANTERN.xyz - p;
+  float r2 = dot(d, d);
+  vec3 l = d * inversesqrt(r2);
+  glitter += LANTERN.w * max(dot(n, l), 0.) / (r2 + .4) * pow(max(dot(n, normalize(l + v)), 0.), tight) * (tight + 2.) * .125;
   glitter *= lit * mix(EMBER, CREAM, .3) * (.05 + fresnel * .45) * (.35 + crack * 2.6 + frost * .3);
 
   vec3 c = body + inside + mirrored * fresnel * (1. - .88 * frost) * (1. - .6 * crack) + glitter;

@@ -3,7 +3,7 @@ import {
 } from "three"
 import { boughTexture } from "./bough"
 import type { Quality } from "./protocol"
-import { AIR, NIGHT, groundHeight, seeded } from "./winter-place"
+import { AIR, NIGHT, VALLEY_TREES, groundHeight, seeded, treeRoom } from "./winter-place"
 
 /**
  * The spruce on the concept sheet's props strip, traced at four times the sheet's size from the crop at sheet pixels
@@ -197,13 +197,14 @@ export function spruces(noise: Texture, trees: number[][], shapes: number[][]) {
 export function pineStands(quality: Quality) {
   const count = { low: 180, medium: 320, high: 500 }[quality]
   const random = seeded(7)
-  const trees: number[][] = []
+  const trees: number[][] = VALLEY_TREES.map(([x, z, height]) => [x, groundHeight(x, z) - .3, z, height])
   for (let tries = 0; trees.length < count && tries < count * 40; tries++) {
     // A wall of trees at the edge of the clearing, thinning toward the hills.
     const r = 17 + 58 * random() ** 1.5
     const a = random() * Math.PI * 2
     const x = Math.cos(a) * r, z = Math.sin(a) * r
-    const height = 8 + 10 * random() + (r < 26 ? 2 * random() : 0)
+    const height = Math.min(8 + 10 * random() + (r < 26 ? 2 * random() : 0), treeRoom(x, z))
+    if (height < 4) continue
     const room = 1.1 + height * .1
     if (trees.some(([tx, , tz]) => Math.hypot(tx! - x, tz! - z) < room)) continue
     trees.push([x, groundHeight(x, z) - .3, z, height])

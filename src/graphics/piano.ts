@@ -6,7 +6,7 @@ import { type Reflections, SURROUNDINGS } from "./reflection"
 
 /**
  * How a Scene lights the piano. The GLSL provides atmosphere() and surroundings(), the key light's
- * direction as SUN, and the colours below, plus lamps(): light from sources close by.
+ * direction as SUN, and the colours below, how brightly the strings show in the lid as GILT, plus lamps(): light from sources close by.
  */
 export interface PianoLook {
   glsl: string
@@ -18,7 +18,7 @@ export const horizonPiano = (reflections: Reflections): PianoLook => ({
   uniforms: reflections.uniforms,
   glsl: `${ATMOSPHERE} ${SURROUNDINGS}
 const vec3 SKYLIGHT = vec3(.22,.25,.36), KEYTOP = vec3(.40,.39,.44), KEYLIGHT = vec3(2.5,1.25,.86);
-const vec3 EDGELIGHT = vec3(1.,.47,.38), LIVELY = vec3(.07,.105,.38), HELD = vec3(.24,.42,1.);
+const vec3 EDGELIGHT = vec3(1.,.47,.38), GILT = vec3(1.), LIVELY = vec3(.07,.105,.38), HELD = vec3(.24,.42,1.);
 vec3 lamps(vec3 p, vec3 n) { return vec3(0.); }`,
 })
 
@@ -82,7 +82,7 @@ vec3 reflection(vec3 r, vec3 n, float rough) {
     float fan = hit.x * (1. + .35 * hit.y) / .24, strut = abs(fract(fan) - .5), wide = fwidth(hit.x) / .24;
     float string = mix(.75 + .25 * sin(hit.x * 520.), .75, smoothstep(.002, .006, fwidth(hit.x)));
     vec3 frame = mix(vec3(.25,.085,.034) * string, vec3(.90,.34,.11), 1. - smoothstep(.07 - wide, .10 + wide, strut));
-    c = mix(c, frame * mix(.45, 1., smoothstep(-1.9, -.3, hit.y)), inside.x * inside.y);
+    c = mix(c, frame * GILT * mix(.45, 1., smoothstep(-1.9, -.3, hit.y)), inside.x * inside.y);
   }
   return c;
 }

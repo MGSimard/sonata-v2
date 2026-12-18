@@ -2,7 +2,7 @@ import { readPlan, type Plan } from "./groves"
 
 // The graphics worker has no localStorage. Only the explicitly applied
 // snapshot crosses from the brush's draft into the development player.
-const name = "sonata-winter-preview-v1"
+const name = "sonata-winter-preview-v2"
 const key = "/tools/blender/winter-preview.json"
 export function forestMode(value: string | null) {
   return value === "candidate" || value === "current" ? value : "individual"

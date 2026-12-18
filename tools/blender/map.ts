@@ -1,4 +1,4 @@
-import { groundHeight, LANTERNS } from "../../src/graphics/winter-place"
+import { groundHeight } from "../../src/graphics/winter-place"
 import { inner, outer, type Tree, type Point } from "./groves"
 
 const span = 162
@@ -44,7 +44,6 @@ export function plantingMap(canvas: HTMLCanvasElement) {
   base.setLineDash([1,1.2])
   circle(base,0,0,inner,"#253239","#ffc99288")
   base.setLineDash([])
-  for (const [x,,z] of LANTERNS) circle(base,-z,x,.49,"#ffca82")
   const plot = document.createElement("canvas")
   plot.width = plot.height = size
   const c = plot.getContext("2d")!

@@ -57,12 +57,12 @@ void main() {
   vec3 c = albedo * lightOn(m) * shade;
   float edge = pow(1. - max(dot(m, v), 0.), 4.);
   c += toLight(textureLod(environment, reflect(-v, m), 5.).rgb) * edge * .10 * shade;
-  // Damp faces catch the nearest lantern.
-  for (int i = 0; i < LIGHTS; i++) {
-    vec3 d = LANTERN[i].xyz - world;
+  // Damp faces catch the lantern.
+  {
+    vec3 d = LANTERN.xyz - world;
     float r2 = dot(d, d);
     vec3 l = d * inversesqrt(r2);
-    c += mix(EMBER, CREAM, .3) * LANTERN[i].w * max(dot(m, l), 0.) / (r2 + .4) * pow(max(dot(m, normalize(l + v)), 0.), 22.) * .16 * shade;
+    c += mix(EMBER, CREAM, .3) * LANTERN.w * max(dot(m, l), 0.) / (r2 + .4) * pow(max(dot(m, normalize(l + v)), 0.), 22.) * .16 * shade;
   }
   // Snow caught on small ledges and blown against the foot.
   float torn = texture(uNoise, world.xz * .7 + world.y * .4).r * .6 + texture(uNoise, world.zy * 2.6).g * .4;
