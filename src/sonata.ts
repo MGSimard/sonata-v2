@@ -75,6 +75,7 @@ export function createSonata() {
     if (current.volume !== before.volume) audio.setVolume(current.volume)
     if (current.ambience !== before.ambience || current.scene !== before.scene) setAmbience()
     if (current.quality !== before.quality || current.scene !== before.scene) {
+      ambience.resetScene()
       setSceneLoading(true)
       setSceneFailed(false)
       graphics.setQuality(current.quality)
@@ -99,6 +100,7 @@ export function createSonata() {
   graphics.onReady = () => setSceneLoading(false)
   graphics.onCamera = (camera) => setFirstPerson(camera.firstPerson)
   graphics.onFailure = (reason) => {
+    ambience.resetScene()
     console.error("The 3D view stopped:", reason)
     frameReadout = null
     setSceneLoading(false)
@@ -205,6 +207,7 @@ export function createSonata() {
     press: (source: string, note: number, time: number) => engine.pointerDown(source, note, time),
     release: (source: string, time: number) => engine.pointerUp(source, time),
     onPlaying: (listener: (event: PlayingEvent) => void) => engine.on(listener),
+    onKeys: (listener: (note: number, down: boolean) => void) => engine.onKeys(listener),
   }
 }
 

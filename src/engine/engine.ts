@@ -128,6 +128,15 @@ export class PlayingEngine {
     return () => void this.#listeners.delete(listener)
   }
 
+  /** A newly visible keyboard needs physical holds, including those that predate it. */
+  onKeys(listener: (note: number, down: boolean) => void) {
+    for (const note of this.#holders.keys()) listener(note, true)
+    return this.on((event) => {
+      if (event.type === "start") listener(event.note, true)
+      else if (event.type === "stop" && event.lifted) listener(event.note, false)
+    })
+  }
+
   configure(change: Partial<PlayingSettings>) {
     this.#settings = { ...this.#settings, ...change }
   }

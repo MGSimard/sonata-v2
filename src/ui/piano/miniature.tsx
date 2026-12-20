@@ -22,10 +22,7 @@ export function Miniature(props: { view: View; sonata: Sonata }) {
   const keys = new Map<number, SVGRectElement>()
   // Played keys light up here too, so a note outside the part in sight still shows. Straight to the DOM, like the keys.
   onSettled(() =>
-    props.sonata.onPlaying((event) => {
-      if (event.type === "start") keys.get(event.note)?.setAttribute("data-pressed", "")
-      else if (event.type === "stop" && event.lifted) keys.get(event.note)?.removeAttribute("data-pressed")
-    }),
+    props.sonata.onKeys((note, down) => keys.get(note)?.toggleAttribute("data-pressed", down)),
   )
   /** Naturals the view moves past. */
   const hidden = () => NATURALS - view.visible()

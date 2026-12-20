@@ -18,8 +18,8 @@ export function EdgeMenu(props: { sonata: Sonata }) {
   const choose = (id: SoundfontId) => void sonata.chooseSoundfont(id)
   const [filled, setFilled] = createSignal(false)
   createEffect(
-    () => ({ loading: !!loading(), failed: !!failed() }),
-    (now, before) => void setFilled(!!before?.loading && !now.loading && !now.failed),
+    () => ({ target: loading(), current: sonata.settings().soundfont }),
+    (now, before) => void setFilled(!now.target && before?.target === now.current),
   )
   return (
     <div

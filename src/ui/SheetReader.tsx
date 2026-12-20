@@ -1,6 +1,6 @@
 import { Button } from "@ui-sdk/solid/button"
 import { ScrollArea, ScrollAreaContent, ScrollAreaViewport } from "@ui-sdk/solid/scroll-area"
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js"
 import copiedIcon from "../../docs/icons/copied.svg?raw"
 import copyIcon from "../../docs/icons/copy.svg?raw"
 import exportIcon from "../../docs/icons/export.svg?raw"
@@ -21,7 +21,6 @@ const MAX_COLUMN_CH = 32
 const KEPT_LINES = 2
 /** How far a wheel turns, in pixels, to move one page. */
 const WHEEL_STEP = 80
-const COPIED_MS = 1600
 
 const signed = (transpose: number) => (transpose > 0 ? `+${transpose}` : transpose < 0 ? `−${-transpose}` : "0")
 
@@ -199,16 +198,8 @@ export function SheetReader(props: Props) {
 
 /** What can be done with the Sheet, as icons named by their tips. */
 function SheetActions(props: Props) {
-  const [copied, setCopied] = createSignal(false)
-  let settle: ReturnType<typeof setTimeout>
-  onCleanup(() => clearTimeout(settle))
-
-  async function copy() {
-    if (!(await props.sheets.copy(props.sheet))) return
-    clearTimeout(settle)
-    setCopied(true)
-    settle = setTimeout(() => setCopied(false), COPIED_MS)
-  }
+  const copied = () => props.sheets.copied()
+  const copy = () => void props.sheets.copy(props.sheet)
 
   return (
     <>

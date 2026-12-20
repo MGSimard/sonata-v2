@@ -153,6 +153,13 @@ export class Ambience {
     } else setTimeout(() => this.#switch.on || gain.disconnect(), 2000)
   }
 
+  /** A replacement scene starts in daylight or calm, even if the old one never sent dawn. */
+  resetScene() {
+    this.#night = false
+    this.winter.calm = true
+    this.#hush(1, this.#context.currentTime, 0.1)
+  }
+
   #settle(now: number) {
     this.#nextStir = now + 1
     this.#nextRipple = now + 4.5

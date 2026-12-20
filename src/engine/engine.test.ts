@@ -2,6 +2,25 @@ import { describe, expect, it } from "vitest"
 import { DEFAULT_BINDINGS, PlayingEngine, canBind, rebind, type PlayingEvent, type PlayingSettings } from "./engine"
 import { MAX_TRANSPOSE, MIN_TRANSPOSE, PLAYING_KEYS, pressForEachNote } from "./keymap"
 
+it("shows already held keys once and clears them on the final lift, independent of sustain", () => {
+  const engine = new PlayingEngine()
+  engine.setEnabled(true, 0)
+  engine.setSustain(true, 1)
+  engine.pointerDown("a", 60, 2)
+  engine.pointerDown("b", 60, 3)
+  engine.pointerDown("c", 62, 4)
+  engine.pointerUp("c", 5)
+  const changes: [number, boolean][] = []
+  const stop = engine.onKeys((note, down) => changes.push([note, down]))
+  engine.pointerUp("a", 6)
+  expect(changes).toEqual([[60, true]])
+  engine.pointerUp("b", 7)
+  engine.pointerDown("d", 64, 8)
+  stop()
+  engine.releaseAll(9)
+  expect(changes).toEqual([[60, true], [60, false], [64, true]])
+})
+
 /** A player at a QWERTY keyboard. Keys are named by what is printed on them. */
 function player(settings: Partial<PlayingSettings> = {}, { loaded = true } = {}) {
   const engine = new PlayingEngine(settings)

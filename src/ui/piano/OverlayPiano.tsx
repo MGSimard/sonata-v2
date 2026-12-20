@@ -39,10 +39,7 @@ export function OverlayPiano(props: { sonata: Sonata }) {
     resized.observe(frame)
 
     // Straight to the DOM: keys light up without waiting for an interface update.
-    const stopListening = sonata.onPlaying((event) => {
-      if (event.type === "start") keys.get(event.note)!.dataset.pressed = ""
-      else if (event.type === "stop" && event.lifted) delete keys.get(event.note)!.dataset.pressed
-    })
+    const stopListening = sonata.onKeys((note, down) => keys.get(note)!.toggleAttribute("data-pressed", down))
 
     const pointers = new Map<number, number>()
     const noteAt = (target: EventTarget | null) => {
