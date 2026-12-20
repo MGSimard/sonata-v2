@@ -18,8 +18,9 @@ export async function enterFullscreen() {
   }
   await document.documentElement.requestFullscreen(options)
   const { keyboard } = navigator as Navigator & { keyboard?: KeyboardLock }
-  // Escape is left out so that it always leaves fullscreen right away.
-  await keyboard?.lock?.(PLAYING_KEYS).catch(() => {})
+  // Let the app handle Escape (for example, to cancel key rebinding). Browsers
+  // retain a long-press Escape gesture for leaving fullscreen while locked.
+  await keyboard?.lock?.([...PLAYING_KEYS, "Escape"]).catch(() => {})
 }
 
 export async function leaveFullscreen() {
