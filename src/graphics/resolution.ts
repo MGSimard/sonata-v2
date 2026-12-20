@@ -12,8 +12,7 @@ export class AutoResolution {
   scale = 1
   /** Fastest frame time seen, taken as the display's refresh rate. */
   #target = SLOWEST_DISPLAY_MS
-  /** Frame time before the last drop, to check that it helped. */
-  #beforeDrop: number | null = null
+  #beforeDrop: { frameMs: number; scale: number } | null = null
   #calm = 0
   /** Calm periods needed before raising again. Doubles whenever raising turns out wrong. */
   #patience = 8
@@ -47,13 +46,14 @@ export class AutoResolution {
     if (this.#raised) this.#patience *= 2
     this.#raised = false
     // Fewer pixels didn't help, so something else limits the speed: keep the sharper picture.
-    if (this.#beforeDrop !== null && frameMs > this.#beforeDrop * 0.95) {
+    if (this.#beforeDrop !== null && frameMs > this.#beforeDrop.frameMs * 0.95) {
+      const { scale } = this.#beforeDrop
       this.#beforeDrop = null
       this.#wait = 30
-      return this.#set(this.scale / STEP_DOWN)
+      return this.#set(scale)
     }
     if (this.scale === LOWEST_SCALE) return false
-    this.#beforeDrop = frameMs
+    this.#beforeDrop = { frameMs, scale: this.scale }
     return this.#set(this.scale * STEP_DOWN)
   }
 

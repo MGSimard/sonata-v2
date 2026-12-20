@@ -26,7 +26,7 @@ export interface StoredSheet extends Sheet {
 export class SheetError extends Error {}
 
 /** The same text whatever system it was saved on. */
-export const normalizeText = (text: string) => text.replace(/^﻿/, "").replace(/\r\n?/g, "\n")
+export const normalizeText = (text: string) => text.replace(/^\uFEFF+/, "").replace(/\r\n?/g, "\n")
 
 const isBlank = (value: unknown) =>
   value === undefined || value === null || (typeof value === "string" && !value.trim())
@@ -41,6 +41,7 @@ function readName(value: unknown, field: string) {
 
 function readInteger(value: unknown, min: number, max: number, problem: string) {
   if (isBlank(value)) return null
+  if (typeof value !== "number" && typeof value !== "string") throw new SheetError(problem)
   const text = String(value).trim()
   const number = Number(text)
   if (!/^[+-]?\d+$/.test(text) || number < min || number > max) throw new SheetError(problem)

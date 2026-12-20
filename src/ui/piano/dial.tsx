@@ -37,23 +37,30 @@ export function scroll(amount: Amount) {
  * @param settle Adjusts a dragged value, for example to catch on the normal one.
  */
 export function createGrab(amount: Amount, axis: "x" | "y", travel: (control: HTMLElement) => number, settle = (value: number) => value) {
-  const [held, setHeld] = createSignal<{ at: number; value: number; travel: number } | null>(null)
+  const [held, setHeld] = createSignal<{ pointerId: number; at: number; value: number; travel: number } | null>(null)
   const at = (event: PointerEvent) => (axis === "x" ? event.clientX : event.clientY)
-  const letGo = () => setHeld(null)
+  const letGo = (event: PointerEvent) => {
+    if (held()?.pointerId === event.pointerId) setHeld(null)
+  }
   return {
     held,
     handlers: {
       onPointerDown(event: PointerEvent & { currentTarget: HTMLElement }) {
         if (event.button !== 0 || held()) return
+        const distance = travel(event.currentTarget)
+        if (!distance) return
         event.currentTarget.setPointerCapture(event.pointerId)
-        setHeld({ at: at(event), value: amount.value(), travel: travel(event.currentTarget) })
+        setHeld({ pointerId: event.pointerId, at: at(event), value: amount.value(), travel: distance })
       },
       onPointerMove(event: PointerEvent) {
         const from = held()
-        if (!from || at(event) === from.at) return
-        set(amount, settle(Math.round(from.value + ((at(event) - from.at) / from.travel) * (amount.max - amount.min))))
+        if (!from || event.pointerId !== from.pointerId) return
+        const delta = at(event) - from.at
+        const value = delta === 0 ? from.value : settle(Math.round(from.value + (delta / from.travel) * (amount.max - amount.min)))
+        if (value !== amount.value()) set(amount, value)
       },
       onPointerUp: letGo,
+      onPointerCancel: letGo,
       onLostPointerCapture: letGo,
     },
     onValueChange(value: unknown, details: { reason: string; cancel: () => void }) {

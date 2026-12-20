@@ -23,10 +23,14 @@ export class GpuTimer {
       this.#pending.push(query)
     }
 
-    const interrupted = gl.getParameter(extension.GPU_DISJOINT_EXT) as boolean
+    if (gl.getParameter(extension.GPU_DISJOINT_EXT)) {
+      for (const pending of this.#pending) gl.deleteQuery(pending)
+      this.#pending.length = 0
+      return
+    }
     while (this.#pending.length && gl.getQueryParameter(this.#pending[0]!, gl.QUERY_RESULT_AVAILABLE)) {
       const done = this.#pending.shift()!
-      if (!interrupted) report(gl.getQueryParameter(done, gl.QUERY_RESULT) / 1e6)
+      report(gl.getQueryParameter(done, gl.QUERY_RESULT) / 1e6)
       this.#free.push(done)
     }
   }

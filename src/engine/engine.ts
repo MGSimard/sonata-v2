@@ -69,6 +69,8 @@ const VOLUME_STEP = 0.05
 /** Above 100%, big chords lean on the limiter. */
 export const MAX_VOLUME = 2
 
+type SustainSource = "screen" | PlayingSettings["sustainMode"] | null
+
 interface Press {
   id: number
   note: number
@@ -108,9 +110,7 @@ export class PlayingEngine {
   #holders = new Map<number, number>()
   /** Notes kept ringing by the pedal alone. */
   #sustained = new Set<number>()
-  #sustain = false
-  /** True while the pedal is on only because its key is held, so a missed release must end it. */
-  #pedalKeyHeld = false
+  #sustainSource: SustainSource = null
   #strayHeld = false
   #listeners = new Set<(event: PlayingEvent) => void>()
 
@@ -119,7 +119,7 @@ export class PlayingEngine {
   }
 
   get sustain() {
-    return this.#sustain
+    return this.#sustainSource !== null
   }
 
   /** Listeners run in the order they were added. */
@@ -170,7 +170,7 @@ export class PlayingEngine {
     this.#release(key.code, key.timeStamp)
     const control = this.#controlFor(key.code)
     if (control === "stray") this.#strayHeld = false
-    if (control === "sustain" && this.#pedalKeyHeld) this.setSustain(false, key.timeStamp)
+    if (control === "sustain" && this.#sustainSource === "hold") this.setSustain(false, key.timeStamp)
   }
 
   /** Plays a note directly, from a click or touch. `source` identifies the pointer. */
@@ -183,9 +183,15 @@ export class PlayingEngine {
   }
 
   setSustain(on: boolean, time: number) {
-    if (on === this.#sustain || (on && !this.#enabled)) return
-    this.#sustain = on
-    if (!on) this.#pedalKeyHeld = false
+    this.#setPedal(on ? "screen" : null, time)
+  }
+
+  #setPedal(source: SustainSource, time: number) {
+    const on = source !== null
+    if (on && !this.#enabled) return
+    const changed = on !== this.sustain
+    this.#sustainSource = source
+    if (!changed) return
     this.#emit({ type: "sustain", on, time })
     if (on) return
     for (const note of this.#sustained) this.#emit({ type: "damp", note, time })
@@ -196,7 +202,7 @@ export class PlayingEngine {
   releaseAll(time: number) {
     for (const source of [...this.#presses.keys()]) this.#release(source, time)
     this.#strayHeld = false
-    if (this.#pedalKeyHeld) this.setSustain(false, time)
+    if (this.#sustainSource === "hold") this.setSustain(false, time)
   }
 
   #playKey(key: KeyInput) {
@@ -229,7 +235,7 @@ export class PlayingEngine {
     const lifted = holders === 0
     this.#emit({ type: "stop", id, note, lifted, time })
     if (!lifted) return
-    if (this.#sustain) this.#sustained.add(note)
+    if (this.sustain) this.#sustained.add(note)
     else this.#emit({ type: "damp", note, time })
   }
 
@@ -251,8 +257,8 @@ export class PlayingEngine {
     if (repeat) return
     if (control === "stray") this.#strayHeld = true
     else if (control === "sustain") {
-      this.#pedalKeyHeld = sustainMode === "hold"
-      this.setSustain(sustainMode === "hold" || !this.#sustain, timeStamp)
+      if (sustainMode === "toggle") this.#setPedal(this.sustain ? null : "toggle", timeStamp)
+      else if (this.#sustainSource !== "screen") this.#setPedal("hold", timeStamp)
     } else {
       const next = transpose + (control === "transposeUp" ? 1 : -1)
       this.#change({ transpose: clamp(next, MIN_TRANSPOSE, MAX_TRANSPOSE) })

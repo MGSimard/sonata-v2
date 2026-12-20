@@ -120,12 +120,12 @@ function run({ canvas, quality, scene: id, camera: firstCamera, size: firstSize 
       resized = false
       const scaled = (pixels: number) => Math.max(1, Math.round(pixels * resolution.scale))
       view.resize(scaled(size.width), scaled(size.height))
-      view.frame(covered / size.height)
+      view.frame(covered / Math.max(1, size.height))
     }
     if (covered !== size.covered) {
       covered += (size.covered - covered) * (1 - Math.exp(-seconds * 14))
       if (Math.abs(size.covered - covered) < 0.5) covered = size.covered
-      view.frame(covered / size.height)
+      view.frame(covered / Math.max(1, size.height))
     }
     energy *= Math.exp(-seconds * 0.8)
     moveCamera(seconds)

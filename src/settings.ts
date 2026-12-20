@@ -57,7 +57,9 @@ const SPARE_KEYS = ["BracketLeft", "BracketRight", "Home", "End", "Minus", "Equa
 
 function withNewControls(value: unknown): unknown {
   if (typeof value !== "object" || value === null) return value
-  const bindings: Record<string, unknown> = { ...value }
+  const bindings = Object.fromEntries(
+    Object.entries(value).filter(([key]) => Object.hasOwn(DEFAULT_PLAYING_SETTINGS.bindings, key)),
+  )
   for (const [control, usual] of Object.entries(DEFAULT_PLAYING_SETTINGS.bindings)) {
     if (control in bindings) continue
     const taken = Object.values(bindings)
@@ -113,7 +115,7 @@ export function parseSettings(saved: string | null, defaults: Settings): Setting
   if (typeof values !== "object" || values === null) return defaults
   const valid = Object.entries(values)
     .map(([key, value]) => [key, key === "bindings" ? withNewControls(value) : value] as const)
-    .filter(([key, value]) => VALID[key as keyof Settings]?.(value))
+    .filter(([key, value]) => Object.hasOwn(VALID, key) && VALID[key as keyof Settings](value))
   return { ...defaults, ...Object.fromEntries(valid) }
 }
 

@@ -40,13 +40,13 @@ export function Miniature(props: { view: View; sonata: Sonata }) {
       format={say}
       value={Math.round(view.place() * 1000)}
       onValueChange={(value, details) => {
-        const from = view.place() * 1000
-        const by = Number(value) - from
+        const next = Number(value)
         // An arrow moves one key and Page Up or Down a whole view. Home and End go to the ends.
-        if (details.reason === "step-key" && Math.abs(by) < 500) {
+        if (details.reason === "step-key" && next > 0 && next < 1000 && hidden() > 0) {
+          const by = next - Math.round(view.place() * 1000)
           const keys = Math.abs(by) <= 1 ? 1 : Math.max(1, Math.floor(view.visible()) - 1)
           view.setPlace(view.place() + (Math.sign(by) * keys) / hidden())
-        } else view.setPlace(Number(value) / 1000)
+        } else view.setPlace(next / 1000)
       }}
       style={{ "--visible": view.visible() / NATURALS }}
     >
