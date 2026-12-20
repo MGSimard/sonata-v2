@@ -64,8 +64,8 @@ export function StartScreen(props: { sonata: Sonata }) {
           <p>Play with the number and letter keys.</p>
           <div class="start-keys">
             <span><kbd>Shift</kbd> Sharps</span>
-            <span><kbd>{keyName("sustain")}</kbd> {sonata.settings().sustainMode === "hold" ? "Sustain" : "Toggle sustain"}</span>
-            <span><kbd>Ctrl</kbd> Lowest &amp; highest notes</span>
+            <span><kbd>{keyName("sustain")}</kbd> {"Sustain"}</span>
+            <span><kbd>Ctrl</kbd> Stray notes</span>
           </div>
           <p class="start-shortcuts">
             In a window, hold <kbd>{keyName("stray")}</kbd> instead of Ctrl to avoid browser shortcuts.
