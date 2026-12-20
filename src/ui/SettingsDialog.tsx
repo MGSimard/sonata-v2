@@ -1,21 +1,22 @@
 import { Button } from "@ui-sdk/solid/button"
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@ui-sdk/solid/dialog"
 import { Field, FieldDescription, FieldLabel } from "@ui-sdk/solid/field"
-import {
-  NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement,
-} from "@ui-sdk/solid/number-input"
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/solid/segmented-control"
 import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from "@ui-sdk/solid/select"
 import { Switch, SwitchThumb } from "@ui-sdk/solid/switch"
 import { For, createEffect, createSignal } from "solid-js"
+import { SOUNDFONTS, SOUNDFONT_IDS, type SoundfontId } from "../audio/soundfonts"
 import { DEFAULT_BINDINGS, canBind, rebind, type Control } from "../engine/engine"
 import type { Quality } from "../graphics/protocol"
 import { LAYOUTS, nameOfKey } from "../input/layouts"
-import { MAX_SHEET_TEXT, MIN_SHEET_TEXT, type Settings } from "../settings"
+import type { Settings } from "../settings"
 import type { Sonata } from "../sonata"
 import close from "../../docs/icons/close.svg?raw"
 import { Credits } from "./Credits"
+import { SoundfontStatus } from "./SoundfontStatus"
 import { Tip } from "./Tip"
+
+const sounds = SOUNDFONT_IDS.map((value) => ({ value, label: SOUNDFONTS[value].name }))
 
 const CONTROLS: { control: Control; label: string }[] = [
   { control: "sustain", label: "Sustain" },
@@ -84,7 +85,7 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
 
             <Field class="setting">
               <div class="setting-text">
-                <FieldLabel>Sustain key</FieldLabel>
+                <FieldLabel>Sustain behavior</FieldLabel>
               </div>
               <SegmentedControl
                 value={settings().sustainMode}
@@ -97,47 +98,9 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
             </Field>
           </section>
 
-          <section class="settings-group" aria-labelledby="settings-sheets">
-            <h3 id="settings-sheets">Sheets</h3>
-            <Field class="setting">
-              <div class="setting-text">
-                <FieldLabel>
-                  Text size<span class="visually-hidden"> in pixels</span>
-                </FieldLabel>
-              </div>
-              <NumberInput
-                min={MIN_SHEET_TEXT}
-                max={MAX_SHEET_TEXT}
-                value={settings().sheetText}
-                onValueChange={(size) => size !== null && props.sonata.change({ sheetText: size })}
-              >
-                <NumberInputGroup>
-                  <NumberInputDecrement />
-                  <span class="number-field">
-                    <NumberInputControl class="num" />
-                    <span class="unit" aria-hidden="true">px</span>
-                  </span>
-                  <NumberInputIncrement />
-                </NumberInputGroup>
-              </NumberInput>
-            </Field>
-
-            <Field class="setting">
-              <div class="setting-text">
-                <FieldLabel>Layout</FieldLabel>
-                <FieldDescription>
-                  Auto adds columns while the panel is wide enough, then carries on to the right. One column scrolls down.
-                </FieldDescription>
-              </div>
-              <SegmentedControl
-                value={settings().sheetLayout}
-                onValueChange={(layout) => layout && props.sonata.change({ sheetLayout: layout as Settings["sheetLayout"] })}
-              >
-                <SegmentedControlIndicator />
-                <SegmentedControlItem value="auto">Auto columns</SegmentedControlItem>
-                <SegmentedControlItem value="single">One column</SegmentedControlItem>
-              </SegmentedControl>
-            </Field>
+          <section class="settings-group" aria-labelledby="settings-keys">
+            <h3 id="settings-keys">Control keys</h3>
+            <Bindings sonata={props.sonata} open={props.open} />
           </section>
 
           <section class="settings-group" aria-labelledby="settings-view">
@@ -156,15 +119,32 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
                 <SegmentedControlItem value="high">High</SegmentedControlItem>
               </SegmentedControl>
             </Field>
+            <Field class="setting">
+              <FieldLabel>Soundfont</FieldLabel>
+              <Select
+                items={sounds}
+                value={props.sonata.switchingTo() ?? settings().soundfont}
+                onValueChange={(id) => id && void props.sonata.chooseSoundfont(id as SoundfontId)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent class="glass-ui">
+                  <For each={sounds}>
+                    {(sound) => (
+                      <SelectItem value={sound.value}>
+                        {sound.label}
+                        <SelectItemIndicator />
+                      </SelectItem>
+                    )}
+                  </For>
+                </SelectContent>
+              </Select>
+            </Field>
+            <SoundfontStatus sonata={props.sonata} />
             <label class="setting switch-row">
               Ambience audio
               <Switch checked={settings().ambience} onCheckedChange={(ambience) => props.sonata.change({ ambience })}>
-                <SwitchThumb />
-              </Switch>
-            </label>
-            <label class="setting switch-row">
-              Show the overlay piano
-              <Switch checked={settings().overlay} onCheckedChange={(overlay) => props.sonata.change({ overlay })}>
                 <SwitchThumb />
               </Switch>
             </label>
@@ -174,11 +154,6 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
                 <SwitchThumb />
               </Switch>
             </label>
-          </section>
-
-          <section class="settings-group" aria-labelledby="settings-keys">
-            <h3 id="settings-keys">Control keys</h3>
-            <Bindings sonata={props.sonata} open={props.open} />
           </section>
 
           <Credits />

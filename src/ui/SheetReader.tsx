@@ -1,11 +1,19 @@
 import { Button } from "@ui-sdk/solid/button"
+import { Field, FieldLabel } from "@ui-sdk/solid/field"
+import {
+  NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement,
+} from "@ui-sdk/solid/number-input"
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover"
+import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/solid/segmented-control"
 import { ScrollArea, ScrollAreaContent, ScrollAreaViewport } from "@ui-sdk/solid/scroll-area"
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js"
 import copiedIcon from "../../docs/icons/copied.svg?raw"
 import copyIcon from "../../docs/icons/copy.svg?raw"
 import exportIcon from "../../docs/icons/export.svg?raw"
 import popOutIcon from "../../docs/icons/pop-out.svg?raw"
+import sheetDisplayIcon from "../../docs/icons/sheet-display.svg?raw"
 import youtubeIcon from "../../docs/icons/youtube.svg?raw"
+import { MAX_SHEET_TEXT, MIN_SHEET_TEXT, type Settings } from "../settings"
 import type { StoredSheet } from "../sheets/sheet"
 import { readLine } from "../sheets/sheet"
 import type { Sheets } from "../sheets/sheets"
@@ -136,12 +144,7 @@ export function SheetReader(props: Props) {
           <span class="sheet-label">Transpose</span>
           <span class="num">{signed(props.sheet.transpose)}</span>
         </Button>
-        {/* Only while columns run off to the right: how much of the Sheet is in view, and where. */}
-        <Show when={where().total > columns()}>
-          <span class="sheet-where" aria-hidden="true">
-            <span style={{ width: `${(columns() / where().total) * 100}%`, left: `${(where().first / where().total) * 100}%` }} />
-          </span>
-        </Show>
+        <ReadingOptions sonata={props.sonata} />
       </div>
 
       <ScrollArea class="sheet-scroll">
@@ -190,6 +193,12 @@ export function SheetReader(props: Props) {
       </ScrollArea>
 
       <div class="sheet-toolbar sheet-foot">
+        {/* Only while columns run off to the right: how much of the Sheet is in view, and where. */}
+        <Show when={where().total > columns()}>
+          <span class="sheet-where" aria-hidden="true">
+            <span style={{ width: `${(columns() / where().total) * 100}%`, left: `${(where().first / where().total) * 100}%` }} />
+          </span>
+        </Show>
         <SheetActions {...props} />
       </div>
     </div>
@@ -240,5 +249,56 @@ function SheetActions(props: Props) {
         )}
       </Show>
     </>
+  )
+}
+
+function ReadingOptions(props: { sonata: Sonata }) {
+  const settings = () => props.sonata.settings()
+  return (
+    <Popover>
+      <Tip label="Display options">
+        {(trigger) => (
+          <PopoverTrigger {...trigger} class="sheet-btn sheet-icon reading-trigger" aria-label="Display options">
+            <span class="icon" aria-hidden="true" innerHTML={sheetDisplayIcon} />
+          </PopoverTrigger>
+        )}
+      </Tip>
+      <PopoverContent class="reading-options glass glass-ui" initialFocus="content" align="end" sideOffset={6}>
+        <PopoverTitle class="visually-hidden">Display options</PopoverTitle>
+        <Field class="setting">
+          <div class="setting-text">
+            <FieldLabel>
+              Text size<span class="visually-hidden"> in pixels</span>
+            </FieldLabel>
+          </div>
+          <NumberInput
+            min={MIN_SHEET_TEXT}
+            max={MAX_SHEET_TEXT}
+            value={settings().sheetText}
+            onValueChange={(size) => size !== null && props.sonata.change({ sheetText: size })}
+          >
+            <NumberInputGroup>
+              <NumberInputDecrement />
+              <span class="number-field">
+                <NumberInputControl class="num" />
+                <span class="unit" aria-hidden="true">px</span>
+              </span>
+              <NumberInputIncrement />
+            </NumberInputGroup>
+          </NumberInput>
+        </Field>
+        <Field class="setting">
+          <FieldLabel>Columns</FieldLabel>
+          <SegmentedControl
+            value={settings().sheetLayout}
+            onValueChange={(layout) => layout && props.sonata.change({ sheetLayout: layout as Settings["sheetLayout"] })}
+          >
+            <SegmentedControlIndicator />
+            <SegmentedControlItem value="auto">Auto</SegmentedControlItem>
+            <SegmentedControlItem value="single">Single</SegmentedControlItem>
+          </SegmentedControl>
+        </Field>
+      </PopoverContent>
+    </Popover>
   )
 }

@@ -30,8 +30,11 @@ export function SheetList(props: { sheets: Sheets }) {
                 {(sheet) => (
                   <li>
                     <Button onClick={() => props.sheets.open(sheet().id)}>
-                      <span>{sheet().title}</span>
-                      <small>{[sheet().author, sheet().year].filter(Boolean).join(" · ")}</small>
+                      <span>
+                        {sheet().title}
+                        <Show when={sheet().author}><small>{sheet().author}</small></Show>
+                      </span>
+                      <Show when={sheet().year}><small class="num">{sheet().year}</small></Show>
                     </Button>
                   </li>
                 )}

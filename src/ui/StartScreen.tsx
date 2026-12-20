@@ -1,97 +1,89 @@
 import { Button } from "@ui-sdk/solid/button"
-import { Progress, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue } from "@ui-sdk/solid/progress"
+import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@ui-sdk/solid/dialog"
+import { Progress, ProgressIndicator, ProgressLabel, ProgressTrack } from "@ui-sdk/solid/progress"
 import { Show } from "solid-js"
-import settingsIcon from "../../docs/icons/settings.svg?raw"
-import lockup from "../../docs/logo-lockup.svg?raw"
+import mark from "../../docs/logo.svg?raw"
+import wordmark from "../../docs/logo-wordmark.svg?raw"
 import { SOUNDFONTS } from "../audio/soundfonts"
 import { nameOfKey } from "../input/layouts"
 import type { Sonata } from "../sonata"
 import { Credits } from "./Credits"
-import { SoundfontStatus } from "./SoundfontStatus"
-import { Tip } from "./Tip"
 
 const hasKeyboard = matchMedia("(any-pointer: fine)").matches
 
-export function StartScreen(props: { sonata: Sonata; onSettings: () => void }) {
-  const pianoReady = () => props.sonata.stage() === "ready" && !props.sonata.switchingTo()
-  const ready = () => pianoReady() && !props.sonata.sceneLoading()
+export function StartScreen(props: { sonata: Sonata }) {
+  const { sonata } = props
+  const ready = () => sonata.stage() === "ready" && !sonata.sceneLoading() && !sonata.switchingTo()
   const keyName = (control: "stray" | "sustain") =>
-    nameOfKey(props.sonata.settings().bindings[control], props.sonata.keyNames())
+    nameOfKey(sonata.settings().bindings[control], sonata.keyNames())
 
   return (
     <main class="start glass-ui">
-      <h1 class="start-logo" aria-label="Sonata" innerHTML={lockup} />
+      <h1 class="start-logo" aria-label="Sonata">
+        <span aria-hidden="true" innerHTML={mark} />
+        <span aria-hidden="true" innerHTML={wordmark} />
+      </h1>
 
-      <div class="start-card glass">
+      <div class="start-actions">
         <Show
-          when={props.sonata.stage() !== "failed"}
+          when={sonata.stage() !== "failed"}
           fallback={
             <div class="start-failed">
               <p role="alert">The piano sound could not be loaded. Check your connection and try again.</p>
-              <div class="start-actions">
-                <Button class="btn-primary" onClick={() => void props.sonata.load()}>Try again</Button>
-                <Show when={props.sonata.settings().soundfont !== "grand"}>
-                  <Button class="btn-quiet" onClick={() => void props.sonata.chooseSoundfont("grand")}>
-                    Use {SOUNDFONTS.grand.name} instead
-                  </Button>
-                </Show>
-              </div>
+              <Button class="btn-primary" onClick={() => void sonata.load()}>Try again</Button>
+              <Show when={sonata.settings().soundfont !== "grand"}>
+                <Button class="btn-quiet" onClick={() => void sonata.chooseSoundfont("grand")}>
+                  Use {SOUNDFONTS.grand.name} instead
+                </Button>
+              </Show>
             </div>
           }
         >
-          <Progress
-            class="start-progress"
-            value={Math.round(props.sonata.progress() * 100)}
-            data-ready={ready() ? "" : undefined}
-          >
-            <ProgressLabel>{ready() ? "Ready to play" : pianoReady() ? "Loading the scene" : "Loading the piano"}</ProgressLabel>
-            <ProgressValue class="num" />
-            <ProgressTrack>
-              <ProgressIndicator />
-            </ProgressTrack>
-          </Progress>
-          <Show when={props.sonata.switchFailed()}>
-            <SoundfontStatus sonata={props.sonata} />
-          </Show>
-          <div class="start-actions">
-            <Show when={props.sonata.canFullscreen}>
-              <Button class="btn-primary" disabled={!ready()} onClick={() => void props.sonata.play({ fullscreen: true })}>
-                Play fullscreen
+          <Show when={ready()} fallback={
+            <Progress class="start-progress" value={Math.round(sonata.progress() * 100)}>
+              <ProgressLabel>{sonata.stage() === "ready" ? "Loading the scene" : "Loading the piano"}</ProgressLabel>
+              <ProgressTrack><ProgressIndicator /></ProgressTrack>
+            </Progress>
+          }>
+            <Button class="start-play" onClick={() => void sonata.play({ fullscreen: sonata.canFullscreen })}>
+              Play
+            </Button>
+            <Show when={sonata.canFullscreen}>
+              <Button class="start-window" onClick={() => void sonata.play({ fullscreen: false })}>
+                Play in window
               </Button>
             </Show>
-            <Button
-              class={props.sonata.canFullscreen ? "btn-quiet" : "btn-primary"}
-              disabled={!ready()}
-              onClick={() => void props.sonata.play({ fullscreen: false })}
-            >
-              {props.sonata.canFullscreen ? "Play in window" : "Play"}
-            </Button>
-            <Tip label="Settings">
-              {(trigger) => (
-                <Button {...trigger} class="sheet-btn sheet-icon start-settings" onClick={() => props.onSettings()}>
-                  <span class="icon" aria-hidden="true" innerHTML={settingsIcon} />
-                </Button>
-              )}
-            </Tip>
-          </div>
+          </Show>
         </Show>
-
-        <Show when={hasKeyboard}>
-          <section class="start-help" aria-label="How to play">
-            <p>
-              Play with the number and letter keys. Hold <kbd>Shift</kbd> for sharps,{" "}
-              <kbd>{keyName("sustain")}</kbd> to sustain, and <kbd>Ctrl</kbd> for stray notes, the lowest and highest
-              on the piano.
-            </p>
-            <p>
-              Stray notes work best in fullscreen. In a window, your browser may use <kbd>Ctrl</kbd>+<kbd>T</kbd> and{" "}
-              <kbd>Ctrl</kbd>+<kbd>W</kbd> for its own tabs, so hold <kbd>{keyName("stray")}</kbd> there instead.
-            </p>
-          </section>
-        </Show>
-
-        <Credits />
       </div>
+
+      <section class="start-help" aria-label="How to play">
+        <Show when={hasKeyboard} fallback={
+          <p>Tap the piano keys to play. Tap the sustain pedal to let the notes ring.</p>
+        }>
+          <p>Play with the number and letter keys.</p>
+          <div class="start-keys">
+            <span><kbd>Shift</kbd> Sharps</span>
+            <span><kbd>{keyName("sustain")}</kbd> {sonata.settings().sustainMode === "hold" ? "Sustain" : "Toggle sustain"}</span>
+            <span><kbd>Ctrl</kbd> Lowest &amp; highest notes</span>
+          </div>
+          <p class="start-shortcuts">
+            In a window, hold <kbd>{keyName("stray")}</kbd> instead of Ctrl to avoid browser shortcuts.
+          </p>
+        </Show>
+      </section>
+
+      <Dialog>
+        <DialogTrigger class="start-credits">Credits</DialogTrigger>
+        <DialogBackdrop class="settings-backdrop" />
+        <DialogContent class="settings glass glass-ui credits-dialog">
+          <header class="settings-head">
+            <DialogTitle>Credits</DialogTitle>
+            <DialogClose class="sheet-btn">Close</DialogClose>
+          </header>
+          <div class="settings-scroll"><Credits /></div>
+        </DialogContent>
+      </Dialog>
     </main>
   )
 }

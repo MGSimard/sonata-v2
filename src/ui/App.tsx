@@ -56,7 +56,7 @@ export function App(props: { sonata: Sonata }) {
     <div class="app" ref={root}>
       <Show
         when={props.sonata.stage() === "playing"}
-        fallback={<StartScreen sonata={props.sonata} onSettings={() => openSettings(true)} />}
+        fallback={<StartScreen sonata={props.sonata} />}
       >
         <i class="floor" />
         <TopBar sonata={props.sonata} sheets={sheets} onSettings={() => openSettings(true)} />
