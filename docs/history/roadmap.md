@@ -1,4 +1,6 @@
-# Sonata V2 roadmap
+# Sonata V2 roadmap (archived)
+
+> Historical snapshot from December 20, 2026. For current specs and tracked work, see [GitHub Issues](https://github.com/MGSimard/sonata-v2/issues).
 
 **[The open grand](https://github.com/MGSimard/sonata-v2/issues/4) has been accepted locally.** The seated pose is approved. Further hand animation polish is deferred. Development stays local until the owner requests deployment.
 
@@ -10,7 +12,7 @@
 | Open grand piano | Accepted locally | [Spec #4](https://github.com/MGSimard/sonata-v2/issues/4) |
 | Bright, Mellow and Felt Soundfonts | Accepted locally, merged into master | [Spec #5](https://github.com/MGSimard/sonata-v2/issues/5) |
 | Infinite Horizon Scene | Accepted locally, the default and only Scene | [Infinite Horizon](#infinite-horizon) |
-| Interface redesign | Typefaces settled, glass provisional, top bar next | [Interface](docs/interface.md) |
+| Interface redesign | Typefaces settled, glass provisional, top bar next | [Interface](../interface.md) |
 | More Scenes, a Scene choice and room sound | Direction agreed, details open | [Remaining work](#remaining-work) |
 | Metadata, link previews, icons and manifest | Done locally; check the previews again once the site is live | [Issue #8](https://github.com/MGSimard/sonata-v2/issues/8) |
 | Cloudflare Workers | Configured with `cf`; Workers Builds not connected yet | [Deployment](#deployment) |
@@ -19,7 +21,7 @@ Issue numbers do not set the order of later work.
 
 ## How to resume
 
-Read the relevant GitHub spec, the [glossary](GLOSSARY.md) and the [architecture decisions](docs/adr/). The [brainstorm](BRAINSTORM.md) preserves the original requirements, ideas and alternatives. Its checkboxes do not track completion. Use the current roadmap for scope changes since the original discussion.
+Read the relevant GitHub spec, the [glossary](../../GLOSSARY.md) and the [architecture decisions](../adr/). The [brainstorm](initial-brainstorm.md) preserves the original requirements, ideas and alternatives. Its checkboxes do not track completion. Use the current roadmap for scope changes since the original discussion.
 
 For a local session, run `pnpm dev`. To inspect a production build locally, run `pnpm build` followed by `pnpm preview`. Use `pnpm test` for the behavior suite. Keep the roadmap and linked specs current as milestones land.
 
@@ -38,7 +40,7 @@ The owner accepted the local playing experience and will flag issues during deve
 ## Engineering constraints and evidence
 
 - Vite and TypeScript. Keep input and audio scheduling on the main thread. The playing engine emits timestamped events to audio, graphics and the Overlay piano. Keep Solid 2 and ui-sdk in the HTML/CSS interface. Draw with Three.js and WebGL2 in an OffscreenCanvas worker. See ADRs 0003–0007 and 0009.
-- Prioritize note responsiveness. [ADR 0001](docs/adr/0001-performance-targets-are-a-north-star.md) defines the simultaneous p99 check with 20 held keys and 200 visible Stems at 2560×1440 on a Ryzen 5 3600 and RX 6600 XT with wired audio. Aim for 1 ms each on CPU and GPU and near-zero delay. Investigate frame costs above 3.33 ms or note delay at or above 20 ms. Display refresh limits visible FPS. The owner decides by feel.
+- Prioritize note responsiveness. [ADR 0001](../adr/0001-performance-targets-are-a-north-star.md) defines the simultaneous p99 check with 20 held keys and 200 visible Stems at 2560×1440 on a Ryzen 5 3600 and RX 6600 XT with wired audio. Aim for 1 ms each on CPU and GPU and near-zero delay. Investigate frame costs above 3.33 ms or note delay at or above 20 ms. Display refresh limits visible FPS. The owner decides by feel.
 - [Audio prototype](https://github.com/MGSimard/sonata-v2/issues/1#issuecomment-7731000727) measured roughly 48–51 ms typical in Chrome and 39–40 ms in Firefox to the Windows mixer on the wireless headset setup. These measurements do not establish wired p99. Track decoded memory separately from download size.
 - [Graphics prototype](https://github.com/MGSimard/sonata-v2/issues/1#issuecomment-7732101640) measured Three.js GPU time around 0.62 ms median and 2.6 ms p99. OGL saved about 0.02 ms of drawing code time. Repeat the passage as real assets replace placeholders. The local archive tags are `archive/prototype-audio` and `archive/prototype-graphics`.
 - At acceptance, 66 tests passed and the production build succeeded. Chrome, Edge, Firefox and emulated touch were exercised. Still check wired latency, real phones and tablets, Safari 17+, and actual fullscreen CTRL+T and CTRL+W capture in the integrated app. Maintain coverage of all core playing rules.
@@ -88,13 +90,13 @@ Still open: trimming Bright and Felt for phones, and checking real phones and ta
 
 Sonata uses [Open Grand](https://github.com/o-zhu/open_grand) under the MIT license. The padded bench comes from [tevy's Grand Piano v1](https://tevy.dev/models/grand-piano) under CC0 1.0. First person hides the figure and widens the view on narrow screens. The GPU moves all 88 keys independently and the right pedal follows sustain.
 
-The prepared files and credits live in `public/piano/`. Follow [the export notes](tools/open-grand/README.md) to rebuild the instrument and its plate maps. To regenerate the bench, save the [original LOD0 GLB](https://tevy.dev/models/grand-piano/v1/lod0.glb) as `assets/piano/tevy.glb`, install the project dependencies and run `node tools/prepare-bench.mjs` with ffmpeg on PATH. The three quality levels share bench geometry and use separate colour maps.
+The prepared files and credits live in `public/piano/`. Follow [the export notes](../../tools/open-grand/README.md) to rebuild the instrument and its plate maps. To regenerate the bench, save the [original LOD0 GLB](https://tevy.dev/models/grand-piano/v1/lod0.glb) as `assets/piano/tevy.glb`, install the project dependencies and run `node tools/prepare-bench.mjs` with ffmpeg on PATH. The three quality levels share bench geometry and use separate colour maps.
 
 On the RX 6600 XT in headless Chrome 158 at fixed 2560x1440 High, the box and open grand measured 0.465 and 0.440 ms CPU p99, 2.374 and 2.488 ms GPU p99. Both used the animated mannequin, default orbit, 20 held keys and 60 replacements per second for about 200 visible Stems. The browser delay estimate was about 51.73 ms p99 in both runs with silent gain and scripted input. This exceeds the ADR 0001 target. Wired output latency remains unverified.
 
 ### Scenes and room sound
 
-The owner had the original test Scene deleted, so Infinite Horizon opens for everyone. Once a second Scene exists, let players choose in Settings and remember it locally. Each has its own lighting, atmosphere, Stem treatment and [Transpose object](docs/interface.md#overlay-piano). Bake static lighting where possible. Background sound has its own switch in Settings. A light room reverb switch is still to come. Mix reverb alongside the direct piano signal so the attack stays immediate. Tune the room effect without overwhelming the chosen Soundfont.
+The owner had the original test Scene deleted, so Infinite Horizon opens for everyone. Once a second Scene exists, let players choose in Settings and remember it locally. Each has its own lighting, atmosphere, Stem treatment and [Transpose object](../interface.md#overlay-piano). Bake static lighting where possible. Background sound has its own switch in Settings. A light room reverb switch is still to come. Mix reverb alongside the direct piano signal so the attack stays immediate. Tune the room effect without overwhelming the chosen Soundfont.
 
 A winter or snow Scene is required. The brainstorm also explores sakura hills, underground spaces, a moon vista, a pavilion, forest, brutalism and a jazz lounge. Choose and prototype each Scene separately. The other Scenes and their visual designs remain open.
 
@@ -111,7 +113,7 @@ A painted twilight sky over still water, with a low sun, a cherry tree and the p
 
 In headless Chrome on the owner's machine at 2560x1440 with 20 held keys and constant replacements, the slowest 1% of frames in one second took 5.9 ms GPU on High, 5.4 on Medium and 4.2 on Low, with 1.1 to 1.5 ms CPU. The display still reached 165 frames per second and note delay was unchanged. This is above the 3.33 ms that calls for investigation in ADR 0001. The owner deferred optimization.
 
-The notes and the ambience are approved. Still open: shading across the whole Scene, described in the [creative direction](docs/scenes/infinite-horizon.md). Optimization comes after the design is approved.
+The notes and the ambience are approved. Still open: shading across the whole Scene, described in the [creative direction](../scenes/infinite-horizon.md). Optimization comes after the design is approved.
 
 ### Deployment
 
@@ -132,6 +134,6 @@ Then verify loading, caching, performance and the link previews on the live site
 
 ## Boundaries
 
-- Non-commercial project. [ADR 0002](docs/adr/0002-non-commercial-assets-are-allowed.md) permits non-commercial assets and requires in-app credit where applicable.
-- No autoplay, backend, analytics, trackers or third-party asset requests. [ADR 0008](docs/adr/0008-no-third-party-contact-except-youtube-links.md) permits a plain user-activated YouTube link in a new tab with no embed or thumbnail.
+- Non-commercial project. [ADR 0002](../adr/0002-non-commercial-assets-are-allowed.md) permits non-commercial assets and requires in-app credit where applicable.
+- No autoplay, backend, analytics, trackers or third-party asset requests. [ADR 0008](../adr/0008-no-third-party-contact-except-youtube-links.md) permits a plain user-activated YouTube link in a new tab with no embed or thumbnail.
 - MIDI, velocity input, organs, strings, percussion and other instruments are deferred. WebGPU remains a possible later reconsideration.

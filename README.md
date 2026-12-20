@@ -29,7 +29,7 @@ pnpm dev
 
 Vite and TypeScript. The interface is Solid 2 with ui-sdk. Audio runs on the native Web Audio API with an AudioWorklet limiter. Three.js draws the scene with WebGL2 in an OffscreenCanvas worker, so graphics stay off the main thread where input and audio scheduling live.
 
-The reasons behind these choices are in [`docs/adr/`](docs/adr/). [`GLOSSARY.md`](GLOSSARY.md) defines the project's terms, and [`ROADMAP.md`](ROADMAP.md) tracks what's done and what's next.
+The reasons behind these choices are in [`docs/adr/`](docs/adr/). [`GLOSSARY.md`](GLOSSARY.md) defines the project's terms. [GitHub Issues](https://github.com/MGSimard/sonata-v2/issues) tracks specs and ongoing work.
 
 ## Licence
 
