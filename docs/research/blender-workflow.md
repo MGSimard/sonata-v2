@@ -1,6 +1,6 @@
 # A Blender workflow for modelling and texturing
 
-Research for a second way to make Sonata's 3D assets: model and texture in Blender, export a GLB, and load it into the three.js Scenes. It will compete with the code-built spruce in `src/graphics/pines.ts` and `src/graphics/bough.ts` (see `docs/research/foliage-entries.md`). If it wins, it becomes the path for most modelling and texturing.
+Research for a second way to make Sonata's 3D assets: model and texture in Blender, export a GLB, and load it into the three.js Scenes. It was weighed against the code-built spruce, which it has since replaced (see `docs/research/foliage-entries.md`).
 
 The owner sent seven links. Sections 1 to 5 cover each one, with a link per fact. Section 6 is what this machine can run, and section 7 is my own reading of how the parts fit. Where a source failed to load or only a secondhand copy exists, the text says so.
 
@@ -75,7 +75,7 @@ ComfyUI comes as **Desktop** ("one-click installer with auto-updates"), **Portab
 
 ## 6. This machine
 
-- **Blender 4.0.2** (built 2023-12-05) at `C:\Program Files\Blender Foundation\Blender 4.0\blender.exe`. It runs headless with `blender --background --python script.py`, which needs no MCP. It is too old for the official Lab MCP, which needs 5.1+; a portable Blender 5.x zip can sit beside it. The community add-on works on 4.0.
+- **Blender 4.0.2** (built 2023-12-05) at `C:\Program Files\Blender Foundation\Blender 4.0\blender.exe`. It runs headless with `blender --background --python script.py`, which needs no MCP. It is too old for the official Lab MCP, which needs 5.1+; a portable Blender 5.x zip can sit beside it. The community add-on works on 4.0. Blender 5.3 has since been installed beside it.
 - **`uv` and `uvx`** are in `~/.local/bin`. Python is 3.14 (Scoop). The community server asks for `--python 3.11`, which uv can fetch.
 - **GPU: AMD Radeon RX 6600 XT, 8 GB** (RDNA2, Windows). No source shows Qwen-Image-Edit running on it. An fp8 or int8 Qwen Image Edit is about 19–20 GB plus about 8 GB for the text encoder, so local Tatami would mean heavy offloading at best. AMD's ComfyUI guides cover RDNA3 and RDNA4, not RDNA2 ([AMD ROCm blog](https://rocm.blogs.amd.com/artificial-intelligence/comfyui-radeon-9000/README.html)). Expect to run Tatami on **Comfy Cloud** ([shared workflow](https://cloud.comfy.org/?share=7fbfcf19af7f)); its price and output terms were not checked. Cycles baking in Blender can use the GPU through HIP on this card.
 - **Disk:** 374 GB free on C:.

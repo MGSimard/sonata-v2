@@ -88,7 +88,7 @@ Settled:
 - There is no row of controls above the keys.
 - Transpose is one small object resting on the top edge of the glass, over the middle of the keys in reach. Sliding it along the piano lifts it, and it settles on another key. Notes played close by stir it. It takes no height of its own.
 - The number shows above the object while Transpose isn't 0. The word "Transpose" shows only while the object is pointed at, held or focused.
-- The object depends on the Scene, and is always something that would float if dropped. In Infinite Horizon it is a petal. Its place, size, motion and number stay the same in every Scene, and its colours come from the palette.
+- The object depends on the Scene, and is always something that would float if dropped. In Infinite Horizon it is a petal, and in Winter Clearing a snowflake. Its place, size, motion and number stay the same in every Scene, and its colours come from the palette.
 - Soundfont is its name alone, always showing at the right end of the glass's top edge. Pressing it opens a menu upwards with the four names and a line describing each.
 - While a Soundfont loads, the background behind its name fills from left to right, then fades away. There is no percentage. If it fails, a message and "Try again" show beside the name of the one still in use.
 - A navy shade rises from the glass's top edge, so the object shows on a bright Scene.
@@ -101,7 +101,7 @@ To revisit later: the owner wants another look at Volume, Sustain and Soundfont.
 
 Tried for Volume and Sustain and not chosen: words on the glass's top edge, at the left end. Volume was dragged sideways, and at the edge of the screen there is no room to drag left.
 
-Still open: the objects for other Scenes.
+Still open: the objects for later Scenes.
 
 Tried for narrow screens and not chosen: a plain strip with a sliding thumb, and pulling a ledge above the keys so the piano and the object move together. On touch screens, hiding Transpose's object until a key is typed was also tried, and on short screens, Sustain beside Volume as tall as the keys.
 
@@ -116,10 +116,10 @@ Tried for Transpose and not chosen: a second wheel, pads, a lever, a stepper, a 
 Settled:
 
 - The reader is a glass panel the player can move and resize anywhere on the screen. It first opens in the middle.
-- The reader picks the columns itself. In Auto, the default, it adds a column while the panel is wide enough to keep each one readable, then carries on to the right, turned one column at a time. A thin bar above the notes shows how much is in view, only while some is hidden. One column scrolls down instead. The choice is "Sheet layout" in Settings.
+- The reader picks the columns itself. In Auto, the default, it adds a column while the panel is wide enough to keep each one readable, then carries on to the right, turned one column at a time. A thin bar above the notes shows how much is in view, only while some is hidden. One column scrolls down instead. The choice is Columns, under Display options in the reader.
 - Transpose sits above the notes, because it's set before playing.
 - Transpose shows the Sheet's value, and pressing it sets the piano to it. There is no separate Apply button.
 - Close is an icon button with an X.
-- The size of the notes is set in Settings, not in the reader.
+- The size of the notes is set under Display options in the reader.
 
 Tried for the reader's columns and not chosen: a Pages count from 1 to 4 on the reader, shrinking the notes to fit, a dimmed next column always in view, following the notes played, one column that glides as the player plays, rows of columns stacked downward, and balanced columns that scroll down together.

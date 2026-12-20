@@ -4,16 +4,16 @@ Thanks for helping improve Sonata. The easiest way to contribute is to report a 
 
 ## Report a bug or suggest a change
 
-[Open a GitHub issue](https://github.com/MGSimard/sonata-v2/issues/new/choose). Search existing issues first so related reports can stay together. Choose the closest issue type and include enough detail for someone else to understand or reproduce it:
+[Open a GitHub issue](https://github.com/MGSimard/sonata-v2/issues/new). Search existing issues first so related reports can stay together. Say which of these it is, and include enough detail for someone else to understand or reproduce it:
 
 - **Bug**: what you expected, what happened, and steps to reproduce it. Include your browser, device, and console errors when relevant.
 - **Feature**: the situation you want to improve and what outcome you are looking for.
 - **Performance**: what feels slow or stutters, where it happens, and your device/browser. Measurements or a short recording help.
 - **Sheet**: a song arrangement for Sonata's computer-keyboard layout. Include the sheet text, title, composer, source/arranger credit, and any useful playability notes.
 
-These are issue types, not required title prefixes. A maintainer may adjust the type or add triage labels after review. Please don't add maintainer triage labels yourself unless asked.
+These are kinds of report, not required title prefixes. A maintainer may add triage labels after review. Please don't add maintainer triage labels yourself unless asked.
 
-Issues that do not identify a usable type or enough context may be closed after maintainers ask for clarification. If you can, edit the issue or reply with the missing details so it can be reconsidered.
+Issues that do not say what kind of report they are, or that lack the detail to act on, may be closed after maintainers ask for clarification. If you can, edit the issue or reply with the missing details so it can be reconsidered.
 
 ## Share a sheet
 
@@ -31,4 +31,4 @@ Pull requests are welcome for changes discussed in an issue or for a small, self
 
 ## Labels and project tracking
 
-The issue tracker uses labels to route work. New reports start in maintainer triage; maintainers use `needs-info`, `ready-for-agent`, `ready-for-human`, and `wontfix` as the report moves forward. The agent workflow's `wayfinder:*` labels are for internal planning tickets. See [the label map](docs/agents/triage-labels.md) and [issue-tracker notes](docs/agents/issue-tracker.md) for the mapping and maintainer workflow.
+The issue tracker uses labels to route work. New reports start in maintainer triage; maintainers use `needs-info`, `ready-for-agent`, `ready-for-human`, and `wontfix` as the report moves forward. See [the label map](docs/agents/triage-labels.md) and [issue-tracker notes](docs/agents/issue-tracker.md) for the mapping and maintainer workflow.

@@ -67,11 +67,11 @@ The owner then chose to follow it over the creek, the moon and the teal-only aur
 ## Carried over from Infinite Horizon
 
 - Music brings the environment to life. Small notes are small events, and the large phenomena are rare.
-- A painted cube sky for the distance, built-in-code geometry for what is near.
+- A painted cube sky for the distance. What is near is built in code, except the spruces, which come from Blender.
 - The glare pass for the lantern and the aurora, and the lesson about bright skies: cover part of the sky with colour first, and keep white for small hot points.
 - Tiny sharp points that share a path read better than soft round blobs.
 - Background sound stays unpitched or takes its pitches from what is being played, and never masks a soft note.
 
-## Before the Scene can exist
+## Choosing the Scene
 
-Players choose a Scene beside the Sonata logo during play. The app remembers their choice locally. The Horizon-specific parts of the graphics worker, such as the motes and petals in `src/graphics/scene.ts`, move behind a Scene so a second one can be swapped in.
+Players choose a Scene beside the Sonata logo during play, and the app remembers their choice locally.
