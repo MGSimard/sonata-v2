@@ -19,6 +19,12 @@ Issues that do not identify a usable type or enough context may be closed after 
 
 For a new arrangement or a correction to an existing one, open a **Sheet** issue first and paste the proposed content there. This gives maintainers a chance to check formatting, attribution, and whether it fits the collection. A maintainer may invite you to submit a pull request once the contribution is clear. Do not include sheet music or arrangements unless you have the right to share them; credit the composer and arrangement source.
 
+## Propose a Scene
+
+Use the brief in [Build a new Scene](docs/scenes/README.md) in your feature issue. Start with why someone would choose to play there. A written idea is enough to start the discussion.
+
+If you're exploring the look of a Scene, the [reference sheet template and generation prompt](docs/scenes/guides/references.md#reference-sheet-template) work without access to earlier artwork.
+
 ## Pull requests
 
 Pull requests are welcome for changes discussed in an issue or for a small, self-contained fix. Link the relevant issue, explain what changed, and include screenshots or steps to review visible changes. Keep the diff focused. For code changes, run the relevant checks from the README when practical.

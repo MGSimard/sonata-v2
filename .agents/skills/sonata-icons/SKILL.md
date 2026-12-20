@@ -52,6 +52,6 @@ Fix what fails and render again. Done when every check passes in the picture, no
 
 Show the candidates where the icon will be used, over the live Scene, with the idea and the worst wrong reading of each. The owner picks; a new icon is undecided until then.
 
-After the choice, save the file in `docs/icons/` and add it to the table in `DESIGN.md`. Record a rejected idea only if an agent is likely to try it again and the owner gave a reason: add both to step 1 of this skill, beside the camera example.
+After the choice, save the file in `docs/icons/` and add it to the table in `DESIGN.md`. Record a rejected idea only if an agent is likely to try it again and the owner gave a reason: add both to step 1 of this skill, beside the camera example, in both `.agents/skills/sonata-icons/SKILL.md` and `.claude/skills/sonata-icons/SKILL.md`.
 
 An icon-only button always needs an `aria-label` that names the control.

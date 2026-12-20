@@ -1,6 +1,6 @@
 # A Blender workflow for modelling and texturing
 
-Research for a second way to make Sonata's 3D assets: model and texture in Blender, export a GLB, and load it into the three.js Scenes. It will compete with the code-built spruce in `src/graphics/pines.ts` and `src/graphics/bough.ts` (see `.agents/skills/foliage/ENTRIES.md`). If it wins, it becomes the path for most modelling and texturing.
+Research for a second way to make Sonata's 3D assets: model and texture in Blender, export a GLB, and load it into the three.js Scenes. It will compete with the code-built spruce in `src/graphics/pines.ts` and `src/graphics/bough.ts` (see `docs/research/foliage-entries.md`). If it wins, it becomes the path for most modelling and texturing.
 
 The owner sent seven links. Sections 1 to 5 cover each one, with a link per fact. Section 6 is what this machine can run, and section 7 is my own reading of how the parts fit. Where a source failed to load or only a secondhand copy exists, the text says so.
 
@@ -27,7 +27,7 @@ The owner sent seven links. Sections 1 to 5 cover each one, with a link per fact
 **What is thin.** The skill named in the owner's links, `vegetation-artist`, is about 2 KB. It gives a path decision (hero tree: branch hierarchy plus leaf cards; background forest: billboards or geometry-nodes instances plus heavy LOD), the order (trunk and branches, leaf cards, atlas material, wind vertex colours, LODs, scatter), and rules. Pack leaf variants in one atlas, pivot each card at its base, alpha test or dither, `VC_Wind` from 0 at the trunk to 1 at the tips, and "Skip impostor for dense forests" listed under MUST NOT. Its three references are one to three lines each. `painterly-style` is four tenets ("Soft terminators", pigment or paper overlays, limited harsh specular, "Composition like a canvas"). `hand-painted-style` and `biome-worlds` are a few lines. There is no snow technique anywhere: `biome-cheatsheet.md` says only "Arctic: long blues, snow cover, breath fog."
 
 **What does not fit Sonata.**
-- Its compare loop judges Blender viewport screenshots. Sonata's truth is the three.js render in the app, compared with `reference-modeling`'s flat overlay and fixed app cameras.
+- Its compare loop judges Blender viewport screenshots. Sonata's truth is the three.js render in the app, compared with `sonata-reference-modeling`'s flat overlay and fixed app cameras.
 - Most skills are about Unity, Unreal or Godot export, hard-surface spaceships, characters and genre packs.
 - Installing all 95 puts 95 skill descriptions into every session's context.
 - Its writing leans on MUST and MUST NOT lists, which `writing-for-agents` steers away from.

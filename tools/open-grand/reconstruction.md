@@ -1,6 +1,6 @@
 # Open Grand reconstruction
 
-Read the [export notes](../../../tools/open-grand/README.md) before editing. The shipping collection is `game-ready`. Keep the original and reconstructed collections as references.
+Read the [export notes](README.md) before editing. The shipping collection is `game-ready`. Keep the original and reconstructed collections as references.
 
 Use the original piano for dimensions and the assembled piano for visibility. Protect what the seated player and orbit camera can see, especially the keyboard and the reflected highlights on black lacquer. Choose detail per surface. A triangle target alone cannot settle a visual decision.
 
@@ -66,7 +66,7 @@ When extracting repeated parts, check material boundaries inside connected shell
 | Simplification squared the pins and distorted the felt washers. | Rebuild regular rings around a shared axis. Keep shaft diameter, bore, tilt, cap normals and material slots. A 12-sided hammer shank worked at 44 triangles. | Look along the axis for uneven sides and across it for broken highlights. Verify each bore is centered on its pin. |
 | Rails lost their rounded profile. Key sticks developed diagonal cracks and collapsed pin openings. | Recover the source profile. Dissolve nearly coplanar faces within material boundaries. Keep sharp edges at slots and smooth only shallow changes of angle. | Compare the whole row at an oblique angle so one damaged repetition stands out. |
 | A lid panel turned gold. Darker soundboard pins still matched the original shader. | Compare face assignments, object overrides, shader inputs and normals with the source before changing color. Material indices are local to each mesh. | Check caps, sides and inserts separately under the same light. A reflection change can mimic a material swap. |
-| Isolated bracing exposed pins hidden by the assembled piano. Some notches were visible only from underneath. | Sample sightlines through the assembled instrument using the seat and orbit limits in [camera.ts](../../../src/graphics/camera.ts). Retain a simple shape where gaps or motion reveal a part. | Check open and moving states relevant to the part. Limit visibility claims to the cameras and poses sampled. |
+| Isolated bracing exposed pins hidden by the assembled piano. Some notches were visible only from underneath. | Sample sightlines through the assembled instrument using the seat and orbit limits in [camera.ts](../../src/graphics/camera.ts). Retain a simple shape where gaps or motion reveal a part. | Check open and moving states relevant to the part. Limit visibility claims to the cameras and poses sampled. |
 
 ## Maintain this record
 

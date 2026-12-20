@@ -1,5 +1,5 @@
 ---
-name: blender
+name: sonata-blender
 description: Model or texture 3D assets for Sonata, match a concept in Blender, run Blender Lab MCP, bake maps, or integrate and review GLBs, LODs and impostors in Three.js.
 ---
 

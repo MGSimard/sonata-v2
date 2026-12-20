@@ -1,5 +1,5 @@
 ---
-name: reference-modeling
+name: sonata-reference-modeling
 description: Build a 3D or generated visual to match a reference image, using flat-on overlays, variants and before/after pairs.
 disable-model-invocation: true
 ---
@@ -28,7 +28,7 @@ Draw only the subject with an **orthographic** camera, on a transparent backgrou
 Done when one command renders the flat view and compares it:
 
 ```
-python .agents/skills/reference-modeling/scripts/compare.py overlay <reference> <ours.png> <out-prefix> [--mask mask.png] [--box x,y,w,h]
+python .agents/skills/sonata-reference-modeling/scripts/compare.py overlay <reference> <ours.png> <out-prefix> [--mask mask.png] [--box x,y,w,h]
 ```
 
 It writes `-side.jpg` (reference, then ours), `-over.jpg` (our outline in green on the reference, then a half-transparent blend), and prints the overlap with the mask.
@@ -59,7 +59,7 @@ Once the owner picks, back up the others beside the tools, then remove them and 
 4. Pair them, and look at the result yourself before showing it:
 
 ```
-python .agents/skills/reference-modeling/scripts/compare.py pair <before> <after> <out.jpg> [--box x,y,w,h]
+python .agents/skills/sonata-reference-modeling/scripts/compare.py pair <before> <after> <out.jpg> [--box x,y,w,h]
 ```
 
 Show the full view and a crop of what changed. In the reply, say what changed, list what still looks wrong with the worst first, and say what you have not checked. Then end the turn: the verdict is the owner's.

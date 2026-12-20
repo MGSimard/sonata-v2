@@ -2,6 +2,8 @@
 
 Sonata uses the instrument and action from [Open Grand](https://github.com/o-zhu/open_grand) under the [MIT license](LICENSE). The action and instrument folders contain source modules imported by the game, including the surface grain generator. Keep the [public notices](../../public/piano/CREDITS.txt) with the shipped assets.
 
+For Blender edits, geometry comparisons and export decisions, read the [reconstruction record](reconstruction.md). Update it when a comparison changes the technique.
+
 ## Rebuild the instrument
 
 A normal app build uses the packed files in `public/piano`. Re-exporting requires Blender 5.3 and the local files below. Git ignores `assets/`, so back these up separately before moving to a new workstation.

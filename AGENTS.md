@@ -12,11 +12,15 @@ The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+## Scenes
+
+Load the `sonata-scene` skill when starting a Scene or continuing work on one.
+
 ## Design iteration
 
 While the owner is still judging how something looks, feels or sounds, the only goal is a tight loop: make the change, check that it runs, show it, end the turn. The owner is waiting on every round.
 
-Optimization, benchmarks, regression proofs, tests and builds wait until the owner says the design is approved, even when the brief lists them as checks. Then run them all in one pass. If a change visibly stutters, say so in one line and keep iterating.
+Optimization, benchmarks, regression proofs, tests and builds wait until the owner says the design is approved, even when the brief or a skill's finishing checklist lists them as checks. Then run them all in one pass. If a change visibly stutters, say so in one line and keep iterating.
 
 ## Icons
 

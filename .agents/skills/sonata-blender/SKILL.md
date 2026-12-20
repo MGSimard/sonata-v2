@@ -1,11 +1,9 @@
 ---
-name: blender
+name: sonata-blender
 description: Model or texture 3D assets for Sonata, match a concept in Blender, run Blender Lab MCP, bake maps, or integrate and review GLBs, LODs and impostors in Three.js.
 ---
 
 # Blender for Sonata
-
-Open Grand piano work starts with the [reconstruction record](OPEN-GRAND.md). Read it before inspecting the gallery, rebuilding parts, diagnosing artifacts or counting and exporting geometry. Update it when a comparison changes the technique.
 
 The tracked generator owns the asset. Blender is the live workbench. Judge the result in Sonata at the size the player sees it.
 
