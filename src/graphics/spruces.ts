@@ -16,6 +16,11 @@ export const VIEWS = 8, WIDTH = 320, HEIGHT = 480
 export const span = 1.05
 export const scaleX = span * WIDTH / HEIGHT
 
+// Interleaved gradient noise. Both meshes use the same fixed threshold at a
+// pixel, so exactly one level owns it, even where needles overlap.
+const threshold = "fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))"
+const fadeStart = 3.5, fadeEnd = 4
+
 /** Loads every variety, each one unit tall with its foot at the origin. */
 export async function family(url: string, bounds = true) {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)
@@ -46,9 +51,32 @@ function shareTextures(from: T.Object3D[], to: T.Object3D[]) {
   for (const material of needles(to)) for (const map of maps) material[map]!.source = original![map]!.source
 }
 
-export function prepare(tree: T.Object3D, sky: T.Texture, mode: "colour" | "normal" | "scene") {
+export function prepare(tree: T.Object3D, sky: T.Texture, mode: "colour" | "normal" | "scene", level?: "near" | "middle") {
   tree.traverse(obj => {
-    if (obj instanceof T.Mesh) dress(obj.material, sky, { value: true }, mode)
+    if (!(obj instanceof T.Mesh)) return
+    dress(obj.material, sky, { value: true }, mode)
+    if (mode === "scene") {
+      // Let solid bark and snow fill depth before shading the cutout needles.
+      const needles = !!obj.material.map
+      obj.material.alphaToCoverage = needles
+      if (needles) obj.renderOrder = 1
+      if (level) {
+        const material: T.MeshStandardMaterial = obj.material
+        const dressShader = material.onBeforeCompile
+        material.customProgramCacheKey = () => material.name + mode + level
+        material.onBeforeCompile = (shader, renderer) => {
+          dressShader.call(material, shader, renderer)
+          // Both packed models have their origin at the foot and unit height.
+          shader.vertexShader = "varying float fade;\n" + shader.vertexShader.replace("#include <project_vertex>", `
+            #include <project_vertex>
+            float heights = distance(cameraPosition, modelMatrix[3].xyz) / length(modelMatrix[1].xyz);
+            fade = smoothstep(${fadeStart}, ${fadeEnd.toFixed(1)}, heights);`)
+          shader.fragmentShader = "varying float fade;\n" + shader.fragmentShader.replace("#include <clipping_planes_fragment>", `
+            #include <clipping_planes_fragment>
+            if (${threshold} ${level === "near" ? "<" : ">="} fade) discard;`)
+        }
+      }
+    }
   })
 }
 
@@ -75,13 +103,16 @@ export async function impostors(sky: T.Texture, capacity: number) {
     vertexShader: `
       attribute float row;
       varying vec2 tile;
+      varying vec2 turn;
       varying vec3 right, point;
       void main() {
         vec3 foot = instanceMatrix[3].xyz;
         vec3 view = isOrthographic ? vec3(0.,0.,1.) : normalize(vec3(cameraPosition.x-foot.x, 0., cameraPosition.z-foot.z));
         right = vec3(view.z, 0., -view.x);
         float spin = atan(instanceMatrix[2].x, instanceMatrix[2].z) - atan(view.x, view.z);
-        float frame = mod(floor(spin * ${VIEWS}. / 6.2831853 + .5), ${VIEWS}.);
+        float angle = mod(spin * ${VIEWS}. / 6.2831853, ${VIEWS}.);
+        float frame = floor(angle);
+        turn = vec2((mod(frame + 1., ${VIEWS}.) - frame) / ${VIEWS}., smoothstep(.36, .64, fract(angle)));
         tile = (vec2(frame,row) + uv) / vec2(${VIEWS}., ${varieties.length}.);
         point = foot + length(instanceMatrix[0].xyz) * right * position.x + instanceMatrix[1].xyz * position.y;
         gl_Position = projectionMatrix * viewMatrix * vec4(point,1.);
@@ -89,12 +120,16 @@ export async function impostors(sky: T.Texture, capacity: number) {
     fragmentShader: NIGHT + AIR + winterLight + `
       uniform sampler2D colour, normals;
       varying vec2 tile;
+      varying vec2 turn;
       varying vec3 right, point;
       void main() {
-        vec4 c = texture2D(colour,tile);
+        // Derive mip levels before jumping to the neighbouring atlas tile.
+        vec2 dx = dFdx(tile), dy = dFdy(tile);
+        vec2 at = tile + vec2(${threshold} < turn.y ? turn.x : 0., 0.);
+        vec4 c = textureGrad(colour, at, dx, dy);
         if (c.a < .35) discard;
         vec3 base = c.rgb / c.a;
-        vec3 v = texture2D(normals,tile).rgb / c.a * 2. - 1.;
+        vec3 v = textureGrad(normals, at, dx, dy).rgb / c.a * 2. - 1.;
         vec3 up = vec3(0.,1.,0.);
         vec3 n = normalize(right*v.x + up*v.y + cross(right,up)*v.z);
         gl_FragColor = vec4(forestLight(point,n,base*base,.8),smoothstep(.35,.72,c.a));
@@ -141,6 +176,18 @@ class InnerGrove extends T.LOD {
   }
 }
 
+const eye = new T.Vector3(), foot = new T.Vector3()
+class SpruceLOD extends T.LOD {
+  override update(camera: T.Camera) {
+    // Shadow passes override the material, so draw a single silhouette there.
+    if (camera instanceof T.OrthographicCamera) return super.update(camera)
+    const heights = eye.setFromMatrixPosition(camera.matrixWorld)
+      .distanceTo(foot.setFromMatrixPosition(this.matrixWorld)) / this.scale.y
+    this.levels[0]!.object.visible = heights < fadeEnd
+    this.levels[1]!.object.visible = heights > fadeStart
+  }
+}
+
 /** Replaces the furthest trees with something else. A development experiment, see tools/blender/treeline.ts. */
 type Backdrop = (cards: T.InstancedMesh<T.PlaneGeometry, T.ShaderMaterial>) => { mesh: T.Mesh, bake: (stands: Stand[]) => void }
 
@@ -148,7 +195,8 @@ type Backdrop = (cards: T.InstancedMesh<T.PlaneGeometry, T.ShaderMaterial>) => {
 export async function spruceForest(sky: T.Texture, trees: Stand[], capacity = trees.length, replaceFar?: Backdrop) {
   const [near, middle, cards] = await Promise.all([family("/winter/spruce-near.glb"), family("/winter/spruce-mid.glb"), impostors(sky, capacity)])
   shareTextures(near, middle)
-  for (const tree of [...near,...middle]) prepare(tree,sky,"scene")
+  for (const tree of near) prepare(tree,sky,"scene","near")
+  for (const tree of middle) prepare(tree,sky,"scene","middle")
   const root = new T.Group()
   const meshes = new T.Group()
   const backdrop = replaceFar?.(cards)
@@ -165,11 +213,11 @@ export async function spruceForest(sky: T.Texture, trees: Stand[], capacity = tr
       const d = Math.hypot(tree.x,tree.z)
       if (d < 20) {
         front.push(tree)
-        const model = new T.LOD()
+        const model = new SpruceLOD()
         for (const [i,family] of [near,middle].entries()) {
           const treeMesh = family[tree.layout]!.clone()
           treeMesh.position.setScalar(0)
-          model.addLevel(treeMesh,i * tree.height * 4, .12)
+          model.addLevel(treeMesh,i * tree.height * fadeEnd)
         }
         place(model,tree)
         meshes.add(model)

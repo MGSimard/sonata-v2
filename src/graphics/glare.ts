@@ -202,12 +202,15 @@ export class Glare {
       wide = this.#up[i]!
     }
 
-    this.#march.uniforms.sun!.value.set(this.#sun.x, this.#sun.y)
-    this.#draw(renderer, this.#march, down[2]!.texture, this.#shafts)
+    const showRays = this.#look.rays !== 0 && this.#sun.z > 0
+    if (showRays) {
+      this.#march.uniforms.sun!.value.set(this.#sun.x, this.#sun.y)
+      this.#draw(renderer, this.#march, down[2]!.texture, this.#shafts)
+    }
 
     const { glow, shafts, core } = this.#composite.uniforms
     glow!.value = this.#up[0]!.texture
-    shafts!.value = this.#shafts.texture
+    shafts!.value = showRays ? this.#shafts.texture : null
     core!.value = down[4]!.texture
     this.#draw(renderer, this.#composite, this.#scene.texture, null)
   }

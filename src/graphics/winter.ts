@@ -23,6 +23,7 @@ import { snowfield } from "./snowfield"
 import { spruceForest } from "./spruces"
 import { fitLens, noiseTexture, type Point, type SceneView } from "./view"
 import { WinterMusic } from "./winter-music"
+import { WinterBackdrop } from "./winter-backdrop"
 import { AIR, KEY, LAMP, NIGHT } from "./winter-place"
 
 type Uniforms = Record<string, { value: any }>
@@ -112,6 +113,7 @@ export class WinterView implements SceneView {
   #character = new Group()
   #animate?: (time: number, playing: number) => void
   #glare: Glare
+  #backdrop?: WinterBackdrop
   #ground: Mesh
   #snow: Mesh
   #mirror: WebGLRenderTarget
@@ -195,6 +197,7 @@ export class WinterView implements SceneView {
         loadIce(), rocks(noise, environment, shadow), handLantern(this.#shared.uTime, noise, environment), planting,
       ])
       this.#scene.add(boulders, lantern, forest)
+      if (!grove) this.#backdrop = new WinterBackdrop(samples, [sky.mesh, boulders, forest], ground)
       casting.low.push(boulders)
       // The lantern stands too close to the piano to be in its photograph. The flame is mirrored from where it burns instead.
       this.#lantern = lantern
@@ -217,7 +220,10 @@ export class WinterView implements SceneView {
       this.#character.add(player)
       this.#animate = animate
       // The piano may already have been traced without its player.
-      if (casting.piano.length) shade()
+      if (casting.piano.length) {
+        shade()
+        this.#backdrop?.invalidate()
+      }
     }).catch(error => {
       console.error("Could not load the mannequin", error)
     })
@@ -232,9 +238,12 @@ export class WinterView implements SceneView {
   }
 
   resize(width: number, height: number) {
+    this.#backdrop?.invalidate()
     this.#renderer.setSize(width, height, false)
     this.#glare.resize(width, height)
-    this.#mirror.setSize(width, height)
+    // Ice always samples below the first mip. Start one level smaller and
+    // compensate in the ice shader to keep the same blur in screen pixels.
+    this.#mirror.setSize(Math.ceil(width / 2), Math.ceil(height / 2))
     uniformsOf(this.#ground).uScreen!.value.set(width, height)
     this.#aspect = width / height
   }
@@ -255,6 +264,7 @@ export class WinterView implements SceneView {
     if (playing !== null) this.#animate?.(time, playing)
     this.#camera.position.set(...eye)
     this.#camera.lookAt(...target)
+    this.#camera.updateMatrixWorld()
     // The lens spans only the visible share of the canvas.
     uniformsOf(this.#snow).uPixels!.value = this.#renderer.domElement.height * this.#visible / (2 * Math.tan(this.#camera.fov * Math.PI / 360))
     const night = this.music.update(time)
@@ -264,9 +274,12 @@ export class WinterView implements SceneView {
       this.onMoment({ kind: "winter", calm })
     }
     this.#fall.value = night.fall
-    this.#lightSky(time, this.night ?? night, this.night ? [] : night.pulses)
+    const sky = this.night ?? night
+    this.#lightSky(time, sky, this.night ? [] : night.pulses)
     this.#reflect()
-    this.#glare.render(this.#renderer, this.#scene, this.#camera)
+    const drawScene = () => this.#glare.render(this.#renderer, this.#scene, this.#camera)
+    if (!this.#backdrop || sky.open > 0) return drawScene()
+    this.#backdrop.draw(this.#renderer, this.#scene, this.#camera, drawScene)
   }
 
   #lightSky(time: number, night: SkyState, pulses: Pulse[]) {
@@ -275,6 +288,7 @@ export class WinterView implements SceneView {
     // Moonlight holds still, so it only needs setting again for a new material.
     const lit = open > 0 ? "" : `${moon} ${programs.length}`
     if (lit && lit === this.#lit) return
+    this.#backdrop?.invalidate()
     this.#lit = lit
     if (open > 0) this.#aurora!.draw(this.#renderer, time, night, pulses)
     sky.uMoon.value = moon

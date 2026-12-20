@@ -68,7 +68,11 @@ function run({ canvas, quality, scene: id, camera: firstCamera, size: firstSize 
     }
     camera.firstPerson = target.firstPerson
     const ease = 1 - Math.exp(-elapsed * 14)
-    for (const key of ["yaw", "pitch", "distance", "lookYaw", "lookPitch"] as const) camera[key] += (target[key] - camera[key]) * ease
+    for (const key of ["yaw", "pitch", "distance", "lookYaw", "lookPitch"] as const) {
+      const delta = target[key] - camera[key]
+      // Finish subpixel easing so a resting view has a stable camera matrix.
+      camera[key] = Math.abs(delta) < 1e-7 ? target[key] : camera[key] + delta * ease
+    }
   }
 
   let measuring = false

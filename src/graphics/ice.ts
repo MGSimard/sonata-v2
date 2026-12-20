@@ -76,7 +76,8 @@ vec3 iceSurface(vec3 p, vec3 v, vec3 sky, float drift, float lit) {
     float total = 0., solid = 0.;
     for (int k = -2; k <= 4; k++) {
       float w = exp(-float(k * k) * .12);
-      vec4 seen = textureLod(uMirror, at + vec2(0., float(k) * (.004 + .016 * rough)), 1. + 4. * rough);
+      // The mirror starts at half resolution, corresponding to mip 1 of the screen.
+      vec4 seen = textureLod(uMirror, at + vec2(0., float(k) * (.004 + .016 * rough)), 4. * rough);
       sum += w * toLight(seen.rgb);
       solid += w * seen.a;
       total += w;

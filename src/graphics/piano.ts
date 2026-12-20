@@ -233,7 +233,13 @@ export async function loadPiano(quality: Quality, presses: Float32Array, clock: 
     })
   }
   piano.frustumCulled = false
-  piano.onBeforeRender = () => action.update(clock.value)
+  // The reflection and main camera share one pose and one texture upload.
+  let poseTime: number | undefined
+  piano.onBeforeRender = () => {
+    if (poseTime === clock.value) return
+    action.update(clock.value)
+    poseTime = clock.value
+  }
   const instrument = new Group()
   instrument.add(bench, piano)
   return instrument

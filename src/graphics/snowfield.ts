@@ -19,6 +19,7 @@ const fragmentShader = `
 precision highp float;
 uniform vec3 cameraPosition;
 uniform sampler2D uNoise;
+uniform int uGroundPass;
 in vec3 world, N;
 out vec4 o;
 ${NIGHT} ${AIR} ${SHORE_GLSL} ${SHADOW_GLSL} ${ICE_GLSL}
@@ -33,6 +34,13 @@ void main() {
   vec2 g = vec2(texture(uNoise, world.xz * .35).r, texture(uNoise, world.xz * .35 + .5).g) - .5;
   vec3 ns = normalize(n + vec3(g.x, 0., g.y) * .3);
   float edge = edgeOf(world.xz);
+  float px2 = fwidth(edge);
+  float covered = smoothstep(-.012 - px2, .012 + px2, edge);
+  // Keep a metre of snow around the moving ice so the antialiased shoreline
+  // stays entirely in the live pass, even when viewed at a grazing angle.
+  bool live = edge < 1. || covered < 1.;
+  if (uGroundPass == 1 && live) discard;
+  if (uGroundPass == 2 && !live) discard;
   // The crust ends in a rounded lip a few centimetres high.
   if (abs(edge) < .5) {
     float lip = .09 / .14 * exp(-max(edge, 0.) / .14);
@@ -50,8 +58,6 @@ void main() {
   float glint = step(.982, hash(id)) * step(.6, facet) * (1. - smoothstep(0., max(.07, px * .6), length(fract(cell) - at))) * min(1., .5 / px);
   snow += glint * (SKYGLOW * 2.2 * open_.y + lanternLight(world, vec3(0., 1., 0.)) * 3. * open_.x);
   vec3 c = snow;
-  float px2 = fwidth(edge);
-  float covered = smoothstep(-.012 - px2, .012 + px2, edge);
   if (covered < 1.) {
     vec3 sky = NIGHTSKY * open_.z + SKYGLOW * KEY.y * open_.y;
     // Snow has blown onto the ice near its shore, and the bank shades it.
@@ -90,6 +96,7 @@ export function snowfield(noise: Texture, mirror: Texture, shadow: Texture, qual
   const material = new RawShaderMaterial({
     glslVersion: GLSL3, vertexShader, fragmentShader,
     uniforms: {
+      uGroundPass: { value: 0 },
       environment: { value: null }, uNoise: { value: noise }, uMirror: { value: mirror },
       uScreen: { value: new Vector2(1, 1) }, uMirrorOn: { value: 0 }, uAwake: { value: 0 }, uAurora: { value: null }, uAuroraOn: { value: 0 },
       uShadow: { value: shadow }, uIceRelief: { value: null }, uIceLayers: { value: null },

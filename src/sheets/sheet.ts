@@ -130,11 +130,13 @@ export function fileNameFor({ title }: Sheet) {
   return `${name || "Sheet"}.json`
 }
 
+const titleOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" })
+
 /** Every Sheet whose title and author together hold all the words, sorted by title. */
 export function searchSheets<T extends Sheet>(sheets: readonly T[], query: string): T[] {
   const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
   const words = plain(query).split(/\s+/).filter(Boolean)
   return sheets
     .filter(({ title, author }) => words.every((word) => plain(`${title} ${author ?? ""}`).includes(word)))
-    .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" }))
+    .sort((a, b) => titleOrder.compare(a.title, b.title))
 }
