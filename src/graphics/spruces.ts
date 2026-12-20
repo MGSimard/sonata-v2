@@ -21,6 +21,17 @@ export const scaleX = span * WIDTH / HEIGHT
 const threshold = "fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))"
 const fadeStart = 3.5, fadeEnd = 4
 
+// Like Horizon's sakura, clear a corridor to the piano, rounded at the eye.
+// The ice camera sees the same cutout from below. Keep surviving pixels opaque.
+const sightline = `
+  float spruceVisibility(vec3 world) {
+    vec3 eye = vec3(cameraPosition.x, abs(cameraPosition.y), cameraPosition.z);
+    vec3 piano = vec3(0., .9, -.6), path = eye - piano;
+    float t = clamp(dot(world - piano, path) / max(dot(path, path), .0001), 0., 1.);
+    return smoothstep(.9, 1.9, length(world - piano - t * path));
+  }
+`
+
 /** Loads every variety, each one unit tall with its foot at the origin. */
 export async function family(url: string, bounds = true) {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)
@@ -71,9 +82,10 @@ export function prepare(tree: T.Object3D, sky: T.Texture, mode: "colour" | "norm
             #include <project_vertex>
             float heights = distance(cameraPosition, modelMatrix[3].xyz) / length(modelMatrix[1].xyz);
             fade = smoothstep(${fadeStart}, ${fadeEnd.toFixed(1)}, heights);`)
-          shader.fragmentShader = "varying float fade;\n" + shader.fragmentShader.replace("#include <clipping_planes_fragment>", `
+          shader.fragmentShader = sightline + "varying float fade;\n" + shader.fragmentShader.replace("#include <clipping_planes_fragment>", `
             #include <clipping_planes_fragment>
-            if (${threshold} ${level === "near" ? "<" : ">="} fade) discard;`)
+            float mask = ${threshold};
+            if (mask ${level === "near" ? "<" : ">="} fade || mask >= spruceVisibility(point)) discard;`)
         }
       }
     }
@@ -117,7 +129,7 @@ export async function impostors(sky: T.Texture, capacity: number) {
         point = foot + length(instanceMatrix[0].xyz) * right * position.x + instanceMatrix[1].xyz * position.y;
         gl_Position = projectionMatrix * viewMatrix * vec4(point,1.);
       }`,
-    fragmentShader: NIGHT + AIR + winterLight + `
+    fragmentShader: NIGHT + AIR + winterLight + sightline + `
       uniform sampler2D colour, normals;
       varying vec2 tile;
       varying vec2 turn;
@@ -125,6 +137,8 @@ export async function impostors(sky: T.Texture, capacity: number) {
       void main() {
         // Derive mip levels before jumping to the neighbouring atlas tile.
         vec2 dx = dFdx(tile), dy = dFdy(tile);
+        // Only the ice reflection uses pictures for trees inside the orbit.
+        if (cameraPosition.y < 0. && ${threshold} >= spruceVisibility(point)) discard;
         vec2 at = tile + vec2(${threshold} < turn.y ? turn.x : 0., 0.);
         vec4 c = textureGrad(colour, at, dx, dy);
         if (c.a < .35) discard;
