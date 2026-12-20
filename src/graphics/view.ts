@@ -1,7 +1,7 @@
 import {
   AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DataTexture, DirectionalLight, DoubleSide, GLSL3, Group, HemisphereLight,
   InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending,
-  OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, RawShaderMaterial, RepeatWrapping, Scene, WebGLRenderer,
+  HalfFloatType, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, RawShaderMaterial, RepeatWrapping, Scene, WebGLRenderer, WebGLRenderTarget,
 } from "three"
 import type { Moment } from "../audio/ambience"
 import { addAtmosphere, horizonFigure, SUN } from "./atmosphere"
@@ -95,7 +95,18 @@ export class View implements SceneView {
     const instrument = loadPiano(quality, spec.presses, this.#shared.uTime, this.#shared.uEnergy, horizonPiano(reflections)).then(piano => {
       this.#scene.add(piano)
     })
-    this.ready = Promise.all([instrument, this.#horizon.load(), reflections.load()]).then(() => {})
+    this.ready = Promise.all([instrument, this.#horizon.load(), reflections.load()]).then(() => {
+      // Firefox defers work until the first draw even after compileAsync. Draw one
+      // instance of each effect offscreen before the first update sets the real counts.
+      const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples })
+      this.conductor.group.traverse(part => {
+        if (part instanceof Mesh && part.geometry.instanceCount === 0) part.geometry.instanceCount = 1
+      })
+      this.#renderer.setRenderTarget(target)
+      this.#renderer.render(this.conductor.group, this.#camera)
+      this.#renderer.setRenderTarget(null)
+      target.dispose()
+    })
     seatedMannequin().then(({ figure, animate }) => {
       figure.traverse(part => {
         if (part instanceof Mesh) addAtmosphere(part.material, horizonFigure(reflections))

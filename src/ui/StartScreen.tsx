@@ -13,7 +13,8 @@ import { Tip } from "./Tip"
 const hasKeyboard = matchMedia("(any-pointer: fine)").matches
 
 export function StartScreen(props: { sonata: Sonata; onSettings: () => void }) {
-  const ready = () => props.sonata.stage() === "ready" && !props.sonata.switchingTo()
+  const pianoReady = () => props.sonata.stage() === "ready" && !props.sonata.switchingTo()
+  const ready = () => pianoReady() && !props.sonata.sceneLoading()
   const keyName = (control: "stray" | "sustain") =>
     nameOfKey(props.sonata.settings().bindings[control], props.sonata.keyNames())
 
@@ -43,7 +44,7 @@ export function StartScreen(props: { sonata: Sonata; onSettings: () => void }) {
             value={Math.round(props.sonata.progress() * 100)}
             data-ready={ready() ? "" : undefined}
           >
-            <ProgressLabel>{ready() ? "Ready to play" : "Loading the piano"}</ProgressLabel>
+            <ProgressLabel>{ready() ? "Ready to play" : pianoReady() ? "Loading the scene" : "Loading the piano"}</ProgressLabel>
             <ProgressValue class="num" />
             <ProgressTrack>
               <ProgressIndicator />

@@ -65,7 +65,7 @@ export function App(props: { sonata: Sonata }) {
           <SoundfontStatus sonata={props.sonata} class="notice" />
         </Show>
         <Show when={props.sonata.sceneLoading()}>
-          <p class="notice">Loading the 3D piano…</p>
+          <p class="notice">Loading scene…</p>
         </Show>
         <Show when={props.sonata.sceneFailed()}>
           <p class="notice">This browser can't show the 3D view. The piano below still plays.</p>
