@@ -4,8 +4,8 @@ import { Field, FieldDescription, FieldLabel } from "@ui-sdk/solid/field"
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/solid/segmented-control"
 import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from "@ui-sdk/solid/select"
 import { Switch, SwitchThumb } from "@ui-sdk/solid/switch"
+import { Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger } from "@ui-sdk/solid/accordion"
 import { For, createEffect, createSignal } from "solid-js"
-import { SOUNDFONTS, SOUNDFONT_IDS, type SoundfontId } from "../audio/soundfonts"
 import { DEFAULT_BINDINGS, canBind, rebind, type Control } from "../engine/engine"
 import type { Quality } from "../graphics/protocol"
 import { LAYOUTS, nameOfKey } from "../input/layouts"
@@ -13,10 +13,8 @@ import type { Settings } from "../settings"
 import type { Sonata } from "../sonata"
 import close from "../../docs/icons/close.svg?raw"
 import { Credits } from "./Credits"
-import { SoundfontStatus } from "./SoundfontStatus"
 import { Tip } from "./Tip"
 
-const sounds = SOUNDFONT_IDS.map((value) => ({ value, label: SOUNDFONTS[value].name }))
 
 const CONTROLS: { control: Control; label: string }[] = [
   { control: "sustain", label: "Sustain" },
@@ -119,29 +117,6 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
                 <SegmentedControlItem value="high">High</SegmentedControlItem>
               </SegmentedControl>
             </Field>
-            <Field class="setting">
-              <FieldLabel>Soundfont</FieldLabel>
-              <Select
-                items={sounds}
-                value={props.sonata.switchingTo() ?? settings().soundfont}
-                onValueChange={(id) => id && void props.sonata.chooseSoundfont(id as SoundfontId)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent class="glass-ui">
-                  <For each={sounds}>
-                    {(sound) => (
-                      <SelectItem value={sound.value}>
-                        {sound.label}
-                        <SelectItemIndicator />
-                      </SelectItem>
-                    )}
-                  </For>
-                </SelectContent>
-              </Select>
-            </Field>
-            <SoundfontStatus sonata={props.sonata} />
             <label class="setting switch-row">
               Ambience audio
               <Switch checked={settings().ambience} onCheckedChange={(ambience) => props.sonata.change({ ambience })}>
@@ -156,7 +131,12 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
             </label>
           </section>
 
-          <Credits />
+          <Accordion class="settings-credits">
+            <AccordionItem value="credits">
+              <AccordionHeader><AccordionTrigger>Credits</AccordionTrigger></AccordionHeader>
+              <AccordionPanel><Credits /></AccordionPanel>
+            </AccordionItem>
+          </Accordion>
         </div>
       </DialogContent>
     </Dialog>

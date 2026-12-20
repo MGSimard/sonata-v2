@@ -793,6 +793,14 @@
     }
   }
 
+  .settings-credits {
+    max-width: none;
+
+    [data-slot="accordion-item"] {
+      border-bottom: 0;
+    }
+  }
+
   /* A label on the left, its control on the right. */
   .setting {
     display: flex;
@@ -1245,6 +1253,7 @@
 
     .number-field {
       flex: 1;
+      align-self: center;
       padding: 0;
       gap: 0.25rem;
     }
