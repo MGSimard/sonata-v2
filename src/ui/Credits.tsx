@@ -7,7 +7,8 @@ const CREDITS: { name: Link; by: Link; licences: Link[]; note: string }[] = [
   { name: { label: "Bright sound" }, by: { label: "Steinway B from the Versilian Community Sample Library", href: "https://github.com/sgossner/VCSL" }, licences: [{ label: "CC0 1.0", href: "https://creativecommons.org/publicdomain/zero/1.0/" }], note: "Shortened, converted, levelled and retuned for Sonata." },
   { name: { label: "Felt sound" }, by: { label: "Fuchs & Möhr Felt Piano by Tom Guder", href: "https://www.polyphone.io/en/soundfonts/pianos/683-fuchs-mohr-felt-piano" }, licences: [{ label: "Public domain" }], note: "Shortened, converted, levelled and retuned for Sonata." },
   { name: { label: "Manniquin", href: "https://sketchfab.com/3d-models/manniquin-babe04dee6364b3a919abe60ead0724b" }, by: { label: "by Lluc Guardiolaa" }, licences: [{ label: "CC BY-NC 4.0", href: "https://creativecommons.org/licenses/by-nc/4.0/" }], note: "Simplified materials and geometry buffers, posed, lit and animated for Sonata." },
-  { name: { label: "Grand Piano", href: "https://tevy.dev/models/grand-piano" }, by: { label: "by tevy" }, licences: [{ label: "CC0 1.0", href: "https://creativecommons.org/publicdomain/zero/1.0/" }], note: "Fitted and simplified for Sonata, with the stand removed and the keys and sustain pedal animated." },
+  { name: { label: "Open Grand", href: "https://github.com/o-zhu/open_grand" }, by: { label: "by Oliver Zhu and Open Grand contributors" }, licences: [{ label: "MIT", href: "/piano/Open-Grand-LICENSE.txt" }], note: "Adapted the instrument geometry, action and materials for Sonata." },
+  { name: { label: "Piano bench", href: "https://tevy.dev/models/grand-piano" }, by: { label: "by tevy" }, licences: [{ label: "CC0 1.0", href: "https://creativecommons.org/publicdomain/zero/1.0/" }], note: "Extracted from Grand Piano v1 and fitted to the player." },
 ]
 
 /** Who made each sound and model, and under what licence. */

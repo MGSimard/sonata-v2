@@ -52,6 +52,10 @@ const vec3 SKYLIGHT = vec3(.05,.07,.13), KEYTOP = vec3(.05,.06,.09), KEYLIGHT = 
 const vec3 EDGELIGHT = vec3(.25,.32,.60), LIVELY = vec3(.05,.20,.20), HELD = vec3(1.,.70,.32);
 // The gilded frame under the lid: a little lantern light gets in past the shelf, and the open sky fills the rest.
 vec3 gilt(vec3 p) { return lanternLight(p, vec3(0., 1., 0.)) * .10 + (NIGHTSKY + SKYGLOW * .5) * 1.6; }
+vec3 plateLamp(vec3 p, vec3 ray) {
+  vec3 to = LANTERN.xyz - p;
+  return CREAM * (9. / (.35 + dot(to,to))) * pow(max(dot(ray,normalize(to)),0.),92.);
+}
 // The shelf under the lantern keeps most of its light off the keys.
 vec3 lamps(vec3 p, vec3 n) { return lanternLight(p, n) * (p.y < .82 && p.z > 0. ? .38 : p.y > 1.1 ? .3 : 1.); }`,
 })

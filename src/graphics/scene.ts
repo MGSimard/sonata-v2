@@ -3,7 +3,7 @@ import { FRAGMENT, VERTEX, instanced, type Geometry, type MeshSpec } from "./mes
 import { petals } from "./petals"
 import type { Quality, SceneId } from "./protocol"
 
-// Key movement is computed on the GPU from press and release times alone.
+
 
 /** Press time of a key that was never used. */
 const UNUSED = -1e4
@@ -11,7 +11,7 @@ const NOTES = HIGHEST_NOTE - LOWEST_NOTE + 1
 
 export interface SceneSpec {
   meshes: MeshSpec[]
-  /** Per key, then sustain pedal: pressed or not, and when that last changed. */
+  /** Onset, release and velocity per key, then pedal state and transition time. */
   presses: Float32Array
   noise: { data: Uint8Array<ArrayBuffer>; size: number }
 }
@@ -19,7 +19,7 @@ export interface SceneSpec {
 const MOTES: Record<Quality, number> = { low: 40, medium: 100, high: 170 }
 
 export function buildScene(quality: Quality, scene: SceneId = "horizon"): SceneSpec {
-  const presses = new Float32Array((NOTES + 1) * 2).fill(UNUSED)
+  const presses = new Float32Array(NOTES * 3 + 2).fill(UNUSED)
   const motes = Float32Array.from({ length: MOTES[quality] * 4 }, Math.random)
   const rising: MeshSpec = {
     name: "motes",

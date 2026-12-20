@@ -72,7 +72,7 @@ export class Graphics {
   handle(event: PlayingEvent) {
     if (event.type === "start") {
       const { type, id, note } = event
-      const press = { type, id, note, time: performance.timeOrigin + event.time }
+      const press = { type, id, note, velocity: event.velocity, time: performance.timeOrigin + event.time }
       this.#held.set(id, press)
       this.#post(press)
     } else if (event.type === "stop") {

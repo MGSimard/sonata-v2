@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "piano:pack": "node tools/open-grand/pack-piano.mjs",
     "spruce:pack": "node tools/blender/pack.mjs && node tools/blender/bake-distance.mjs && python tools/blender/atlas.py && pnpm spruce:lod",
     "spruce:lod": "node tools/blender/pack.mjs --lod && node tools/blender/pack.mjs --mid",
     "build": "tsc --noEmit && vite build",
@@ -24,6 +25,7 @@
     "@types/three": "0.187.0",
     "cf": "1.1.0",
     "gltfpack": "1.3.0",
+    "meshoptimizer": "1.1.1",
     "playwright-core": "1.66.0",
     "typescript": "7.0.2",
     "vite": "8.4.3",

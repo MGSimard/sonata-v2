@@ -1,7 +1,7 @@
 import type { CameraPlace, SceneId } from "./protocol"
 
 /** Down at the keys. */
-const START_LOOK = { lookYaw: 0, lookPitch: -0.436 }
+const START_LOOK = { lookYaw: 0, lookPitch: -0.7 }
 /** Low and to the side, tilted up, with the sun, the piano and the whole tree in frame. */
 export const START_CAMERA: CameraPlace = { yaw: 0.86, pitch: -0.15, distance: 14.5, firstPerson: false, ...START_LOOK }
 
@@ -15,11 +15,11 @@ const FARTHEST = 18
 const FIRST_PERSON_EXIT = 3.6
 /**
  * How far a seated player can comfortably turn their head: 80° to each side and 60° up.
- * Down stops at 43°, before the empty bench under them shows.
+ * Down stops at 54°, before the empty bench under them shows.
  */
-const LOOK = { side: 1.4, up: 1.05, down: -0.75 }
+const LOOK = { side: 1.4, up: 1.05, down: -0.95 }
 /** The eyes of a player seated at the piano. */
-const SEAT = [0, 1.52, 0.94] as const
+const SEAT = [0, 1.31, 0.55] as const
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 

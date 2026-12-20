@@ -1,6 +1,10 @@
-import { GLSL3, Mesh, MeshStandardMaterial, RawShaderMaterial } from "three"
+import { DataTexture, FloatType, GLSL3, Group, Mesh, MeshStandardMaterial, RawShaderMaterial, RGBAFormat } from "three"
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
+import { mechanism, trapMotion } from "./grand.mjs"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { ATMOSPHERE } from "./atmosphere"
+import { BRONZE, plateMap } from "./bronze"
+import { surfaceGrain } from "../../tools/open-grand/instrument/surface.mjs"
 import type { Quality } from "./protocol"
 import { type Reflections, SURROUNDINGS } from "./reflection"
 
@@ -20,43 +24,66 @@ export const horizonPiano = (reflections: Reflections): PianoLook => ({
 const vec3 SKYLIGHT = vec3(.22,.25,.36), KEYTOP = vec3(.40,.39,.44), KEYLIGHT = vec3(2.5,1.25,.86);
 const vec3 EDGELIGHT = vec3(1.,.47,.38), LIVELY = vec3(.07,.105,.38), HELD = vec3(.24,.42,1.);
 vec3 lamps(vec3 p, vec3 n) { return vec3(0.); }
+vec3 plateLamp(vec3 p, vec3 ray) { return vec3(0.); }
 vec3 gilt(vec3 p) { return vec3(1.); }`,
 })
 
-// The preparation script bakes everything into world space. _surface.x is 0 for the
-// case, 1..88 for A0..C8, or 89 for sustain. Both halves of a natural share a pivot.
 const vertexShader = `
 precision highp float;
 uniform mat4 viewMatrix, projectionMatrix;
-uniform float uTime;
-uniform vec2 uPress[89];
+uniform highp sampler2D uPose;
+uniform vec4 notes[88];
+uniform float pedal;
 in vec3 position, normal;
-in vec2 uv;
+#ifdef BENCH
 in vec4 _surface;
-out vec3 world, N, finish;
+in vec2 uv;
 out vec2 tex;
+#else
+uniform highp sampler2D uPalette;
+in vec2 _ids;
+in float _tag;
+out vec3 pigment;
+#endif
+out vec3 world, N, finish;
 out float highlight;
-
 void main() {
-  world = position;
-  N = normal;
-  tex = uv;
-  finish = vec3(_surface.yz / 255., _surface.w);
   highlight = 0.;
-  int control = int(_surface.x);
-  if (control > 0) {
-    vec2 press = uPress[control - 1];
-    bool held = press.x > .5;
-    float since = max(0., uTime - press.y);
-    float down = held ? smoothstep(0., .03, since) : 1. - smoothstep(0., .12, since);
-    bool pedal = control == 89;
-    if (!pedal) highlight = held ? .5 + .5 * down : down;
-    vec2 pivot = pedal ? vec2(.081, -.212) : vec2(.765, -.105);
-    float angle = down * (pedal ? .115 : .044);
-    mat2 turn = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
-    world.yz = pivot + turn * (world.yz - pivot);
-    N.yz = turn * N.yz;
-  }
+  #ifdef BENCH
+    finish = vec3(_surface.yz / 255., _surface.w);
+    world = position;
+    N = normal;
+    tex = uv;
+  #else
+    int row = int(_ids.y);
+    vec4 paint = texelFetch(uPalette, ivec2(0, row), 0);
+    pigment = paint.rgb;
+    finish = vec3(paint.a, texelFetch(uPalette, ivec2(1, row), 0).r, _tag);
+    vec3 p = position, n = normal;
+    int idPart = int(_ids.x);
+    if (idPart != 0) {
+      mat4 pose = mat4(texelFetch(uPose,ivec2(0,idPart),0),texelFetch(uPose,ivec2(1,idPart),0),
+                       texelFetch(uPose,ivec2(2,idPart),0),texelFetch(uPose,ivec2(3,idPart),0));
+      p = (pose * vec4(p,1.)).xyz;
+      n = mat3(pose)*n;
+      highlight = pose[0].w;
+      if (finish.z >= 10.) {
+        p.y += pose[1].w * sin(3.14159265*(finish.z-10.));
+        finish.z = 0.;
+      }
+    }
+    if (finish.z < 0.) {
+      vec4 tags = vec4(0.,0.,0.,-finish.z);
+      float mode = floor(tags.w/128.);
+      float activity = 0., openBelly = 0., shiftTravel = 0.;
+      vec3 levers = vec3(0.,0.,pedal), caught = vec3(0.);
+      float trayLift = max(0.,(pedal-.14)/.86);
+      ${trapMotion}
+      finish.z = 0.;
+    }
+    world = vec3(p.z * 1.057, p.y * 1.019, .20-p.x);
+    N = normalize(vec3(n.z/1.057,n.y/1.019,-n.x));
+  #endif
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
 }`
 
@@ -67,15 +94,22 @@ uniform sampler2D uColor;
 LOOK
 uniform float uEnergy;
 in vec3 world, N, finish;
+#ifdef BENCH
 in vec2 tex;
+#else
+in vec3 pigment;
+#endif
 in float highlight;
 out vec4 o;
+
+${BRONZE}
 
 // The open lid and the rim mirror the gilded frame and strings between them.
 vec3 reflection(vec3 r, vec3 n, float rough) {
   vec3 c = surroundings(world, r, rough);
   // Only the lid and the inner side of the rim face the strings. The outer case does not.
   bool inward = world.y > 1.05 ? n.y < -.5 : world.y > .91 && world.z < -.1 && dot(n.xz, vec2(-.45, -1.) - world.xz) > 0.;
+  if (finish.z > 3.5) return c;
   if (inward && r.y < -.02) {
     vec2 hit = world.xz + r.xz * ((.91 - world.y) / r.y);
     vec2 inside = smoothstep(vec2(-.70,-1.95), vec2(-.62,-1.80), hit) * smoothstep(vec2(.66,-.10), vec2(.56,-.22), hit);
@@ -90,7 +124,7 @@ vec3 reflection(vec3 r, vec3 n, float rough) {
 
 void main() {
   vec3 n = normalize(N), v = normalize(cameraPosition - world);
-  // The model stores normals coarsely, which would make flat panels reflect like wavy glass.
+  // Keep large, nearly planar panels from reflecting like wavy glass.
   vec3 flatly = normalize(cross(dFdx(world), dFdy(world)));
   flatly *= sign(dot(flatly, n));
   n = normalize(mix(n, flatly, smoothstep(.9990, .9997, dot(flatly, n))));
@@ -100,7 +134,14 @@ void main() {
   if (world.y > 1.05) n = normalize(mix(n, LID * sign(board), smoothstep(.97, .99, abs(board))));
   vec3 l = normalize(vec3(.35, 1., .45));
   float rough = finish.x, metal = finish.y, coat = abs(finish.z - 1.) < .5 ? 1. : 0.;
+  #ifdef BENCH
   vec3 base = texture(uColor, tex).rgb;
+  #else
+  vec3 base = pigment;
+  #endif
+  bool casting = finish.z > 3.5 && finish.z < 5.5;
+  float visibility = 1.;
+  if (casting) visibility = castSurface(n, rough, base);
   float facing = clamp(dot(n,v),0.,1.);
   float fresnel = pow(1. - facing, 4.);
   float rim = max(0.,dot(n,normalize(vec3(-.5,.3,-1.))));
@@ -119,11 +160,12 @@ void main() {
   vec3 shine = reflected * (.028 + .051 * coat + .47 * fresnel) + .52 * spec;
   vec3 brass = base * (.13 + .34 * max(dot(n,l),0.) + reflected + spec) * vec3(1.,.81,.61);
   vec3 c = mix(diffuse + gloss * shine, brass, metal);
-  if (lacquer) c = diffuse * .35 + reflected * (.14 + .86 * pow(1. - facing, 5.));
+  if (casting) c = castLight(base,n,ray,rough,metal,fresnel,reflected,visibility);
+  else if (lacquer) c = diffuse * .35 + reflected * (.14 + .86 * pow(1. - facing, 5.));
   else c += LIVELY * rim * (.06 + uEnergy * .27) * (.19 + fresnel);
   #if DETAIL > 0
     // Reflect the stationary keyboard pattern on the polished fallboard.
-    if (finish.z > 2.5 && n.z > .95 && ray.y < -.02) {
+    if (abs(finish.z-3.) < .5 && n.z > .95 && ray.y < -.02) {
       vec2 hit = world.xz + ray.xz * ((.765 - world.y) / ray.y);
       float key = (hit.x / 1.295 + .5) * 52.;
       float gap = abs(fract(key + .5) - .5);
@@ -149,21 +191,50 @@ void main() {
   c = atmosphere(c, world - cameraPosition);
   // Take little of the glow around the sun, which would lie over the polish like haze.
   // The camera below the mirror needs it opaque.
-  o = vec4(c, cameraPosition.y < 0. ? 1. : .2);
+  // Signal fine interior geometry to the HDR resolve using the sign of the glow weight.
+  bool interior = casting || (world.z < -.02 && world.y > .79 && world.y < .98 && abs(world.x) < .72);
+  o = vec4(c, cameraPosition.y < 0. ? 1. : (interior ? -.2 : .2));
 }`
 
-export async function loadPiano(quality: Quality, presses: Float32Array, clock: { value: number }, energy: { value: number }, look: PianoLook) {
-  const { scene } = await new GLTFLoader().loadAsync(`/piano/${quality}.gltf`)
-  const piano = scene.children[0]
-  if (!(piano instanceof Mesh) || !(piano.material instanceof MeshStandardMaterial) || !piano.material.map) {
-    throw new Error("Invalid grand piano asset")
-  }
-  const map = piano.material.map
-  piano.material.dispose()
-  piano.material = new RawShaderMaterial({
-    glslVersion: GLSL3, vertexShader, fragmentShader: fragmentShader.replace("LOOK", look.glsl),
-    defines: { DETAIL: { low: 0, medium: 1, high: 2 }[quality] },
-    uniforms: { ...look.uniforms, uColor: { value: map }, uPress: { value: presses }, uTime: clock, uEnergy: energy },
+// Two RGBA float texels per finish. Only intrinsic material properties belong
+// here. The scene supplies the environment, direct lighting and reflected frame.
+function materialPalette(rows: number[][]) {
+  const data = new Float32Array(rows.length * 8)
+  rows.forEach((row, i) => {
+    data.set(row, i * 8)
+    data[i * 8 + 3] = row[3]! / 255
+    data[i * 8 + 4] = row[4]! / 255
   })
-  return piano
+  const texture = new DataTexture(data, 2, rows.length, RGBAFormat, FloatType)
+  texture.needsUpdate = true
+  return texture
+}
+
+export async function loadPiano(quality: Quality, presses: Float32Array, clock: { value: number }, energy: { value: number }, look: PianoLook) {
+  const [grand, seat, pinBank, plateRelief] = await Promise.all([
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/piano/grand.glb"),
+    new GLTFLoader().loadAsync(`/piano/${quality}.gltf`),
+    plateMap("pin-bank"), plateMap("plate-relief"),
+  ])
+  const piano = grand.scene.children[0], bench = seat.scene.children[0]
+  if (!(piano instanceof Mesh) || !(bench instanceof Mesh) || !(bench.material instanceof MeshStandardMaterial))
+    throw new Error("Invalid piano or bench")
+  const action = mechanism(piano.userData.parts, presses)
+  const uniforms = { ...look.uniforms, uColor: { value: bench.material.map }, uPose: { value: action.pose },
+    uPalette: { value: materialPalette(piano.userData.palette) },
+    uGrain: { value: surfaceGrain() }, uPinBank: { value: pinBank }, uPlateRelief: { value: plateRelief },
+    notes: { value: action.notes }, pedal: action.pedal, uTime: clock, uEnergy: energy }
+  for (const mesh of [bench, piano]) {
+    mesh.material.dispose()
+    mesh.material = new RawShaderMaterial({
+      glslVersion: GLSL3, vertexShader, fragmentShader: fragmentShader.replace("LOOK", look.glsl),
+      defines: { DETAIL: { low: 0, medium: 1, high: 2 }[quality], ...(mesh === bench ? { BENCH: 1 } : {}) },
+      uniforms,
+    })
+  }
+  piano.frustumCulled = false
+  piano.onBeforeRender = () => action.update(clock.value)
+  const instrument = new Group()
+  instrument.add(bench, piano)
+  return instrument
 }

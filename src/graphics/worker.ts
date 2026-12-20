@@ -35,16 +35,12 @@ function run({ canvas, quality, scene: id, camera: firstCamera, size: firstSize 
   /** Presses whose key is still down. */
   const held = new Set<number>()
 
-  function setPress(note: number, pressed: boolean, time: number) {
-    scene.presses.set([pressed ? 1 : 0, time], (note - LOWEST_NOTE) * 2)
-  }
-
-  function start(id: number, note: number, time: number) {
+  function start(id: number, note: number, velocity: number, time: number) {
     const place = (note - LOWEST_NOTE) / (HIGHEST_NOTE - LOWEST_NOTE)
     held.add(id)
     motion.play(time)
     view.press(id, place, time)
-    setPress(note, true, time)
+    scene.presses.set([time, Infinity, velocity], (note - LOWEST_NOTE) * 3)
     energy = Math.min(1, energy + 0.1)
   }
 
@@ -52,7 +48,7 @@ function run({ canvas, quality, scene: id, camera: firstCamera, size: firstSize 
     if (!held.delete(id)) return
     if (!held.size) motion.release(time)
     view.release(id, time)
-    if (lifted) setPress(note, false, time)
+    if (lifted) scene.presses[(note - LOWEST_NOTE) * 3 + 1] = time
   }
 
   function draw(time: number) {
@@ -146,7 +142,7 @@ function run({ canvas, quality, scene: id, camera: firstCamera, size: firstSize 
   return (message: ToWorker) => {
     switch (message.type) {
       case "start":
-        return start(message.id, message.note, toSeconds(message.time))
+        return start(message.id, message.note, message.velocity, toSeconds(message.time))
       case "stop":
         return stop(message.id, message.note, message.lifted, toSeconds(message.time))
       case "sustain":

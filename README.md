@@ -43,7 +43,8 @@ The sounds, models and fonts are by other people and keep their own licences:
 | Bright sound | Steinway B from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | CC0 1.0 |
 | Felt sound | [Fuchs & Möhr Felt Piano](https://www.polyphone.io/en/soundfonts/pianos/683-fuchs-mohr-felt-piano) by Tom Guder | Public domain |
 | Mannequin | [Manniquin](https://sketchfab.com/3d-models/manniquin-babe04dee6364b3a919abe60ead0724b) by Lluc Guardiolaa | CC BY-NC 4.0 |
-| Grand piano | [Grand Piano](https://tevy.dev/models/grand-piano) by tevy | CC0 1.0 |
+| Grand piano | [Open Grand](https://github.com/o-zhu/open_grand) by Oliver Zhu and Open Grand contributors | [MIT](public/piano/Open-Grand-LICENSE.txt) |
+| Piano bench | [Grand Piano](https://tevy.dev/models/grand-piano) by tevy | CC0 1.0 |
 | Fonts | Figtree, Fira Code and Newsreader | SIL Open Font License 1.1 |
 
 The mannequin is licensed for non-commercial use only, so Sonata as a whole can't be used commercially while it ships that model.

@@ -5,6 +5,7 @@ import type { Sonata } from "../../sonata"
 import { createGrab, scroll, type Amount } from "./dial"
 import { createLoop, fit, move, rem, spring, still, tuned } from "./motion"
 import { petal } from "./petal"
+import { snowflake } from "./snowflake"
 import { signed } from "./text"
 import { NATURALS } from "./view"
 
@@ -38,7 +39,7 @@ const ABOVE = 7
  */
 export function Transpose(props: { sonata: Sonata }) {
   const amount = transposeOf(props.sonata)
-  const object = petal()
+  let object = petal()
   const grab = createGrab(amount, "x", (control) => control.offsetWidth * (HIGHEST - LOWEST))
   let canvas!: HTMLCanvasElement
   let label!: HTMLElement
@@ -86,6 +87,10 @@ export function Transpose(props: { sonata: Sonata }) {
       resized.disconnect()
       removeEventListener("input", wake)
     }
+  })
+  createEffect(() => props.sonata.settings().scene, (scene) => {
+    object = scene === "winter" ? snowflake() : petal()
+    wake()
   })
   createEffect(() => !!grab.held(), () => wake())
   const pointed = (event: PointerEvent) => {

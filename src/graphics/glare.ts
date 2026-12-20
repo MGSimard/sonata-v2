@@ -80,6 +80,16 @@ void main() {
   // How much of the disc is uncovered right now, from its own blurred surroundings.
   float shining = sun.z * clamp(dot(texture(core, sun.xy).rgb, vec3(.3333)) / 1.5, 0., 1.);
   vec4 drawn = texture(source, uv);
+  // The piano flags strings, hardware and rolled edges with negative glow weight.
+  // Four bilinear taps suppress alternating subpixel highlights before tone mapping.
+  if (drawn.a < 0.) {
+    vec2 d = .56 / vec2(textureSize(source, 0));
+    vec3 nearby = textureLod(source, uv + d, 0.).rgb + textureLod(source, uv - d, 0.).rgb
+                + textureLod(source, uv + vec2(d.x,-d.y), 0.).rgb
+                + textureLod(source, uv - vec2(d.x,-d.y), 0.).rgb;
+    drawn.rgb = mix(drawn.rgb, nearby * .25, .82);
+    drawn.a = -drawn.a;
+  }
   vec3 c = toLight(drawn.rgb);
   // Eyes narrow against the sun, so its surroundings sink and it reads as brighter.
   c *= mix(1., squint, shining);

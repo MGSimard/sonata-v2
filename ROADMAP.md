@@ -86,11 +86,9 @@ Still open: trimming Bright and Felt for phones, and checking real phones and ta
 
 ### Final piano
 
-Sonata uses [tevy's Grand Piano v1](https://tevy.dev/models/grand-piano) under CC0 1.0. The piano and padded bench fit the approved pose. The lid stays open and opaque throughout orbit. First person hides the figure and widens the view on narrow screens. The GPU moves all 88 keys independently and the right pedal follows sustain.
+Sonata uses [Open Grand](https://github.com/o-zhu/open_grand) under the MIT license. The padded bench comes from [tevy's Grand Piano v1](https://tevy.dev/models/grand-piano) under CC0 1.0. First person hides the figure and widens the view on narrow screens. The GPU moves all 88 keys independently and the right pedal follows sustain.
 
-The prepared files and credit live in `public/piano/`. To regenerate, save the [original LOD0 GLB](https://tevy.dev/models/grand-piano/v1/lod0.glb) as `assets/piano/tevy.glb`, install the project dependencies and run `node tools/prepare-piano.mjs` with ffmpeg on PATH. The script verifies the source SHA-256, removes the stand, pairs the key pieces and combines the geometry into one draw. Decoding the original Meshopt and Basis data happens offline.
-
-Low, Medium and High load about 1.17, 1.21 and 1.34 MB respectively before HTTP compression, including a shared 1.15 MB geometry buffer. The 512, 1024 and 2048 px colour maps use roughly 1.33, 5.33 and 21.33 MiB respectively as RGBA8 with mipmaps, excluding driver and browser overhead. Low draws fewer strings. Higher settings add detail to the static reflections.
+The prepared files and credits live in `public/piano/`. Follow [the export notes](tools/open-grand/README.md) to rebuild the instrument and its plate maps. To regenerate the bench, save the [original LOD0 GLB](https://tevy.dev/models/grand-piano/v1/lod0.glb) as `assets/piano/tevy.glb`, install the project dependencies and run `node tools/prepare-bench.mjs` with ffmpeg on PATH. The three quality levels share bench geometry and use separate colour maps.
 
 On the RX 6600 XT in headless Chrome 158 at fixed 2560x1440 High, the box and open grand measured 0.465 and 0.440 ms CPU p99, 2.374 and 2.488 ms GPU p99. Both used the animated mannequin, default orbit, 20 held keys and 60 replacements per second for about 200 visible Stems. The browser delay estimate was about 51.73 ms p99 in both runs with silent gain and scripted input. This exceeds the ADR 0001 target. Wired output latency remains unverified.
 

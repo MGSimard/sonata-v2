@@ -26,7 +26,7 @@ export interface ViewSize {
 /** Times are milliseconds since the Unix epoch, because a worker's clock starts later than the page's. */
 export type ToWorker =
   | { type: "init"; canvas: OffscreenCanvas; quality: Quality; scene: SceneId; size: ViewSize; camera: CameraPlace }
-  | { type: "start"; id: number; note: number; time: number }
+  | { type: "start"; id: number; note: number; velocity: number; time: number }
   | { type: "sustain"; on: boolean; time: number }
   | { type: "stop"; id: number; note: number; lifted: boolean; time: number }
   | { type: "size"; size: ViewSize }
