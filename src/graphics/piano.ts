@@ -11,6 +11,10 @@ import { type Reflections, SURROUNDINGS } from "./reflection"
 /**
  * How a Scene lights the piano. The GLSL provides atmosphere() and surroundings(), the key light's
  * direction as SUN, and the colours below, plus lamps(): light from sources close by, and gilt(): light on the strings the lid mirrors.
+ * A Scene with a photograph of the strings can supply STRING_IMAGE and stringReflection() in place of gilt().
+ * It may define KEY_TINT and KEY_FLOOR to colour the keys, and KEY_MIRROR for their image in the fallboard.
+ * METAL_LIGHT controls how much sky and reflected light reach the metal fittings.
+ * PIANO_NORMAL lets a Scene align reflections with the lid and the curve of the case.
  */
 export interface PianoLook {
   glsl: string
@@ -92,6 +96,17 @@ precision highp float;
 uniform vec3 cameraPosition;
 uniform sampler2D uColor;
 LOOK
+// A Scene may tint the keys. By default they lean cool, as under the open sky.
+#ifndef KEY_TINT
+#define KEY_TINT vec3(.87,.85,1.)
+#define KEY_FLOOR vec3(.008,.007,.020)
+#endif
+#ifndef KEY_MIRROR
+#define KEY_MIRROR vec3(.058,.055,.069)
+#endif
+#ifndef METAL_LIGHT
+#define METAL_LIGHT (.13 + .34 * max(dot(n,l),0.) + reflected + spec)
+#endif
 uniform float uEnergy;
 in vec3 world, N, finish;
 #ifdef BENCH
@@ -112,12 +127,16 @@ vec3 reflection(vec3 r, vec3 n, float rough) {
   if (finish.z > 3.5) return c;
   if (inward && r.y < -.02) {
     vec2 hit = world.xz + r.xz * ((.91 - world.y) / r.y);
+    #ifdef STRING_IMAGE
+    c = stringReflection(hit, c);
+    #else
     vec2 inside = smoothstep(vec2(-.70,-1.95), vec2(-.62,-1.80), hit) * smoothstep(vec2(.66,-.10), vec2(.56,-.22), hit);
     // Struts fan out across the strings. Where they would be finer than a pixel, show their average.
     float fan = hit.x * (1. + .35 * hit.y) / .24, strut = abs(fract(fan) - .5), wide = fwidth(hit.x) / .24;
     float string = mix(.75 + .25 * sin(hit.x * 520.), .75, smoothstep(.002, .006, fwidth(hit.x)));
     vec3 frame = mix(vec3(.25,.085,.034) * string, vec3(.90,.34,.11), 1. - smoothstep(.07 - wide, .10 + wide, strut));
     c = mix(c, frame * gilt(vec3(hit.x, .91, hit.y)) * mix(.45, 1., smoothstep(-1.9, -.3, hit.y)), inside.x * inside.y);
+    #endif
   }
   return c;
 }
@@ -128,10 +147,14 @@ void main() {
   vec3 flatly = normalize(cross(dFdx(world), dFdy(world)));
   flatly *= sign(dot(flatly, n));
   n = normalize(mix(n, flatly, smoothstep(.9990, .9997, dot(flatly, n))));
+  #if defined(PIANO_NORMAL) && !defined(BENCH)
+  n = pianoNormal(world, normalize(N), n, finish.z);
+  #else
   // The open lid is one flat board, at this angle.
   const vec3 LID = vec3(.588,-.809,0.);
   float board = dot(n, LID);
   if (world.y > 1.05) n = normalize(mix(n, LID * sign(board), smoothstep(.97, .99, abs(board))));
+  #endif
   vec3 l = normalize(vec3(.35, 1., .45));
   float rough = finish.x, metal = finish.y, coat = abs(finish.z - 1.) < .5 ? 1. : 0.;
   #ifdef BENCH
@@ -158,7 +181,7 @@ void main() {
   float spec = pow(max(dot(n,normalize(v+l)),0.),mix(15.,140.,gloss));
   spec *= .25;
   vec3 shine = reflected * (.028 + .051 * coat + .47 * fresnel) + .52 * spec;
-  vec3 brass = base * (.13 + .34 * max(dot(n,l),0.) + reflected + spec) * vec3(1.,.81,.61);
+  vec3 brass = base * METAL_LIGHT * vec3(1.,.81,.61);
   vec3 c = mix(diffuse + gloss * shine, brass, metal);
   if (casting) c = castLight(base,n,ray,rough,metal,fresnel,reflected,visibility);
   else if (lacquer) c = diffuse * .35 + reflected * (.14 + .86 * pow(1. - facing, 5.));
@@ -172,7 +195,7 @@ void main() {
       float white = smoothstep(0.,.06,gap);
       float stepInOctave = mod(floor(key + .5) + 5.,7.);
       if (hit.y < .11 && stepInOctave != 0. && stepInOctave != 3.) white *= smoothstep(.20,.31,gap);
-      c += vec3(.058,.055,.069) * white * (1. - smoothstep(.122,.169,hit.y)) * (1. - smoothstep(.62,.65,abs(hit.x)));
+      c += KEY_MIRROR * white * (1. - smoothstep(.122,.169,hit.y)) * (1. - smoothstep(.62,.65,abs(hit.x)));
     }
   #endif
   // Shade the recessed soundboard under the lid, the key roots and the seat under the player.
@@ -184,7 +207,7 @@ void main() {
   // Looking into the key light, it skims every edge that turns toward it.
   float back = smoothstep(-.25,.7,dot(n,SUN));
   float into = max(dot(-v,SUN),0.);
-  if (keys) c = c * vec3(.87,.85,1.) + vec3(.008,.007,.020);
+  if (keys) c = c * KEY_TINT + KEY_FLOOR;
   else c += EDGELIGHT * pow(fresnel, 2.) * back * (.2 + 1.6 * into*into*into);
   c = mix(c, HELD, highlight * .88);
   c = pow(max(c, vec3(0.)),vec3(1./2.2));

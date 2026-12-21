@@ -1,6 +1,7 @@
 import type { PlayingEvent } from "../engine/engine"
 import { Ambience } from "./ambience"
 import limiterUrl from "./limiter.worklet.js?url&no-inline"
+import { Room } from "./room"
 import { leastAudible, measureEnvelope, type Envelope, type RingingVoice } from "./voices"
 import { SOUNDFONTS, type SoundfontId, type Variant } from "./soundfonts"
 
@@ -38,8 +39,11 @@ export interface AudioReadout {
 const fromDb = (db: number) => 10 ** (db / 20)
 
 export class Audio {
+  /** Every note passes through the Scene's room, if it has one, on its way to the volume. */
+  readonly room: Room
   #context: AudioContext
   #master: GainNode
+  #piano: GainNode
   #limiter: AudioWorkletNode | undefined
   #variant: Variant
   #soundfont: SoundfontId = "grand"
@@ -60,6 +64,8 @@ export class Audio {
     this.#context = new AudioContext(options)
     this.#master = new GainNode(this.#context, { gain: volume ** 2 })
     this.#volumeRamp = { from: volume ** 2, to: volume ** 2, start: 0 }
+    this.#piano = new GainNode(this.#context)
+    this.room = new Room(this.#context, this.#piano, this.#master)
   }
 
   /**
@@ -208,7 +214,7 @@ export class Audio {
     const gain = fromDb(variants[this.#variant].gainDb + db)
     const source = new AudioBufferSourceNode(this.#context, { buffer: recording.buffer, playbackRate: rate })
     const output = new GainNode(this.#context, { gain })
-    source.connect(output).connect(this.#master)
+    source.connect(output).connect(this.#piano)
     source.start()
 
     const previous = this.#voices.get(note)

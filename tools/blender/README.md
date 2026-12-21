@@ -1,4 +1,10 @@
-# Winter Clearing spruce
+# Blender assets
+
+## After Hours
+
+The notes for the [banquette](../../docs/scenes/scene-03/banquette.md#rebuild), [lamp and side table](../../docs/scenes/scene-03/lamp-table.md#rebuild), [headphones and sleeve](../../docs/scenes/scene-03/headphones.md#rebuild), [record wall](../../docs/scenes/scene-03/record-wall.md#rebuild), [door](../../docs/scenes/scene-03/door.md#rebuild), [window](../../docs/scenes/scene-03/window.md#rebuild), [rug](../../docs/scenes/scene-03/rug.md#rebuild), [slatted wall](../../docs/scenes/scene-03/nook.md#rebuild) and [floor and ceiling](../../docs/scenes/scene-03/timber.md#rebuild) cover the clay and material passes, Blender workspaces and in-room cameras.
+
+## Winter Clearing spruce
 
 Run from the repository root in PowerShell. The Python script owns the scene. Use a new Blender window for this work.
 

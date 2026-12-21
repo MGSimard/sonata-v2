@@ -1,0 +1,25 @@
+# Interface sources
+
+See the [README](README.md) for how to use and extend this list.
+
+## Game UI and UX
+
+- [Game UI Database](https://www.gameuidatabase.com/) · reference · searchable menus, HUDs and screens from thousands of games.
+- [Interface In Game](https://interfaceingame.com/) · reference · breakdowns of real game UI and UX.
+- [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/) · free · checklist of accessibility basics.
+- [Lospec](https://lospec.com/) · free · colour palettes, art references and pixel-art tools.
+
+## Sheet readers and music apps
+
+The help pages of forScore, Newzik, piaScore, Soundslice, MuseScore, Henle, OnSong, SongBook Pro, Ultimate Guitar, PromptSmart, Synthesia, flowkey, Tomplay and Metronaut are linked by topic (page turns, autoscroll, fitting, gestures) in `docs/research/sheet-reader-layout.md`.
+
+## Web platform
+
+- [MDN](https://developer.mozilla.org/) · reference · APIs and CSS properties, with browser support.
+- [CSS Working Group drafts](https://drafts.csswg.org/) · specs · multi-column, fragmentation and `text-fit` were read for the sheet reader.
+- [Readium CSS](https://readium.org/css/docs/CSS04-multicolumn_layout.html) · reference · how e-readers choose one or two columns.
+
+## Icons and type
+
+- [game-icons.net](https://game-icons.net/) · CC BY 3.0, needs credit · 4,100+ vector game icons. Sonata draws its own icons with the `sonata-icons` skill, so use these as silhouette references.
+- [Figtree](https://github.com/erikdkennedy/figtree), [Newsreader](https://github.com/productiontype/Newsreader) and [Fira Code](https://github.com/tonsky/FiraCode) · OFL · the shipped fonts, in `public/fonts/` with their licences.

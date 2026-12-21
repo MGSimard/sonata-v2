@@ -1,11 +1,12 @@
 import { HIGHEST_NOTE, LOWEST_NOTE } from "../engine/keymap"
-import { firstPersonView, orbitView } from "./camera"
+import { firstPersonView, orbitView, rigFor } from "./camera"
 import { GpuTimer } from "./gpu-timer"
 import type { FromWorker, ToWorker } from "./protocol"
 import { PerformanceMotion } from "./motion"
 import { AutoResolution } from "./resolution"
 import { buildScene } from "./scene"
 import { View, type SceneView } from "./view"
+import { AfterHoursView } from "./after-hours"
 import { WinterView } from "./winter"
 
 const ORIGIN = performance.now()
@@ -18,7 +19,9 @@ const slowest1Percent = (values: number[]) =>
 
 function run({ canvas, quality, scene: id, camera: firstCamera, size: firstSize }: Extract<ToWorker, { type: "init" }>) {
   const scene = buildScene(quality, id)
-  const view: SceneView = id === "winter" ? new WinterView(canvas, scene, quality) : new View(canvas, scene, quality)
+  const rig = rigFor(id)
+  const view: SceneView = id === "winter" ? new WinterView(canvas, scene, quality)
+    : id === "after-hours" ? new AfterHoursView(canvas, scene, quality) : new View(canvas, scene, quality)
   view.onMoment = (moment) => send({ type: "moment", moment })
   const gpu = new GpuTimer(view.gl)
   const resolution = new AutoResolution()
@@ -29,7 +32,7 @@ function run({ canvas, quality, scene: id, camera: firstCamera, size: firstSize 
   let target = firstCamera
   const camera = { ...firstCamera }
   let moving = false
-  const viewpoint = () => camera.firstPerson ? firstPersonView(camera) : orbitView(camera)
+  const viewpoint = () => camera.firstPerson ? firstPersonView(camera) : orbitView(camera, rig)
   let position = viewpoint()
   /** How lively the scene glows; rises with each note and settles on its own. */
   let energy = 0

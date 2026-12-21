@@ -1,0 +1,510 @@
+// Where things stand in the listening room, After Hours, and the light they share. A blockout after
+// Variant C · The Listening Room (docs/scenes/scene-03): every size here is provisional.
+// The piano stands at the origin, its keys toward +z. The opening view looks in from +x, so the player's
+// side (+z) is on its left and the tail (-z) on its right.
+import seat from "./banquette.json"
+import decor from "./decor.json"
+import nook from "./nook.json"
+import rug from "./rug.json"
+import table from "./lamp-table.json"
+import timber from "./timber.json"
+import windowPlan from "./window.json"
+
+export type Plan = readonly [x: number, z: number]
+
+/** Height of the ceiling. */
+export const CEILING = nook.height
+/** Where the walls stand: x of the front (behind the opening view) and back, z of the curtained wall behind the player and of the shelved wall past the tail. */
+export const WALLS = timber.walls
+/** The back wall turns into the shelved wall round this corner, behind the tail. */
+export const CORNER = { x: WALLS.back + timber.shelfRadius, z: WALLS.shelves + timber.shelfRadius, radius: timber.shelfRadius } as const
+/** Where the panelled wood and its cove begin on the back wall. Toward the player from here, the wall is plaster. */
+export const PANEL_FROM = -.82
+/** Unroll the wall in metres. The coordinate follows x on the straight, then arc length around the bend.
+ * The top of the recess runs level to the crown, then turns through a quarter ellipse to the right jamb. */
+export const NICHE = {
+  left: -4.11, crown: -1.105, right: .78, spring: .79, top: 2.045,
+  depth: .425, counter: .665, boards: [1.07, 1.533], thickness: .028, strip: .046,
+} as const
+export const DECK = [-.058, WALLS.shelves - .199] as const
+/** A walnut pier separates three glazed doors from the original opening. */
+export const GLAZED = true
+export const DISPLAY = { end: -1.91, pierEnd: -1.59, doors: 3 } as const
+const extension = [
+  [[-4.06, -3.56, -.125], [-3.33, -2.93, .082], [-2.87, -2.61, -.147], [-2.26, -1.75, .1]],
+  [[-3.91, -3.62, .148], [-3.59, -3.17, 0], [-3.14, -2.85, -.095], [-2.47, -2.05, .132], [-1.99, -1.64, 0]],
+  [[-4.04, -3.7, -.06], [-3.53, -3.1, .17], [-2.96, -2.47, -.16], [-2.07, -1.76, .18], [-1.73, -1.36, 0]],
+] as const
+/** Groups of LPs along each shelf, in the same coordinates as the opening. The last number is the lean in radians. */
+export const ORIGINAL_STACKS = [
+  [[-1.54, -1.15, -.09], [-.96, -.52, -.16], [.402, .73, .055]],
+  [[-1.53, -1.19, .098], [-1.15, -.65, -.106], [.035, .41, .144]],
+  [[-1.32, -.996, .17], [-.978, -.582, 0], [-.556, -.17, .048]],
+] as const
+
+export const STACKS = ORIGINAL_STACKS.map((row, i) => GLAZED ? row : [...row, ...extension[i]!])
+
+/** Points round the rounded corner, from the back wall to the shelved wall. */
+export function corner(from = 180, to = 270, steps = 80): Plan[] {
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const a = (from + (to - from) * i / steps) * Math.PI / 180
+    return [CORNER.x + CORNER.radius * Math.cos(a), CORNER.z + CORNER.radius * Math.sin(a)] as const
+  })
+}
+
+/** The slatted liner starts by the curtain and turns partway around the plaster's radius. */
+export const SLATS = {
+  x: WALLS.back + nook.radius, start: WALLS.back + nook.radius + nook.straight,
+  angle: (nook.pitch * nook.count - nook.straight) / nook.radius,
+} as const
+
+/** Begin the plaster at the cut edge of the felt, so its UVs measure from the join. */
+export const NOOK: Plan[] = (() => {
+  const r = nook.radius, cz = WALLS.curtains - r
+  const round = Array.from({ length: 49 }, (_, i) => {
+    const a = SLATS.angle + (Math.PI / 2 - SLATS.angle) * i / 48
+    return [SLATS.x - r * Math.sin(a), cz + r * Math.cos(a)] as const
+  })
+  return [...round, [WALLS.back, PANEL_FROM]]
+})()
+
+/** The arc used by the furniture generator, in Sonata's horizontal plane. */
+export const BANQUETTE: Plan[] = Array.from({ length: 33 }, (_, i) => {
+  const a = (seat.start + i / 32 * seat.sweep) * Math.PI / 180
+  return [seat.x - seat.radius * Math.sin(a), seat.z + seat.radius * Math.cos(a)]
+})
+
+/** The side table at the banquette's open end, and the bulb inside the lamp's pleated shade on it. */
+export const TABLE = [table.x, table.z] as const
+export const LAMP = [table.x + table.lampX, table.height + table.bulbHeight, table.z + table.lampZ] as const
+
+/** Tops, feet and frame measured in the same export as the millwork. The console runs along z. */
+export const { console: CONSOLE, tea: TEA_TABLE, frame: FRAME } = decor
+
+/** The rug under the piano and the bench: its middle, and its size across the room (x) and along it (z). */
+export const RUG = rug
+
+/** The piano's case in plan, from the bass end of the keyboard round the tail to the treble end. */
+export const CASE: Plan[] = [
+  [-.83, .21], [-.84, -2.1], [-.75, -2.38], [-.55, -2.52], [-.3, -2.53], [-.05, -2.42], [.1, -2.1], [.14, -1.9], [.27, -1.5], [.44, -1],
+  [.79, -.5], [.82, -.2], [.82, .21],
+]
+
+/** Toward the lamp from the strings. The piano's shading calls its key light SUN. */
+export const SUN = (() => {
+  const d = [LAMP[0], LAMP[1] - 1, LAMP[2] + .9], l = Math.hypot(...d)
+  return d.map(v => v / l) as [number, number, number]
+})()
+
+/** The light enters through the parting in front of a wider fixed pane. */
+export const WINDOW = windowPlan
+
+/** The cove's slot, a little out from the panelled wall just under the ceiling, as straight pieces. It runs on round the wall behind the opening view. */
+export const COVE: [Plan, Plan][] = (() => {
+  const out = .1
+  const path: Plan[] = [
+    [WALLS.back + out, PANEL_FROM],
+    ...corner(180, 270, 9).map(([x, z]) => {
+      const dx = x - CORNER.x, dz = z - CORNER.z, k = (CORNER.radius - out) / CORNER.radius
+      return [CORNER.x + dx * k, CORNER.z + dz * k] as const
+    }),
+    [WALLS.front - out, WALLS.shelves + out], [WALLS.front - out, WALLS.curtains - .05],
+  ]
+  return path.slice(1).map((to, i) => [path[i]!, to])
+})()
+export const COVE_HEIGHT = CEILING - .07
+
+/** Just below the rim at the keyboard end. From here the opening view can see both hands and the keys. */
+export const PIVOT = [0, .94, -.35] as const
+/** How near the camera may come to the walls, the ceiling and what stands against the walls. */
+const CLEARANCE = .3
+
+/** Distance from a point to a path, in plan. */
+function toPath(path: readonly Plan[], x: number, z: number) {
+  let nearest = Infinity
+  for (let i = 1; i < path.length; i++) {
+    const [ax, az] = path[i - 1]!, [bx, bz] = path[i]!
+    const dx = bx - ax, dz = bz - az
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+    nearest = Math.min(nearest, Math.hypot(x - ax - dx * t, z - az - dz * t))
+  }
+  return nearest
+}
+
+/**
+ * Room round a point in plan: how far it is from the walls and from what stands against them. Furniture counts
+ * all the way up to the ceiling, so the camera never hops over its edge, nearer then farther.
+ */
+function room(x: number, z: number) {
+  const { front, back, curtains, shelves } = WALLS
+  // The curtains hang a little out from their wall.
+  let free = Math.min(x - back, front - x, z - shelves, curtains - .15 - z)
+  if (x < CORNER.x && z < CORNER.z) free = Math.min(free, CORNER.radius - Math.hypot(x - CORNER.x, z - CORNER.z))
+  const consoleGap = Math.hypot(
+    Math.max(0, Math.abs(x - CONSOLE.x) - CONSOLE.halfDepth),
+    Math.max(0, Math.abs(z - CONSOLE.z) - CONSOLE.halfWidth),
+  )
+  return Math.min(free, consoleGap, toPath(BANQUETTE, x, z) - seat.depth,
+    Math.hypot(x - TABLE[0], z - TABLE[1]) - table.radius,
+    Math.hypot(x - TEA_TABLE.x, z - TEA_TABLE.z) - TEA_TABLE.radius)
+}
+
+/** Steps round the pivot at which the room's reach is measured. */
+const AROUND = 360
+let around: Float64Array | undefined
+
+/**
+ * How far the camera can stand from the pivot in plan, all round it, before it comes too near the room.
+ * Eased round the ends of what stands in the way, never past it, so the camera glides in instead of jumping.
+ */
+function measureAround() {
+  const raw = Array.from({ length: AROUND }, (_, i) => {
+    const yaw = i / AROUND * Math.PI * 2, dx = Math.sin(yaw), dz = Math.cos(yaw)
+    let t = 0
+    for (let step = 0; step < 60; step++) {
+      const free = room(PIVOT[0] + dx * t, PIVOT[2] + dz * t) - CLEARANCE
+      if (free < .002) break
+      t += free
+    }
+    return t
+  })
+  const width = 5, at = (values: number[], i: number) => values[(i + AROUND) % AROUND]!
+  const nearest = raw.map((_, i) => Math.min(...Array.from({ length: 2 * width + 1 }, (_, k) => at(raw, i + k - width))))
+  return Float64Array.from(nearest, (_, i) => {
+    let sum = 0
+    for (let k = -width; k <= width; k++) sum += at(nearest, i + k)
+    return sum / (2 * width + 1)
+  })
+}
+
+/** How far the camera can back away from the pivot in a direction before it comes too near the room or the ceiling. */
+export function reach([dx, dy, dz]: readonly [number, number, number]) {
+  around ??= measureAround()
+  const flat = Math.hypot(dx, dz)
+  const step = (Math.atan2(dx, dz) / (Math.PI * 2) * AROUND + AROUND) % AROUND
+  const i = Math.floor(step), k = step - i
+  const plan = around[i]! * (1 - k) + around[(i + 1) % AROUND]! * k
+  return Math.min(flat > 1e-6 ? plan / flat : Infinity, dy > 0 ? (CEILING - CLEARANCE - PIVOT[1]) / dy : Infinity)
+}
+
+/** Whether a point in plan lies inside a closed outline. */
+function inside(outline: readonly Plan[], x: number, z: number) {
+  let crossings = 0
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    const [ax, az] = outline[i]!, [bx, bz] = outline[j]!
+    if ((az > z) !== (bz > z) && x < ax + (bx - ax) * (z - az) / (bz - az)) crossings++
+  }
+  return crossings % 2 === 1
+}
+
+/** 1 at `near` or closer, falling smoothly to 0 at `far`. */
+function fade(near: number, far: number, distance: number) {
+  const t = Math.min(1, Math.max(0, (distance - near) / (far - near)))
+  return 1 - t * t * (3 - 2 * t)
+}
+
+/**
+ * Behind the tail the shelves leave no room to stand back, so the camera rises over the rim
+ * and looks down the strings instead of facing the case from a few centimetres away.
+ */
+export function lowest(x: number, z: number) {
+  return 1.3 * fade(.35, 1, inside(CASE, x, z) ? 0 : toPath([...CASE, CASE[0]!], x, z))
+}
+
+const linear = (hex: string) => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2)
+const vec3 = (c: readonly number[]) => `vec3(${c.map(v => v.toFixed(4)).join(",")})`
+const scaled = (hex: string, k: number) => linear(hex).map(v => v * k)
+
+/** Colours of the light, in linear light. The sheet's cream for the lamp, its amber for the cove. */
+export const GLOW = {
+  cove: scaled("#ffb668", 1.65),
+  night: scaled("#12325b", .6),
+}
+
+/** Dimensions in x, y, z. Each probe stores the incoming light on six sides. */
+export const BOUNCE_GRID = [22, 9, 17] as const
+
+// Everything in the room shares these lights. Colours are linear light; objects store display-encoded colours.
+export const ROOM = `
+const vec3 LAMP = ${vec3(LAMP)};
+// The piano's shading calls its key light SUN. Here that is the lamp, seen from the strings.
+const vec3 SUN = ${vec3(SUN)};
+const vec3 BULB = ${vec3(scaled("#ffdaa9", 1.95))};
+const vec3 COVE_LIGHT = ${vec3(scaled("#ffd197", 1.32))};
+const vec3 NIGHT = ${vec3(scaled("#5477ae", .22))};
+const vec3 WINDOW = vec3(${((WINDOW.parting[0]! + WINDOW.parting[1]!) / 2).toFixed(3)}, 1.3, ${(WALLS.curtains - .05).toFixed(3)});
+uniform highp samplerCube bulbDepth;
+uniform highp sampler2D bounce;
+uniform int shadowSteps, shadowRays, coveCount;
+const int COVES = ${COVE.length};
+const vec3 COVE_A[COVES] = vec3[](${COVE.map(([[x, z]]) => vec3([x, COVE_HEIGHT, z])).join(",")});
+const vec3 COVE_B[COVES] = vec3[](${COVE.map(([, [x, z]]) => vec3([x, COVE_HEIGHT, z])).join(",")});
+// The run along the wall behind the opening view is dimmer: it is there for the lacquer to mirror.
+const float COVE_W[COVES] = float[](${COVE.map(([[ax], [bx]]) => (ax > WALLS.front - .2 && bx > WALLS.front - .2 ? ".35" : "1.")).join(",")});
+const vec3 SHELF_LIGHT = ${vec3(scaled("#ffcc98", .232))};
+const vec2 BEND = vec2(${CORNER.x.toFixed(3)}, ${CORNER.z.toFixed(3)});
+const float RADIUS = ${CORNER.radius.toFixed(3)};
+vec3 toLight(vec3 c) { return pow(max(c, vec3(0.)), vec3(2.2)); }
+vec3 toDisplay(vec3 c) { return pow(max(c, vec3(0.)), vec3(1. / 2.2)); }
+// Indoors there is too little air to see.
+vec3 atmosphere(vec3 c, vec3 fromEye) { return c; }
+
+// The extended source softens the shadow as it moves away from the blocker.
+float lampVisibility(vec3 p, vec3 n) {
+  vec3 delta = p - LAMP;
+  float dist = length(delta);
+  if (dist < .19) return 1.;
+  vec3 ray = delta / dist;
+  if (dot(n,ray) >= 0.) return 0.;
+  vec3 tangent = normalize(cross(ray, abs(ray.y) < .93 ? vec3(0., 1., 0.) : vec3(1., 0., 0.)));
+  vec3 bitangent = cross(ray, tangent);
+  // Search both sides of an edge. A single centre sample leaves the lit half of the penumbra sharp.
+  const mat2 turn = mat2(-.73737, .67549, -.67549, -.73737);
+  vec2 tap = vec2(1., 0.);
+  float spread = .004;
+  float slope = max(.22, -dot(ray,n));
+  for (int i = 0; i < 8; i++) {
+    vec3 offset = (tap.x * tangent + tap.y * bitangent) * (.013 * float(i));
+    float hit = textureLod(bulbDepth, ray + offset, 0.).r;
+    float receiver = dist * (1. + dot(offset,n) / slope);
+    if (hit > .01 && receiver > hit)
+      spread = max(spread, .104 * (1. / max(hit,.24) - 1. / receiver));
+    tap = turn * tap;
+  }
+  spread = min(spread, .12);
+  float lit = 0.;
+  float rotation = 6.283185 * fract(dot(floor(ray * 640.),vec3(.06711,.00584,.317)));
+  tap = vec2(cos(rotation),sin(rotation));
+  for (int i = 0; i < 20; i++) {
+    vec3 offset = (tap.x * tangent + tap.y * bitangent) * spread * sqrt((float(i) + .5) / 20.);
+    float hit = textureLod(bulbDepth, ray + offset, 0.).r;
+    // Project the neighbouring sample back onto the receiving plane.
+    float receiver = dist * (1. + dot(offset,n) / slope);
+    float bias = .003 + .003 * dist;
+    lit += hit < .01 ? 1. : smoothstep(receiver - 2. * bias, receiver - bias, hit);
+    tap = turn * tap;
+  }
+  return lit / 20.;
+}
+
+// The lower and upper rims are 105 and 129 mm from the bulb, with radii 192 and 110 mm.
+float transmission(float vertical) {
+  float opening = max(1. - smoothstep(-.56, -.40, vertical), smoothstep(.70, .82, vertical));
+  return mix(.31, 1., opening);
+}
+
+vec3 lampLight(vec3 p, vec3 n, float visibility) {
+  vec3 d = LAMP - p;
+  float r2 = dot(d, d);
+  vec3 l = d * inversesqrt(max(r2, .00001));
+  float cosine = dot(n,l);
+  if (cosine <= 0.) return vec3(0.);
+  return BULB * transmission(-l.y) * visibility * cosine / (r2 + .02);
+}
+
+// One straight piece of a strip of light on a surface at p facing n, sent down and toward its wall, in closed form.
+float coveLine(vec3 p, vec3 n, vec3 a, vec3 b, float toWall) {
+  vec3 u = b - a;
+  float len = length(u);
+  u /= len;
+  vec3 d = a - p;
+  float along = dot(d, u), c = dot(d, d), h = max(c - along * along, 1e-4);
+  float r0 = sqrt(max(c, .0001)), r1 = sqrt(max(len * len + 2. * along * len + c, .0001));
+  float e = (dot(n, d) * ((len + along) / r1 - along / r0) - dot(n, u) * ((along * len + c) / r1 - c / r0)) / h;
+  // The slot faces down and a little toward its wall, judged from its nearest point.
+  vec3 q = a + u * clamp(-along, 0., len), wall = normalize(vec3(u.z, 0., -u.x));
+  float aim = max(dot(normalize(p - q), normalize(vec3(0., -1., 0.) + wall * toWall)), 0.);
+  float spill = 1. - smoothstep(.18, 1.45, max(dot(q - p, wall), 0.));
+  return max(e, 0.) * aim * sqrt(aim) * mix(.18, 1., spill);
+}
+
+// The furniture against the walls as plain solids, a centimetre inside the real pieces. They shade the
+// cove's wash and the light bounced round the room. The lamp's own shadows come from its depth map.
+float solidBox(vec3 p, vec3 size) {
+  vec3 q = abs(p) - size;
+  return length(max(q, 0.)) + min(max(q.x, max(q.y, q.z)), 0.);
+}
+float solidDisc(vec3 p, float radius, float bottom, float top) {
+  vec2 d = vec2(length(p.xz) - radius, abs(p.y - .5 * (bottom + top)) - .5 * (top - bottom));
+  return min(max(d.x, d.y), 0.) + length(max(d, 0.));
+}
+float entryFurniture(vec3 p) {
+  vec3 c = p - vec3(${CONSOLE.x.toFixed(3)}, 0., ${CONSOLE.z.toFixed(3)});
+  float d = solidBox(c - vec3(0., .736, 0.), vec3(${(CONSOLE.halfDepth - .01).toFixed(3)}, .024, ${(CONSOLE.halfWidth - .01).toFixed(3)}));
+  d = min(d, solidDisc(vec3(c.x, c.y, abs(c.z) - ${CONSOLE.legOffset.toFixed(3)}), .11, 0., .72));
+  // The frame's mouldings stand 46 mm off the wall round a recessed mount.
+  vec3 f = p - vec3(${(WALLS.front - .024).toFixed(3)}, ${FRAME.height.toFixed(3)}, ${CONSOLE.z.toFixed(3)});
+  d = min(d, max(solidBox(f, vec3(.022, ${(FRAME.halfHeight - .005).toFixed(3)}, ${(FRAME.halfWidth - .005).toFixed(3)})),
+    -solidBox(f, vec3(.1, ${(FRAME.halfHeight - .045).toFixed(3)}, ${(FRAME.halfWidth - .045).toFixed(3)}))));
+  return d;
+}
+float seatFurniture(vec3 p) {
+  vec3 t = p - vec3(${TEA_TABLE.x.toFixed(3)}, 0., ${TEA_TABLE.z.toFixed(3)});
+  float d = min(solidDisc(t, ${(TEA_TABLE.radius - .01).toFixed(3)}, .5, .535), solidDisc(t, .02, 0., .5));
+  vec3 l = p - vec3(${TABLE[0].toFixed(3)}, 0., ${TABLE[1].toFixed(3)});
+  d = min(d, min(solidDisc(l, ${(table.radius - .01).toFixed(3)}, ${(table.height - .04).toFixed(3)}, ${(table.height - .005).toFixed(3)}), solidDisc(l, ${table.base.toFixed(3)}, 0., ${table.height.toFixed(3)})));
+  // The banquette: a tall back round the outside of the arc and the seat inside it.
+  vec2 r = p.xz - vec2(${seat.x.toFixed(3)}, ${seat.z.toFixed(3)});
+  float radius = length(r);
+  float beyond = max(abs(atan(-r.x, r.y) - ${((seat.start + seat.sweep / 2) * Math.PI / 180).toFixed(4)}) - ${(seat.sweep / 2 * Math.PI / 180).toFixed(4)}, 0.) * radius;
+  float back = max(max(radius - ${(seat.radius - .01).toFixed(3)}, ${(seat.radius - .24).toFixed(3)} - radius), abs(p.y - .44) - .44);
+  float cushion = max(max(radius - ${(seat.radius - .2).toFixed(3)}, ${(seat.radius - seat.depth + .01).toFixed(3)} - radius), abs(p.y - .21) - .21);
+  float banquette = min(back, cushion);
+  return min(d, beyond > 0. ? length(vec2(beyond, max(banquette, 0.))) : banquette);
+}
+
+// Lower bounds on distance to the two groups, including the entire banquette
+// circle. A distance beyond the requested limit cannot change the result.
+float entryBound(vec3 p) {
+  return max(${(CONSOLE.x - CONSOLE.halfDepth).toFixed(3)} - p.x,
+    max(p.y - ${(FRAME.height + FRAME.halfHeight).toFixed(3)}, abs(p.z - ${CONSOLE.z.toFixed(3)}) - ${CONSOLE.halfWidth.toFixed(3)}));
+}
+float seatBound(vec3 p) {
+  return max(p.y - .88, max(abs(p.x - ${seat.x.toFixed(3)}), abs(p.z - ${seat.z.toFixed(3)})) - ${seat.radius.toFixed(3)});
+}
+float furniture(vec3 p, float limit) {
+  float d = limit;
+  if (entryBound(p) < limit) d = min(d, entryFurniture(p));
+  if (seatBound(p) < limit) d = min(d, seatFurniture(p));
+  return d;
+}
+
+// How much of the way from p to a point of light is clear of the furniture, with a soft edge.
+float furnitureShadow(vec3 p, vec3 to) {
+  vec3 d = to - p;
+  float len = length(d), lit = 1., t = .03;
+  d /= len;
+  for (int i = 0; i < shadowSteps; i++) {
+    // Outside the penumbra the only use of h is to advance by at most .3 m.
+    float h = furniture(p + d * t, max(.3, t * lit / 3.5 + .0001));
+    lit = min(lit, 3.5 * h / t);
+    t += clamp(h, .012, .3);
+    if (lit < .01 || t > len) break;
+  }
+  return clamp(lit, 0., 1.);
+}
+
+// How much of the room's bounced light reaches p past the furniture beside it.
+float furnitureShade(vec3 p, vec3 n) {
+  float hidden = 0.;
+  for (int i = 0; i < 4; i++) {
+    float h = .04 + .12 * float(i * i);
+    hidden += (1. - .3 * float(i)) * (h - clamp(furniture(p + n * h, h), 0., h)) / h;
+  }
+  return clamp(1. - .36 * hidden, .12, 1.);
+}
+
+// The washed wall sends some of the cove's light back up across the ceiling, brightest just over the slot.
+float coveHalo(vec3 p, vec3 n, vec3 a, vec3 b) {
+  vec3 u = b - a;
+  vec3 q = a + u * clamp(dot(p - a, u) / dot(u, u), 0., 1.);
+  return max(-n.y, 0.) * exp(-length(p - q) * 2.2);
+}
+
+vec3 coveLight(vec3 p, vec3 n) {
+  float sum = 0., lines = 0.;
+  vec3 centre = vec3(0.), along = vec3(0.);
+  for (int i = 0; i < coveCount; i++) {
+    float line = COVE_W[i] * coveLine(p, n, COVE_A[i], COVE_B[i], .35);
+    sum += line + .5 * COVE_W[i] * coveHalo(p, n, COVE_A[i], COVE_B[i]);
+    vec3 u = COVE_B[i] - COVE_A[i];
+    lines += line;
+    centre += line * (COVE_A[i] + u * clamp(dot(p - COVE_A[i], u) / dot(u, u), 0., 1.));
+    // Every run turns between +x and -z, so this keeps their directions from cancelling.
+    along += line * normalize(u) * sign(u.x - u.z);
+  }
+  // The slot is long, so a piece of furniture under it casts a soft wedge rather than a column.
+  // Look toward where the runs light p from, weighted by how much each gives, and to either side along them.
+  if (lines > 1e-4 && furniture(p, 1.6) < 1.6) {
+    vec3 from = p + n * .02, nearest = centre / lines;
+    vec3 spread = .38 * (nearest.y - p.y) * normalize(along + vec3(1e-6, 0., 0.));
+    float light[5];
+    for (int i = 0; i < shadowRays; i++) {
+      light[i] = furnitureShadow(from, nearest + float(i - 2) * spread);
+    }
+    sum *= .28 * light[2] + .2 * (light[3] + light[1]) + .16 * (light[4] + light[0]);
+  }
+  // The top few centimetres of wood catch the light bouncing off the slot.
+  float top = exp(-max(${CEILING.toFixed(3)} - p.y, 0.) * 22.) * (1. - abs(n.y));
+  float lit = max(1. - smoothstep(-1.1, -.9, p.z), smoothstep(4., 4.3, p.x));
+  return COVE_LIGHT * (sum + 9. * top * lit);
+}
+
+// The lamps sit behind the lip of the opening. Each board shelters the bay below.
+vec2 panelPosition(vec3 p) {
+  vec2 radial = vec2(min(p.x - BEND.x, 0.), p.z - BEND.y);
+  return vec2(max(BEND.x, p.x) + RADIUS * atan(radial.x, -radial.y), length(radial) - RADIUS);
+}
+float panelRoof(float u) {
+  float t = max(0., (u - ${NICHE.crown}) / ${(NICHE.right - NICHE.crown).toFixed(3)});
+  return ${NICHE.spring} + ${(NICHE.top - NICHE.spring).toFixed(3)} * sqrt(max(0., 1. - t * t));
+}
+vec3 panelLight(vec3 p, vec3 n) {
+  vec3 cove = coveLight(p, n);
+  if (p.z > BEND.y || p.y < ${NICHE.counter - .001} || p.y > ${NICHE.top}) return cove;
+  vec2 along = panelPosition(p);
+  float u = along.x, depth = along.y;
+  if (u < ${NICHE.left} || u > ${NICHE.right} || depth < -.04) return cove;
+  float roof = panelRoof(u);
+  if (p.y > roof) return cove;
+  float board = p.y < ${NICHE.boards[0]} ? ${NICHE.boards[0]} : p.y < ${NICHE.boards[1]} ? ${NICHE.boards[1]} : roof;
+  float strip = min(roof, board);
+  vec2 inward = normalize(vec2(max(BEND.x - p.x, 0.), BEND.y - p.z));
+  float offset = depth - ${NICHE.strip};
+  vec3 d = vec3(inward.x * offset, strip - p.y, inward.y * offset);
+  float aim = smoothstep(-.08, .024, offset) * smoothstep(.0, .046, d.y);
+  aim *= (1. - .93 * smoothstep(.15, .44, depth)) * smoothstep(.0, .25, roof - min(board, ${NICHE.boards[1]}));
+  float shade = smoothstep(.0, .06, depth);
+  float light = 2. * max(dot(n, d), 0.) / (dot(d, d) + .004);
+  float rim = exp(-pow(abs(depth - .019) * 17., 2.)) * max(n.y, 0.);
+  return cove * (1. - .94 * shade) + SHELF_LIGHT * (aim * light + 4. * rim);
+}
+
+// A little of the night comes in through the gap in the curtains.
+vec3 windowLight(vec3 p, vec3 n) {
+  vec3 d = WINDOW - p;
+  float r2 = dot(d, d);
+  vec3 l = d * inversesqrt(r2);
+  return NIGHT * max(dot(n, l), 0.) * max(l.z, 0.) / (r2 + .3);
+}
+
+// Light straight from the lamp, the cove, the shelf strips and the window.
+vec3 directLight(vec3 p, vec3 n, float visibility) {
+  return lampLight(p, n, visibility) + panelLight(p, n) + windowLight(p, n);
+}
+
+// Each horizontal slice occupies one row of the atlas. Interpolate between heights
+// and combine the three incoming hemispheres that face the surface.
+vec3 incoming(vec3 p, vec3 sides, vec3 weight) {
+  const vec2 tiles = vec2(6., ${BOUNCE_GRID[1]}.);
+  vec2 uv = (p.xz + vec2(0., floor(p.y))) / tiles;
+  vec3 a = textureLod(bounce, uv + vec2(sides.x / 6., 0.), 0.).rgb;
+  vec3 b = textureLod(bounce, uv + vec2(sides.y / 6., 0.), 0.).rgb;
+  vec3 c = textureLod(bounce, uv + vec2(sides.z / 6., 0.), 0.).rgb;
+  return a * weight.x + b * weight.y + c * weight.z;
+}
+vec3 fillLight(vec3 p, vec3 n) {
+  const vec3 lo = vec3(${WALLS.back}, 0., ${WALLS.shelves});
+  const vec3 hi = vec3(${WALLS.front}, ${CEILING}, ${WALLS.curtains});
+  const vec3 size = vec3(${BOUNCE_GRID.join(", ")});
+  vec3 st = clamp((p - lo) / (hi - lo), .5 / size, 1. - .5 / size);
+  st.y = clamp(st.y * size.y - .5, 0., size.y - 1.001);
+  vec3 sides = vec3(0., 1., 2.) + 3. * (1. - step(0.,n));
+  vec3 indirect = mix(incoming(st, sides, n*n), incoming(st + vec3(0.,1.,0.), sides, n*n), fract(st.y));
+  // A single bounce, with a little more for the light that goes on bouncing round a dark walnut room.
+  return 1.4 * indirect * furnitureShade(p, n);
+}
+
+vec3 roomLight(vec3 p, vec3 n) {
+  return directLight(p, n, lampVisibility(p,n)) + fillLight(p, n);
+}
+
+// Corners gather less of the fill: low on the walls, along the ceiling's edge, and across the ceiling near the walls.
+float cornerShade(vec3 p, vec3 n) {
+  float plan = min(min(p.x - ${WALLS.back.toFixed(3)}, ${WALLS.front.toFixed(3)} - p.x), min(p.z - ${WALLS.shelves.toFixed(3)}, ${WALLS.curtains.toFixed(3)} - p.z));
+  if (p.x < ${CORNER.x.toFixed(3)} && p.z < ${CORNER.z.toFixed(3)}) plan = min(plan, ${CORNER.radius.toFixed(3)} - length(p.xz - vec2(${CORNER.x.toFixed(3)}, ${CORNER.z.toFixed(3)})));
+  float upright = 1. - abs(n.y);
+  float walls = mix(.45, 1., smoothstep(0., .55, p.y)) * mix(.62, 1., smoothstep(0., .45, ${CEILING.toFixed(3)} - p.y));
+  float ceiling = mix(.5, 1., smoothstep(0., .7, plan));
+  return mix(1., walls, upright) * mix(1., ceiling, step(.5, -n.y));
+}`

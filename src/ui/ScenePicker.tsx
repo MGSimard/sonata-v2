@@ -3,7 +3,7 @@ import { For } from "solid-js"
 import { SCENE_IDS, type SceneId } from "../graphics/protocol"
 import type { Sonata } from "../sonata"
 
-const names: Record<SceneId, string> = { horizon: "Infinite Horizon", winter: "Winter Clearing" }
+const names: Record<SceneId, string> = { horizon: "Infinite Horizon", winter: "Winter Clearing", "after-hours": "After Hours" }
 const scenes = SCENE_IDS.map(value => ({ value, label: names[value] }))
 
 export function ScenePicker(props: { sonata: Sonata }) {

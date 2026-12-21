@@ -33,3 +33,9 @@ The Sketchfab API's CC0 filter (`licenses=7c23a1ba438d4306920229c12afcb5f9`) ret
 **Built before it,** and since removed: `src/graphics/pines.ts`, rebuilt with `sonata-reference-modeling`. Its outline is traced from the props strip (constants `SPRUCE_FOOT`, `SPRUCE_TOP`, `ROOTS`, `TIPS` in reference pixels). Each bough is a bent card with a dome of snow above it, and both are textured only by noise in the shader. The owner judged it "not great": up close it reads as paddles and planks, every tree is the same tree, and there is no needle texture. The flat-view tools are in `assets/winter-clearing/trees/` (`flat.mjs`, `refmask.py`, `ref.png`, `mask.png`).
 
 **Open.** Bake a bough texture (needles plus painted snow) into an atlas, move to hull normals from a cone, bake occlusion into vertex colour, add two or three tree layouts, and use impostors for the outer ring.
+
+## 2. After Hours window (December 2026)
+
+The reference shows a small canopy silhouette through glass at night. The species is indistinct. Sonata already has the eight original Blender spruce models from the Winter Clearing study above, each photographed from eight angles in `public/winter/spruce-far-colour.webp` (3.34 MB). Only the alpha channel supplies the outline. No additional tree meshes or third-party assets are needed.
+
+The initial noise pattern stayed fixed to the wall. In the [window study](../scenes/scene-03/window.md), two stands at different depths move relative to one another as the camera orbits. The first pass left too much sky above the branches. Raising the near crown put the branches in the upper part of the gap from the opening camera. Compare [toward the lamp](../scenes/scene-03/baseline/comparisons/11-window-nook.png), [near the glass](../scenes/scene-03/baseline/comparisons/11-window-pane.png) and [the opposite angle](../scenes/scene-03/baseline/comparisons/11-window-across.png).

@@ -1,4 +1,5 @@
 import { hear, type Ears } from "./hearing"
+import { NightRain } from "./night-rain"
 import { bubble, openSpace, pink, rustle } from "./textures"
 import { WinterAir } from "./winter-air"
 
@@ -48,6 +49,7 @@ interface Sound { at: number; rate: number; gain: number; pan?: number; dark?: n
 
 export class Ambience {
   readonly winter: WinterAir
+  readonly rain: NightRain
   #context: BaseAudioContext
   #out: GainNode
   /** The player's own switch. */
@@ -98,6 +100,7 @@ export class Ambience {
 
     this.#pink = pink(context, 13)
     this.winter = new WinterAir(context, output, this.#pink)
+    this.rain = new NightRain(context, output)
     // Low bubbles swell into being; a drop's bubble rings at once, higher, and closes faster.
     this.#glug = bubble(context, { pitch: 340, decay: 0.055, rise: 0.16, attack: 0.016 })
     this.#drop = bubble(context, { pitch: 1000, decay: 0.03, rise: 0.12, attack: 0.0015 })
@@ -170,6 +173,7 @@ export class Ambience {
   /** Where the player's eye is now. */
   move(ears: Ears) {
     this.winter.ears = ears
+    this.rain.ears = ears
     this.#ears = ears
   }
 
@@ -186,7 +190,9 @@ export class Ambience {
 
   /** Schedules what comes next. Runs a few times a second. */
   update() {
-    this.winter.update(this.#context.currentTime - this.#lastNote < 2.5)
+    const playing = this.#context.currentTime - this.#lastNote < 2.5
+    this.winter.update(playing)
+    this.rain.update(playing)
     if (!this.#switch.on) return
     const now = this.#context.currentTime, until = now + AHEAD
     const { y } = this.#ears

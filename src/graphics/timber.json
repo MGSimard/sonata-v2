@@ -1,0 +1,5 @@
+{
+  "walls": { "front": 4.3, "back": -3.2, "curtains": 2.5, "shelves": -3.1 },
+  "shelfRadius": 2.2,
+  "floorRows": 36, "ceilingRows": 16
+}

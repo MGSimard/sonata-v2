@@ -3,6 +3,7 @@ import { For } from "solid-js"
 type Link = { label: string; href?: string }
 
 const CREDITS: { name: Link; by: Link; licences: Link[]; note: string }[] = [
+  { name: { label: "After Hours rain and thunder", href: "/after-hours/CREDITS.txt" }, by: { label: "Recordings by Mjeno, unfa, richwise and ESKVY" }, licences: [{ label: "CC0 1.0", href: "https://creativecommons.org/publicdomain/zero/1.0/" }], note: "Edited, equalised and positioned at the window for Sonata." },
   { name: { label: "Grand and Mellow sounds" }, by: { label: "Accurate-Salamander and Noct-Salamander 6.3 by Chisato Yamauchi, based on the Salamander Grand Piano by Alexander Holm" }, licences: [{ label: "CC BY 4.0", href: "https://creativecommons.org/licenses/by/4.0/" }, { label: "CC BY 3.0", href: "https://creativecommons.org/licenses/by/3.0/" }], note: "Shortened, converted and levelled for Sonata." },
   { name: { label: "Bright sound" }, by: { label: "Steinway B from the Versilian Community Sample Library", href: "https://github.com/sgossner/VCSL" }, licences: [{ label: "CC0 1.0", href: "https://creativecommons.org/publicdomain/zero/1.0/" }], note: "Shortened, converted, levelled and retuned for Sonata." },
   { name: { label: "Felt sound" }, by: { label: "Fuchs & Möhr Felt Piano by Tom Guder", href: "https://www.polyphone.io/en/soundfonts/pianos/683-fuchs-mohr-felt-piano" }, licences: [{ label: "Public domain" }], note: "Shortened, converted, levelled and retuned for Sonata." },
