@@ -157,6 +157,18 @@ export const COVE: [Plan, Plan][] = (() => {
 })()
 export const COVE_HEIGHT = CEILING - .07
 
+/** Each straight piece of the cove: unit direction, length, the wall it faces, where its light aims
+ * (down and .35 of the way toward the wall) and its direction for averaging, which never cancels. */
+const COVE_STRIPS = COVE.map(([[x0, z0], [x1, z1]]) => {
+  // From the ends as the shader writes them, to four places.
+  const [ax, az, bx, bz] = [x0, z0, x1, z1].map(v => +v.toFixed(4)) as [number, number, number, number]
+  const length = Math.hypot(bx - ax, bz - az), u = [(bx - ax) / length, 0, (bz - az) / length]
+  const wall = [u[2]!, 0, -u[0]!]
+  const aim = [wall[0]! * .35, -1, wall[2]! * .35], k = Math.hypot(aim[0]!, aim[1]!, aim[2]!)
+  const sign = Math.sign(u[0]! - u[2]!)
+  return { u, length, wall, aim: aim.map(v => v / k), dir: u.map(v => v * sign) }
+})
+
 /** Just below the rim at the keyboard end. From here the opening view can see both hands and the keys. */
 export const PIVOT = [0, .94, -.35] as const
 /** How near the camera may come to the walls, the ceiling and what stands against the walls. */
@@ -255,6 +267,7 @@ export function lowest(x: number, z: number) {
 }
 
 const linear = (hex: string) => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2)
+const fine = (c: readonly number[]) => `vec3(${c.map(v => v.toFixed(6)).join(",")})`
 const vec3 = (c: readonly number[]) => `vec3(${c.map(v => v.toFixed(4)).join(",")})`
 const scaled = (hex: string, k: number) => linear(hex).map(v => v * k)
 
@@ -339,7 +352,13 @@ uniform highp sampler2D bounce, morningBounce;
 uniform int shadowSteps, shadowRays, coveCount, shadeTaps, lampSearch, lampTaps;
 const int COVES = ${COVE.length};
 const vec3 COVE_A[COVES] = vec3[](${COVE.map(([[x, z]]) => vec3([x, COVE_HEIGHT, z])).join(",")});
-const vec3 COVE_B[COVES] = vec3[](${COVE.map(([, [x, z]]) => vec3([x, COVE_HEIGHT, z])).join(",")});
+// Each strip's direction and length, the wall it faces, the way the slot aims, and its direction for
+// averaging (every run turns between +x and -z, so the sign keeps them from cancelling).
+const vec3 COVE_U[COVES] = vec3[](${COVE_STRIPS.map(s => fine(s.u)).join(",")});
+const float COVE_LEN[COVES] = float[](${COVE_STRIPS.map(s => s.length.toFixed(5)).join(",")});
+const vec3 COVE_WALL[COVES] = vec3[](${COVE_STRIPS.map(s => fine(s.wall)).join(",")});
+const vec3 COVE_AIM[COVES] = vec3[](${COVE_STRIPS.map(s => fine(s.aim)).join(",")});
+const vec3 COVE_DIR[COVES] = vec3[](${COVE_STRIPS.map(s => fine(s.dir)).join(",")});
 // The run along the wall behind the opening view is dimmer: it is there for the lacquer to mirror.
 const float COVE_W[COVES] = float[](${COVE.map(([[ax], [bx]]) => (ax > WALLS.front - .2 && bx > WALLS.front - .2 ? ".35" : "1.")).join(",")});
 const vec3 SHELF_LIGHT = ${vec3(scaled("#ffcc98", .232))};
@@ -354,6 +373,8 @@ vec3 atmosphere(vec3 c, vec3 fromEye) {
 
 // The extended source softens the shadow as it moves away from the blocker.
 float lampVisibility(vec3 p, vec3 n) {
+  // Every use of the lamp's light scales with BULB, which is dark at sunrise.
+  if (uElectric <= 0.) return 1.;
   vec3 delta = p - LAMP;
   float dist = length(delta);
   if (dist < .19) return 1.;
@@ -405,21 +426,6 @@ vec3 lampLight(vec3 p, vec3 n, float visibility) {
   return BULB * transmission(-l.y) * visibility * cosine / (r2 + .02);
 }
 
-// One straight piece of a strip of light on a surface at p facing n, sent down and toward its wall, in closed form.
-float coveLine(vec3 p, vec3 n, vec3 a, vec3 b, float toWall) {
-  vec3 u = b - a;
-  float len = length(u);
-  u /= len;
-  vec3 d = a - p;
-  float along = dot(d, u), c = dot(d, d), h = max(c - along * along, 1e-4);
-  float r0 = sqrt(max(c, .0001)), r1 = sqrt(max(len * len + 2. * along * len + c, .0001));
-  float e = (dot(n, d) * ((len + along) / r1 - along / r0) - dot(n, u) * ((along * len + c) / r1 - c / r0)) / h;
-  // The slot faces down and a little toward its wall, judged from its nearest point.
-  vec3 q = a + u * clamp(-along, 0., len), wall = normalize(vec3(u.z, 0., -u.x));
-  float aim = max(dot(normalize(p - q), normalize(vec3(0., -1., 0.) + wall * toWall)), 0.);
-  float spill = 1. - smoothstep(.18, 1.45, max(dot(q - p, wall), 0.));
-  return max(e, 0.) * aim * sqrt(aim) * mix(.18, 1., spill);
-}
 
 // The furniture against the walls as plain solids, a centimetre inside the real pieces. They shade the
 // cove's wash and the light bounced round the room. The lamp's own shadows come from its depth map.
@@ -497,35 +503,40 @@ float furnitureShade(vec3 p, vec3 n) {
   return clamp(1. - .36 * hidden, .12, 1.);
 }
 
-// The washed wall sends some of the cove's light back up across the ceiling, brightest just over the slot.
-float coveHalo(vec3 p, vec3 n, vec3 a, vec3 b) {
-  vec3 u = b - a;
-  vec3 q = a + u * clamp(dot(p - a, u) / dot(u, u), 0., 1.);
-  return max(-n.y, 0.) * exp(-length(p - q) * 2.2);
-}
 
 vec3 coveLight(vec3 p, vec3 n) {
   float sum = 0., lines = 0.;
   vec3 centre = vec3(0.), along = vec3(0.);
   for (int i = 0; i < coveCount; i++) {
-    float line = COVE_W[i] * coveLine(p, n, COVE_A[i], COVE_B[i], .35);
-    sum += line + .5 * COVE_W[i] * coveHalo(p, n, COVE_A[i], COVE_B[i]);
-    vec3 u = COVE_B[i] - COVE_A[i];
+    // One straight piece of the strip, sent down and toward its wall, in closed form.
+    vec3 a = COVE_A[i], u = COVE_U[i], d = a - p;
+    float len = COVE_LEN[i], t = dot(d, u), c = dot(d, d), h = max(c - t * t, 1e-4);
+    float r0 = sqrt(max(c, .0001)), r1 = sqrt(max(len * len + 2. * t * len + c, .0001));
+    float e = (dot(n, d) * ((len + t) / r1 - t / r0) - dot(n, u) * ((t * len + c) / r1 - c / r0)) / h;
+    // The slot faces down and a little toward its wall, judged from its nearest point.
+    vec3 q = a + u * clamp(-t, 0., len), toSlot = q - p;
+    float far = length(toSlot);
+    float aim = max(dot(-toSlot / far, COVE_AIM[i]), 0.);
+    float spill = 1. - smoothstep(.18, 1.45, max(dot(toSlot, COVE_WALL[i]), 0.));
+    float line = COVE_W[i] * max(e, 0.) * aim * sqrt(aim) * mix(.18, 1., spill);
+    // The washed wall sends some of the light back up across the ceiling, brightest just over the slot.
+    sum += line + .5 * COVE_W[i] * max(-n.y, 0.) * exp(-far * 2.2);
     lines += line;
-    centre += line * (COVE_A[i] + u * clamp(dot(p - COVE_A[i], u) / dot(u, u), 0., 1.));
-    // Every run turns between +x and -z, so this keeps their directions from cancelling.
-    along += line * normalize(u) * sign(u.x - u.z);
+    centre += line * q;
+    along += line * COVE_DIR[i];
   }
   // The slot is long, so a piece of furniture under it casts a soft wedge rather than a column.
   // Look toward where the runs light p from, weighted by how much each gives, and to either side along them.
   if (lines > 1e-4 && furniture(p, 1.6) < 1.6) {
     vec3 from = p + n * .02, nearest = centre / lines;
     vec3 spread = .38 * (nearest.y - p.y) * normalize(along + vec3(1e-6, 0., 0.));
-    float light[5];
+    float shadow = 0.;
     for (int i = 0; i < shadowRays; i++) {
-      light[i] = furnitureShadow(from, nearest + float(i - 2) * spread);
+      vec3 to = nearest + float(i - 2) * spread;
+      float weight = i == 2 ? .28 : i == 1 || i == 3 ? .2 : .16;
+      shadow += weight * furnitureShadow(from, to);
     }
-    sum *= .28 * light[2] + .2 * (light[3] + light[1]) + .16 * (light[4] + light[0]);
+    sum *= shadow;
   }
   // The top few centimetres of wood catch the light bouncing off the slot.
   float top = exp(-max(${CEILING.toFixed(3)} - p.y, 0.) * 22.) * (1. - abs(n.y));
@@ -583,7 +594,8 @@ vec3 windowLight(vec3 p, vec3 n) {
 
 // Light straight from the lamp, the cove, the shelf strips and the window.
 vec3 directLight(vec3 p, vec3 n, float visibility) {
-  return lampLight(p, n, visibility) + uElectric * panelLight(p, n) + windowLight(p, n);
+  vec3 electric = uElectric > 0. ? uElectric * panelLight(p, n) : vec3(0.);
+  return lampLight(p, n, visibility) + electric + windowLight(p, n);
 }
 
 // Each horizontal slice occupies one row of the atlas. Interpolate between heights
