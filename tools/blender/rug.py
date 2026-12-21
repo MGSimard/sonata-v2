@@ -120,7 +120,7 @@ def build(clay=False):
     output.parent.mkdir(parents=True, exist_ok=True)
     if "FINISHED" not in bpy.ops.export_scene.gltf(
             filepath=str(output), export_format="GLB", use_active_scene=True, use_selection=True,
-            export_yup=True, export_normals=True, export_texcoords=True, export_image_format="AUTO",
+            export_yup=True, export_normals=True, export_texcoords=True, export_image_format="WEBP", export_image_quality=90,
             export_cameras=False, export_lights=False, check_existing=False):
         raise RuntimeError("Rug export failed")
     if "FINISHED" not in bpy.ops.wm.save_as_mainfile(filepath=str(path), check_existing=False):

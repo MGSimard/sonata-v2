@@ -218,7 +218,7 @@ def build(clay=False):
         if "FINISHED" not in bpy.ops.export_scene.gltf(
                 filepath=str(output),export_format="GLB",use_active_scene=True,
                 use_selection=True,export_apply=True,export_yup=True,export_normals=True,export_extras=True,
-                export_lights=False,export_cameras=False,check_existing=False):
+                export_image_format="WEBP",export_image_quality=90,export_lights=False,export_cameras=False,check_existing=False):
             raise RuntimeError("Decor export failed")
         (ROOT / "src/graphics/decor.json").write_text(json.dumps(layout,indent=2)+"\n",encoding="utf8")
     if "FINISHED" not in bpy.ops.wm.save_as_mainfile(filepath=str(path),check_existing=False):

@@ -23,6 +23,7 @@ See the [README](README.md) for how to use and extend this list.
 
 ## glTF and GPU
 
+- [gltfpack](https://github.com/zeux/meshoptimizer/tree/master/gltf) · MIT · meshopt compression and quantization for GLB files. Sonata depends on its Node build, which cannot write WebP, so the Blender generators export WebP textures themselves.
 - [glTF-Transform](https://gltf-transform.dev/) · MIT · CLI and JS toolkit to compress and optimise GLB files. Sonata already depends on `meshoptimizer`.
 - [RenderDoc](https://renderdoc.org/) · MIT · GPU frame, draw-call and shader debugger.
 

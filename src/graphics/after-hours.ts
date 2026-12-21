@@ -4,6 +4,7 @@ import {
   ShaderMaterial, type Side, SRGBColorSpace, Texture, Vector3, WebGLCubeRenderTarget, WebGLRenderer, WebGLRenderTarget,
 } from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
 import type { Moment } from "../audio/ambience"
 import { addAtmosphere, type FigureLook } from "./atmosphere"
 import { bouncedLight, castInSunlight, roomShadows, sunDust } from "./after-hours-light"
@@ -296,7 +297,7 @@ function lengthsAlong(path: readonly Plan[]) {
 
 /** Keep the Blender materials' maps and apply the same lights and reflections as the piano. */
 async function furniture(file: string, at: Plan, material: (source: MeshStandardMaterial) => ShaderMaterial) {
-  const { scene } = await new GLTFLoader().loadAsync(`/after-hours/${file}.glb`)
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/after-hours/${file}.glb`)
   const finishes = new Map<MeshStandardMaterial, ShaderMaterial>()
   scene.traverse(part => {
     if (!(part instanceof Mesh) || !(part.material instanceof MeshStandardMaterial)) return

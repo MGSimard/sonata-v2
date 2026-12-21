@@ -180,7 +180,7 @@ def build(clay=False):
     if "FINISHED" not in bpy.ops.export_scene.gltf(
             filepath=str(output), export_format="GLB", use_active_scene=True, use_selection=True,
             export_yup=True, export_normals=True, export_texcoords=True, export_vertex_color="ACTIVE",
-            export_image_format="AUTO", export_extras=True, export_cameras=False, export_lights=False,
+            export_image_format="WEBP", export_image_quality=90, export_extras=True, export_cameras=False, export_lights=False,
             check_existing=False):
         raise RuntimeError("Timber export failed")
     if "FINISHED" not in bpy.ops.wm.save_as_mainfile(filepath=str(path), check_existing=False):
