@@ -632,7 +632,7 @@ const vec3 SKYLIGHT = vec3(.006,.0045,.0035), KEYTOP = vec3(.035,.03,.026);
 const vec3 EDGELIGHT = vec3(0.), LIVELY = vec3(.10,.06,.025);
 uniform vec3 uBeamTint;
 // Light pools at the back of the key and falls off towards the player's fingers.
-#define HELD (c + toLight(uBeamTint) * (.033 + .50 * exp(-26. * abs(world.z - .043))))
+#define HELD (c + toLight(uBeamTint) * (.085 + .95 * exp(-17. * abs(world.z - .040))))
 #define STRING_IMAGE
 uniform sampler2D strings, morningStrings;
 vec3 stringReflection(vec2 hit, vec3 beyond) {
@@ -906,8 +906,8 @@ export class AfterHoursView implements SceneView {
     })
   }
 
-  press(id: number, _place: number, time: number) {
-    this.#music.press(id, time)
+  press(id: number, place: number, time: number) {
+    this.#music.press(id, place, time)
   }
 
   release(id: number, time: number) {
@@ -929,7 +929,6 @@ export class AfterHoursView implements SceneView {
   draw(time: number, energy: number, eye: Point, target: Point, playing: number | null) {
     if (this.#firstPerson !== (playing === null)) {
       this.#firstPerson = playing === null
-      this.#music.seated.value = this.#firstPerson
       fitLens(this.#camera, this.#aspect, this.#visible, this.#firstPerson)
     }
     const elapsed = Math.max(0, time - this.#shared.uTime.value)
@@ -946,6 +945,7 @@ export class AfterHoursView implements SceneView {
     this.#character.visible = playing !== null
     if (playing !== null) this.#animate?.(time, playing)
     this.#camera.position.set(...eye)
+    this.#music.resize(height)
     this.#camera.lookAt(...target)
     // The eye closes faster than it reopens. The narrow window occupies more
     // of the field of view close to the curtains than across the room.

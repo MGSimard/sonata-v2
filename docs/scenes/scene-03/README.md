@@ -99,11 +99,19 @@ The owner chose to leave the plaster behind the player as the lamp lights it. Th
 
 The piano now plays through a [simulated room](sound.md) with short echoes off the walnut and plaster, the lid turning the treble toward the door wall, and about half a second of ringing. The owner chose the realistic balance. Directional rain and distant thunder are [ready for listening](sound.md#weather-at-the-window).
 
-## Note visuals · first pass
+## Note visuals · Rousseau pass · approved
 
-The owner chose the shafts of [07 · Light through blinds](baseline/comparisons/22-07-light-through-blinds.png) throughout, with the cool silver blue of [03 · Moonlit rain](baseline/comparisons/22-03-moonlit-rain.png) at night and 07's gold during awakening. Dust drifts inside each Stem. Holding the key lengthens the light. Lifting the finger frees it, even with the pedal down.
+The owner asked for notes closer to Rousseau's piano videos. The first pass's shafts were too short and too soft. They faded evenly along their whole length, and too early. Compare the frames the owner chose, from the [white](baseline/comparisons/26-rousseau-white.png), [gold bands](baseline/comparisons/26-rousseau-gold-bands.png), [blue glass](baseline/comparisons/26-rousseau-glass.png), [moon](baseline/comparisons/26-rousseau-moon.png) and [amber](baseline/comparisons/26-rousseau-amber.png) videos, with this pass at [night](baseline/comparisons/26-compare-night.png) and [sunrise](baseline/comparisons/26-compare-dawn.png).
 
-Compare the same phrase at [night](baseline/comparisons/23-night.png) and [sunrise](baseline/comparisons/23-gold.png). Check [adjacent keys](baseline/comparisons/23-close.png) and [release](baseline/comparisons/23-released.png). From the bench the shafts stay parallel, just clear of the rail above the keys.
+- **Shape.** Each Stem is a solid rounded bar no wider than its key, with a bright rim and a halo. It is fixed in the room and traced per pixel, so it keeps its shape from any view. The owner rejected bars that turned to face the camera, and any lean that depended on where the camera looked.
+- **Where it starts.** The foot sits at the far end of the key, 4 cm in front of the red felt, clear of the lip above the keys.
+- **Timing.** It rises at 22 cm a second. While the key is down the foot stays on it, so the length shows how long the key was held. A tap still leaves a short block. Lifting the finger frees the whole bar, even with the pedal down. It climbs unchanged and breaks up from the top between 0.95 m and 1.45 m above the keys.
+- **Strike.** A white-hot flare with a short glint along the keys marks where the note leaves the key, strongest at the strike. Sparks fly off as the key lands, then rise from the held key in a curling wisp.
+- **The key.** The pressed key lights up from its far end. The owner wanted this kept to the key itself, with little spread to its neighbours, because a pressed key sits lower than them. Compare [before and after at night](baseline/comparisons/27-keys-night.png) and [at sunrise](baseline/comparisons/27-keys-dawn.png).
+- **Kept from the first pass.** Silver blue at night, gold during awakening. Both are solid. The owner tried faint vertical bands at sunrise, after the gold video, and removed them.
+- **Not adopted.** The owner kept the width within the keys. Smoke wisps and denser sparks were left for later.
+
+Check the views [along the keys](baseline/comparisons/28-night-raking.png), [from the bench](baseline/comparisons/28-night-bench.png) and [at sunrise](baseline/comparisons/28-dawn-bench.png). These were shot before the foot moved to the far end.
 
 ## Awakening · first pass
 
