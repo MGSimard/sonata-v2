@@ -16,6 +16,10 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents
 
 Check `docs/resources/` before searching for an asset, a reference, a tool or documentation. Record each source you use or judge there.
 
+## Bloat
+
+Judge every byte, dependency and frame cost on its own merits. Small bloat compounds, so a cost needs its own justification, however large the necessary assets beside it are.
+
 ## Scenes
 
 Load the `sonata-scene` skill when starting a Scene or continuing work on one.
