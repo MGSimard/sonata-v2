@@ -106,6 +106,9 @@ def build(clay=False):
         nodes = mat.node_tree.nodes
         tex = nodes.new("ShaderNodeTexImage")
         tex.image = bpy.data.images.load(str(WORK / "Madder.jpg"))
+        # 2048 px along the rug is as fine as the room shows it.
+        width, depth = tex.image.size
+        tex.image.scale(round(width * 2048 / max(width, depth)), round(depth * 2048 / max(width, depth)))
         tex.image.pack()
         nodes.active = tex
         shader = nodes.get("Principled BSDF")
