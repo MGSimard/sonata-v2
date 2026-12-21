@@ -47,7 +47,7 @@ Microphones 12 cm above the strings hear almost none of the room, and the string
 
 ## What this means for room.ts
 
-The owner chose the realistic room. `room.ts` now follows the recommendations below at the full 0 dB balance; see [Scene 03 · Sound](../scenes/scene-03/sound.md).
+The owner chose the realistic room. `room.ts` now follows the recommendations below at the full 0 dB balance; see [After Hours · Sound](../scenes/after-hours/sound.md).
 
 The ring times below come from the table, with the room's surface areas, the 12.7 m² rug from `src/graphics/rug.json`, and Sabine's formula. The curtains were taken as 6.5 m² of velour. The rest of the walls were split between plaster, slats, glass and records as the plan suggests.
 

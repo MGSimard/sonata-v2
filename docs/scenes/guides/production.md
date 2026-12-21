@@ -20,4 +20,6 @@ After design approval, run the [project checks](../../../README.md#running-it) t
 
 Use a small development view when it lets the owner compare the same camera, lighting or passage without rebuilding the setup. Reuse the runtime materials and assets where the decision depends on them. Label stand-ins. Keep reusable studies available and retire temporary controls once the decision is settled.
 
+When the layout of a large element is open, try two to four plain blockouts in the live room behind a runtime switch, and shoot each from the same fixed views before modelling any of them. After Hours settled its [record wall](../after-hours/README.md#the-wall-layout) this way; the owner chose by combining two options. After an edit, Vite can serve a module under a second URL, so a page that inspects the room should set the option before the room loads.
+
 After approval, compare the shipped Scene with the study. Winter's approved spruces appeared in the study while the built app still drew the earlier trees. [The integration fix](https://github.com/MGSimard/sonata-v2/commit/b59340a) brought the same family into the app.

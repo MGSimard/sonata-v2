@@ -4,7 +4,7 @@ import type { Ears } from "./hearing"
 import { EARS } from "./room"
 
 // Rain on the window behind the bench, and now and then thunder far away. Both are recordings, shaped and set by
-// measuring the hotel and cabin references. The raw rain was recorded at an open window. See docs/scenes/scene-03/sound.md.
+// measuring the hotel and cabin references. The raw rain was recorded at an open window. See docs/scenes/after-hours/sound.md.
 // The rain comes from the glass. Each of its two channels plays from its own side of the pane through a head-related
 // panner, and the listener follows the camera, so the window stays where it is as the player turns. The room rings
 // with it. Like every Scene sound, it holds no pitch of its own and gives way while the piano plays.

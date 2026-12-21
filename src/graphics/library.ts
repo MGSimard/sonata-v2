@@ -1,4 +1,4 @@
-// Books in an open walnut grid round the corner of the record wall (docs/scenes/scene-03/README.md, Record wall layout).
+// Books in an open walnut grid round the corner of the record wall (docs/scenes/after-hours/record-wall.md#library).
 // Built in unrolled wall coordinates, like the record wall beside it, and cut into the same walnut.
 import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, type Material, Matrix4, Mesh, Quaternion, Vector3 } from "three"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"

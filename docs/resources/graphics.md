@@ -54,6 +54,6 @@ The `sonata-foliage` skill sets the order for sourcing vegetation and how to jud
 
 - [80.lv](https://80.lv/) · breakdowns of real-time environments. The snow and foliage articles used so far are summarised in `docs/research/foliage-entries.md`.
 - Botanical archives and snow science for the spruce (Yale Nature Walk, Archivio Flora VdA, Plantarium, NSIDC) are linked in `docs/research/winter-clearing-spruce.md`.
-- Product pages make good material references: rugs, velvet, limewash and slatwall for After Hours are linked from each object's page in `docs/scenes/scene-03/`.
+- Product pages make good material references: rugs, velvet, limewash and slatwall for After Hours are linked from each object's page in `docs/scenes/after-hours/`.
 - [The Level Design Book](https://book.leveldesignbook.com/) · free · 3D level design and blockouts.
 - [Red Blob Games](https://www.redblobgames.com/) · free · interactive guides to pathfinding, hex grids and procedural generation.

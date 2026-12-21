@@ -26,8 +26,8 @@ import { library } from "./library"
 import type { SceneSpec } from "./scene"
 import { fitLens, type Point, type SceneView } from "./view"
 
-// A blockout of the listening room: plain masses with representative finishes, lit only by the lamp, the cove, the
-// shelf strips and a little night. The piano and the player are Sonata's own.
+// The listening room, lit only by the lamp, the cove, the shelf strips and the window: a little night, or the sun
+// during awakening. The piano and the player are Sonata's own.
 
 /** Where the contact shadows are mapped on the floor, in x and z, and how many map texels make a metre. */
 const CONTACT = { x: WALLS.back - .2, z: WALLS.shelves - .2, width: WALLS.front - WALLS.back + .4, depth: WALLS.curtains - WALLS.shelves + .4, perMetre: 64 }

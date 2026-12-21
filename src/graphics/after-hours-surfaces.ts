@@ -1,5 +1,5 @@
 // What the listening room's surfaces are made of, drawn in the room's shader: walnut boards and planks, a Persian rug,
-// plaster, velvet, leather, brass and records. Representative finishes for the blockout, not final art.
+// plaster, velvet, leather, brass, books and records.
 // Each surface picks its finish with a define, FINISH_ and its name in capitals.
 import { CEILING, CONSOLE, DECK, FRAME, NICHE, PRINT_AT, RUG, STACKS, TEA_TABLE, WALLS } from "./after-hours-place"
 import { BOOK_SETBACK } from "./library"

@@ -1,5 +1,4 @@
-// Where things stand in the listening room, After Hours, and the light they share. A blockout after
-// Variant C · The Listening Room (docs/scenes/scene-03): every size here is provisional.
+// Where things stand in the listening room, After Hours, and the light they share (docs/scenes/after-hours).
 // The piano stands at the origin, its keys toward +z. The opening view looks in from +x, so the player's
 // side (+z) is on its left and the tail (-z) on its right.
 import seat from "./banquette.json"

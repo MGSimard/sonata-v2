@@ -26,7 +26,7 @@ Confirm a licence at its source before anything ships, because listings drift. S
 
 | Task | Look in |
 | --- | --- |
-| A Scene's brief, decisions and rejected ideas | `docs/scenes/winter-clearing.md`, `docs/scenes/infinite-horizon.md`, `docs/scenes/scene-03/README.md` (After Hours, with one page per object beside it) |
+| A Scene's brief, decisions and rejected ideas | `docs/scenes/winter-clearing.md`, `docs/scenes/infinite-horizon.md`, `docs/scenes/after-hours/README.md` (After Hours, with one page per object beside it) |
 | Reference sheets, image generation, clay layouts | `docs/scenes/guides/references.md` |
 | Concept sheets and downloaded source assets | `assets/<scene>/` |
 | Blender generators, capture commands, the live Blender Lab session | `tools/blender/README.md` |
@@ -45,7 +45,7 @@ Confirm a licence at its source before anything ships, because listings drift. S
 | Ambience, acoustic character, auditions | `docs/scenes/guides/audio.md` |
 | Room acoustics: real ring times, absorption coefficients, what the samples already contain | `docs/research/after-hours-acoustics.md` |
 | Winter Clearing recordings and their processing | `docs/scenes/winter-audio.md` |
-| After Hours room sound | `docs/scenes/scene-03/sound.md` |
+| After Hours room sound | `docs/scenes/after-hours/sound.md` |
 | Piano sample candidates, raw downloads, original READMEs | `assets/soundfonts/` (`candidates.json`, `raw/<set>/`). Processing: `tools/prepare-soundfonts.py` |
 
 ### Interface
