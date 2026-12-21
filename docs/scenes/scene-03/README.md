@@ -10,7 +10,7 @@
 
 **The orbit circles the keyboard end.** After Hours uses Sonata's usual 50° lens. The second blockout landed within about 10 px of the keyframe across its 929 px width, against about 50 px with the shared orbit, which always aims 0.8 m into the case. The keyframe itself suggests a 31° lens from 4.5 m away, which would put the camera behind the room's front wall.
 
-**Before optimization, revisit the wall and shelving.** The owner wants to keep the curved glass cabinet, walnut divider and open record shelves for now. At the end of the design pass, try different layouts for this wall with the rest of the room in place. Compare them from the same opening, bench and third-person views and choose a layout with the owner before optimizing.
+**The wall layout is chosen: a book grid in the corner, today's units moved right.** The owner compared five blockouts in the live room from the same opening, bench and third-person views, then chose the corner grid. See [Record wall layout](#record-wall-layout--done).
 
 ## Reading Variant C
 
@@ -49,9 +49,31 @@ Judge whether the linen holds its shape in the [opening view](baseline/compariso
 
 The [headphones and jacket](headphones.md) rest beside the lamp. Compare the [clear table](baseline/comparisons/05-lamp-table-top.png) with the [same view after dressing](baseline/comparisons/06-headphones-top.png) and the [opening view](baseline/comparisons/06-headphones-opening.png). The owner spotted an odd angle where the band joined the rails. Compare the [first joint](baseline/comparisons/06-headphones-before.png) with the [aligned joint](baseline/comparisons/06-headphones-aligned.png).
 
-## Recessed record wall · kept for now
+## Record wall layout · done
 
-The left bay now has three curved glass doors. A 32 cm walnut divider separates it from the open record shelves over a continuous counter. Compare [continuous shelves](baseline/comparisons/08-long-wide.png) with the [glass bay](baseline/comparisons/08-glass-wide.png) and the [third-person lighting study](baseline/comparisons/08-from-the-piano.md). The generated image is a source of ideas for the later review.
+The owner compared today's wall with three blockouts: [the first round](baseline/comparisons/27-wall-compare-opening.png), [over the lid](baseline/comparisons/27-wall-compare-bench-up.png) and [across the piano](baseline/comparisons/27-wall-compare-across.png).
+
+- A · records low in a knee-high recess, the walnut above dark.
+- B · open cubbies from floor to ceiling with three small downlights.
+- C · flush walnut doors around one lit alcove.
+
+The owner kept today's wall and wanted B's grid in the empty walnut to its right, but wondered how the grid would sit beside the rounded corner of the sleeve shelf. They suggested moving the glass bay and sleeve shelf right instead and putting the grid where they stand. Compare [today, the grid on the right and the grid in the corner](baseline/comparisons/28-wall-compare.png).
+
+The owner chose the grid in the corner and asked for books in it rather than record sleeves. Moving the units right lets the rounded corner end the run instead of sitting between two rectangles. Compare the [grid of books](baseline/comparisons/29-wall-books-compare.png) from [across the piano](baseline/comparisons/29-wall-books-across.png), [close up](baseline/comparisons/29-wall-books-elevation.png), [at the opening](baseline/comparisons/29-wall-books-opening.png) and [over the lid](baseline/comparisons/29-wall-books-bench-up.png).
+
+The owner then asked to move the glass bay and open shelves further right, with the right spread, occupancy and gaps. See the [whole run](baseline/comparisons/30-wall-spread-run.png) and [all the views](baseline/comparisons/30-wall-spread-compare.png).
+
+- The grid takes the corner's curve. The glass bay starts where the curve ends, and the open shelves follow it on the straight wall. The units move 3.11 m along the wall, so the glass doors are flat instead of curved.
+- Plain walnut margins of 0.41 m at both ends. Matching 0.32 m piers stand between the grid and the glass and between the glass and the shelves.
+- The grid shares the counter, both shelf lines and the head of the glass bay and open shelves. Below the counter, two rows suit books.
+- Fuller and emptier cubbies alternate. A partly filled cubby leaves a gap at one side, with the last books leaning into it and sometimes a pile lying flat. Two cubbies have a small downlight and the cove lights the rest.
+- The turntable stands about 3 m along the shelved wall, beside the opening camera and out of the opening view. The glass bay with its vessels and tape deck now shows right of the lid.
+
+The owner approved this layout in December 2026, and it is now the only wall. The rejected blockouts and the picker are gone. The [record wall notes](record-wall.md#library) describe the grid, the books and their light. Compare the built version from the [whole run](baseline/comparisons/31-library-run.png), [across the piano](baseline/comparisons/31-library-across.png), [close up](baseline/comparisons/31-library-elevation.png), [at the opening](baseline/comparisons/31-library-opening.png) and [over the lid](baseline/comparisons/31-library-bench-up.png).
+
+## Recessed record wall · kept, moved right
+
+These choices still hold, but the glass bay and open shelves now stand on the straight wall beside the books. See [Record wall layout](#record-wall-layout--done). Before the move, the left bay had three curved glass doors. A 32 cm walnut divider separates it from the open record shelves over a continuous counter. Compare [continuous shelves](baseline/comparisons/08-long-wide.png) with the [glass bay](baseline/comparisons/08-glass-wide.png) and the [third-person lighting study](baseline/comparisons/08-from-the-piano.md). The generated image is a source of ideas for the later review.
 
 The owner spotted that the straight shelf unit stood proud of the wall. In Variant C the walnut itself forms the opening, and the top turns down into the right jamb. Compare the [old opening](baseline/comparisons/06-headphones-opening.png) with the [new opening](baseline/comparisons/07-wall-opening.png). The [oblique view](baseline/comparisons/07-wall-oblique.png) shows the whole curve and the shelf ends disappearing into the wood. The [record wall notes](record-wall.md) cover the player, jackets and lighting.
 
@@ -87,7 +109,7 @@ With Vite on port 5173, run `node tools/blender/after-hours-shoot.mjs lacquer` t
 
 ## Interior details · furnished with plain walnut
 
-Keep the [furnished entrance](decor-study.md) with the stepped baseboard, slim cornice and plain walnut behind Whistler’s *Nocturne*. A small tea table sits at the far end of the banquette. Compare the [opening](baseline/comparisons/19-furnished-app.png), [view towards the door from the bench](baseline/comparisons/19-furnished-bench.webp) and [tea table](baseline/comparisons/19-furnished-tea.webp). The orbit accounts for both tables. The record wall still has its own layout review before optimization.
+Keep the [furnished entrance](decor-study.md) with the stepped baseboard, slim cornice and plain walnut behind Whistler’s *Nocturne*. A small tea table sits at the far end of the banquette. Compare the [opening](baseline/comparisons/19-furnished-app.png), [view towards the door from the bench](baseline/comparisons/19-furnished-bench.webp) and [tea table](baseline/comparisons/19-furnished-tea.webp). The orbit accounts for both tables.
 
 ## Light in the room · awaiting review
 
@@ -124,6 +146,8 @@ The curtain folds, furniture and instrument at rest shape the sunlight and the d
 ## Trial notes
 
 **First blockout, December 2026.** Simple masses round Sonata's piano and player, with the shared orbit opened as close to the keyframe as it allowed. The layout read in the keyframe's order from left to right: curtains and window slit, slats, lamp, plaster niche, piano side-on, cove, records, armchair. The lamp stands at the banquette's open end rather than in its curve, as the sheet's plan has it, because in the curve the opening view hid it behind the player. The shared orbit framed it about 50 px off, left the room behind the player and turned the room into a lit box when zoomed out. The owner kept the camera inside and moved the orbit's centre to the keyboard end. Fitting the keyframe's camera to a few measured landmarks before building predicted both the framing gap and its fix. Do that before the first comparison. Indoors, check the orbit's nearest distance against the walls on the plan. The comparisons stay local, beside the reference, in `baseline/comparisons/`: the `01-` images show this round and the `02-` images the second blockout.
+
+**Record wall layouts, December 2026.** Three throwaway blockouts went into the live room behind a picker, and all of them were shot from the same fixed views. The owner chose by combining two of them, which took one more round. Pick the layout in the live room before modelling any of it. Two traps cost time. After an edit, Vite can serve a module under a second URL, so an inspection page has to set the option before the room loads. Check the comparison folder for prefixes another session has just taken.
 
 Keep the latest choice and next comparison here. When a step changes the outcome or costs a round, record what was tried, what the owner saw or heard, and what to change in the workflow. Link the comparison when available. Keep room-specific choices here.
 

@@ -22,6 +22,7 @@ import { smooth } from "./palette"
 import { loadPiano, type PianoLook } from "./piano"
 import type { Quality } from "./protocol"
 import { displayJacket, recordWall } from "./record-wall"
+import { library } from "./library"
 import type { SceneSpec } from "./scene"
 import { fitLens, type Point, type SceneView } from "./view"
 
@@ -46,6 +47,11 @@ varying vec4 vTangent;
 // Location across the fold, a stable print number, and the cover on each side of an LP.
 varying vec3 vSleeve;
 #endif
+#ifdef FINISH_BOOKS
+// Where on its box, a stable number for each book, and which side of the box.
+varying vec4 vBook;
+varying vec3 vFace;
+#endif
 void main() {
   mat4 m = modelMatrix;
   #ifdef USE_INSTANCING
@@ -67,6 +73,10 @@ void main() {
   #ifdef FINISH_RECORDS
   vSleeve = vec3(position.x, fract(dot(instanceMatrix[3].xyz, vec3(12.9898, 78.233, 37.719))), abs(normal.x));
   #endif
+  #ifdef FINISH_BOOKS
+  vBook = vec4(position, fract(dot(instanceMatrix[3].xyz, vec3(12.9898, 78.233, 37.719))));
+  vFace = normal;
+  #endif
   gl_Position = projectionMatrix * viewMatrix * w;
 }`
 
@@ -83,6 +93,10 @@ varying vec3 vTint;
 #endif
 #ifdef FINISH_RECORDS
 varying vec3 vSleeve;
+#endif
+#ifdef FINISH_BOOKS
+varying vec4 vBook;
+varying vec3 vFace;
 #endif
 ${ROOM}
 ${SURROUNDINGS}
@@ -113,7 +127,7 @@ void main() {
   float light = reflected.x + .21 * reflected.y;
   float band = smoothstep(.21, .50, light) * (1. - smoothstep(.5, .54, light));
   seen += uElectric * vec3(.128, .102, .077) * band * max(0., reflected.z);
-  float door = fract((vUv.x - ${NICHE.left}) * ${(DISPLAY.doors / (DISPLAY.end - NICHE.left)).toFixed(5)});
+  float door = fract((vUv.x - ${NICHE.left.toFixed(3)}) * ${(DISPLAY.doors / (DISPLAY.end - NICHE.left)).toFixed(5)});
   float bevel = exp(-abs(door - .017) * 152.) + .45 * exp(-abs(door - .981) * 172.);
   seen += vec3(.2, .133, .082) * bevel;
   gl_FragColor = vec4(toDisplay(seen * vec3(.92, 1., 1.04) + vec3(.004, .006, .007)), .325 + .47 * grazing);
@@ -181,6 +195,9 @@ void main() {
   #endif
   #ifdef SHELF_WOOD
   c = shelfFinish(c, s.n, eye);
+  #endif
+  #ifdef LIBRARY_WOOD
+  c = libraryFinish(c, s.n);
   #endif
   #ifdef FINISH_RECORDS
   float crest = smoothstep(.928, 1., vUv.y);
@@ -474,11 +491,16 @@ function listeningRoom() {
   const glass = finish("glass", inside)
   glass.transparent = true
   glass.depthWrite = false
+  const shadow = finish("dark")
   room.add(recordWall({
-    panel, shadow: finish("dark"), shelf, liner, glass, display: finish("display", inside),
+    panel, shadow, shelf, liner, glass, display: finish("display", inside),
     pilot: finish("glow", { glow: [.97, .417, .116], side: FrontSide }),
     records: finish("records", inside),
   }))
+  // Books round the corner, in walnut that darkens toward the back of each cubby.
+  const wood = finish("wood"), lining = finish("wood", { tone: "panel" })
+  wood.defines.LIBRARY_WOOD = lining.defines.LIBRARY_WOOD = ""
+  room.add(library({ panel, shadow, liner: lining, wood, books: finish("books", inside) }))
   // The cove's glowing slot along the top of the panelling, all the way round to the curtains.
   put(wall(panelled, CEILING - .012, CEILING, .004), finish("glow", { glow: GLOW.cove, side: FrontSide }))
 
@@ -918,6 +940,7 @@ export class AfterHoursView implements SceneView {
     this.#renderer.setSize(width, height, false)
     this.#glare.resize(width, height)
     this.#room?.resize(width, height)
+    this.#music.resize(height)
     this.#aspect = width / height
   }
 
@@ -945,7 +968,6 @@ export class AfterHoursView implements SceneView {
     this.#character.visible = playing !== null
     if (playing !== null) this.#animate?.(time, playing)
     this.#camera.position.set(...eye)
-    this.#music.resize(height)
     this.#camera.lookAt(...target)
     // The eye closes faster than it reopens. The narrow window occupies more
     // of the field of view close to the curtains than across the room.

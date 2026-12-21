@@ -20,29 +20,66 @@ export const WALLS = timber.walls
 export const CORNER = { x: WALLS.back + timber.shelfRadius, z: WALLS.shelves + timber.shelfRadius, radius: timber.shelfRadius } as const
 /** Where the panelled wood and its cove begin on the back wall. Toward the player from here, the wall is plaster. */
 export const PANEL_FROM = -.82
-/** Unroll the wall in metres. The coordinate follows x on the straight, then arc length around the bend.
- * The top of the recess runs level to the crown, then turns through a quarter ellipse to the right jamb. */
+/**
+ * The record wall, unrolled in metres. The coordinate follows x on the straight, then arc length around the bend.
+ * Books fill the corner's curve. The glass bay starts where the curve ends and the open shelves follow it on the
+ * straight wall. Their head runs level to the crown, then turns through a quarter ellipse to the right jamb.
+ */
 export const NICHE = {
-  left: -4.11, crown: -1.105, right: .78, spring: .79, top: 2.045,
+  left: -1, crown: 2.005, right: 3.89, spring: .79, top: 2.045,
   depth: .425, counter: .665, boards: [1.07, 1.533], thickness: .028, strip: .046,
 } as const
-export const DECK = [-.058, WALLS.shelves - .199] as const
-/** A walnut pier separates three glazed doors from the original opening. */
-export const GLAZED = true
-export const DISPLAY = { end: -1.91, pierEnd: -1.59, doors: 3 } as const
-const extension = [
-  [[-4.06, -3.56, -.125], [-3.33, -2.93, .082], [-2.87, -2.61, -.147], [-2.26, -1.75, .1]],
-  [[-3.91, -3.62, .148], [-3.59, -3.17, 0], [-3.14, -2.85, -.095], [-2.47, -2.05, .132], [-1.99, -1.64, 0]],
-  [[-4.04, -3.7, -.06], [-3.53, -3.1, .17], [-2.96, -2.47, -.16], [-2.07, -1.76, .18], [-1.73, -1.36, 0]],
+/** Where the turntable stands on the counter, in plan. */
+export const DECK = [3.052, WALLS.shelves - .199] as const
+/** Three glazed doors from the left of the opening to `end`, then a walnut pier to `pierEnd`. */
+export const DISPLAY = { end: 1.2, pierEnd: 1.52, doors: 3 } as const
+/** Where the tree gatefold stands on the middle shelf. */
+export const PRINT_AT = 2.83
+/** Groups of LPs along each shelf, from the counter up. The last number is the lean in radians. */
+export const STACKS = [
+  [[1.57, 1.96, -.09], [2.15, 2.59, -.16], [3.512, 3.84, .055]],
+  [[1.58, 1.92, .098], [1.96, 2.46, -.106], [3.145, 3.52, .144]],
+  [[1.79, 2.114, .17], [2.132, 2.528, 0], [2.554, 2.94, .048]],
 ] as const
-/** Groups of LPs along each shelf, in the same coordinates as the opening. The last number is the lean in radians. */
-export const ORIGINAL_STACKS = [
-  [[-1.54, -1.15, -.09], [-.96, -.52, -.16], [.402, .73, .055]],
-  [[-1.53, -1.19, .098], [-1.15, -.65, -.106], [.035, .41, .144]],
-  [[-1.32, -.996, .17], [-.978, -.582, 0], [-.556, -.17, .048]],
-] as const
-
-export const STACKS = ORIGINAL_STACKS.map((row, i) => GLAZED ? row : [...row, ...extension[i]!])
+/**
+ * Books in an open grid round the corner's curve. Its margin from the start of the panelling matches the one past
+ * the open shelves, and its pier before the glass matches the one after it. It keeps the counter, both shelf lines
+ * and the head of the record wall. Below the counter, two rows suit books. Two cubbies have a small downlight.
+ */
+export const LIBRARY = (() => {
+  const start = CORNER.x - CORNER.radius * Math.PI / 2
+  const from = start + (WALLS.front - NICHE.right), to = NICHE.left - (DISPLAY.pierEnd - DISPLAY.end)
+  const cells = Math.round((to - from) / .41), pitch = (to - from) / cells
+  const at = (i: number) => from + pitch * i
+  const boards = [.07, .37, NICHE.counter, NICHE.boards[0] + NICHE.thickness, NICHE.boards[1] + NICHE.thickness, NICHE.top]
+  /** Each lit cubby runs from u to u, floor to roof. */
+  const lit = ([[1, 3], [cells - 2, 2]] as const).map(([i, row]) => [at(i), at(i + 1), boards[row]!, boards[row + 1]!] as const)
+  return { from, to, cells, at, boards, lit, depth: NICHE.depth, thickness: NICHE.thickness, divider: .024 }
+})()
+/** A point on the wall in the room, from unrolled coordinates. Positive depth is behind the face. */
+export function wallPoint(u: number, y: number, d: number): [number, number, number] {
+  const a = Math.min(0, u - CORNER.x) / CORNER.radius
+  return [Math.max(u, CORNER.x) + Math.sin(a) * (CORNER.radius + d), y, CORNER.z - Math.cos(a) * (CORNER.radius + d)]
+}
+const box = (a: number, b: number, c: number, d: number) => `vec4(${[a, b, c, d].map(v => v.toFixed(3)).join(",")})`
+const puckAt = ([a, b, , roof]: readonly number[]) => vec3(wallPoint((a! + b!) / 2, roof! - LIBRARY.thickness - .012, .025))
+const libraryBox = box(LIBRARY.from, LIBRARY.to, LIBRARY.boards[0]! - LIBRARY.thickness, LIBRARY.boards.at(-1)!)
+const libraryGlsl = () => `
+bool inBox(vec2 q, vec4 b) { return q.x > b.x && q.x < b.y && q.y > b.z && q.y < b.w; }
+// A small downlight behind the front lip of a cubby, grazing down the spines.
+float puck(vec3 p, vec3 n, vec3 at) {
+  vec3 d = at - p;
+  float r2 = dot(d, d);
+  vec3 l = d * inversesqrt(r2);
+  return max(dot(n, l), 0.) * smoothstep(.15, .5, l.y) / (r2 + .02);
+}
+// Inside the book grid the cove reaches only the front of each cubby. Two cubbies have their own small light.
+vec3 libraryLight(vec3 p, vec3 n, vec3 cove, vec2 shelf) {
+  vec2 q = vec2(shelf.x, p.y);
+  vec3 c = cove * (1. - .94 * smoothstep(.0, .06, shelf.y));
+  ${LIBRARY.lit.map(cell => `if (inBox(q, ${box(...cell)})) c += 1.1 * SHELF_LIGHT * puck(p, n, ${puckAt(cell)});`).join("\n  ")}
+  return c;
+}`
 
 /** Points round the rounded corner, from the back wall to the shelved wall. */
 export function corner(from = 180, to = 270, steps = 80): Plan[] {
@@ -506,12 +543,18 @@ float panelRoof(float u) {
   float t = max(0., (u - ${NICHE.crown}) / ${(NICHE.right - NICHE.crown).toFixed(3)});
   return ${NICHE.spring} + ${(NICHE.top - NICHE.spring).toFixed(3)} * sqrt(max(0., 1. - t * t));
 }
+${libraryGlsl()}
 vec3 panelLight(vec3 p, vec3 n) {
   vec3 cove = coveLight(p, n);
+  // The book grid lies on the corner's curve.
+  if (p.z < BEND.y && p.x < BEND.x) {
+    vec2 shelf = panelPosition(p);
+    if (shelf.y > -.04 && inBox(vec2(shelf.x, p.y), ${libraryBox})) return libraryLight(p, n, cove, shelf);
+  }
   if (p.z > BEND.y || p.y < ${NICHE.counter - .001} || p.y > ${NICHE.top}) return cove;
   vec2 along = panelPosition(p);
   float u = along.x, depth = along.y;
-  if (u < ${NICHE.left} || u > ${NICHE.right} || depth < -.04) return cove;
+  if (u < ${NICHE.left.toFixed(3)} || u > ${NICHE.right.toFixed(3)} || depth < -.04) return cove;
   float roof = panelRoof(u);
   if (p.y > roof) return cove;
   float board = p.y < ${NICHE.boards[0]} ? ${NICHE.boards[0]} : p.y < ${NICHE.boards[1]} ? ${NICHE.boards[1]} : roof;

@@ -1,7 +1,8 @@
 // What the listening room's surfaces are made of, drawn in the room's shader: walnut boards and planks, a Persian rug,
 // plaster, velvet, leather, brass and records. Representative finishes for the blockout, not final art.
 // Each surface picks its finish with a define, FINISH_ and its name in capitals.
-import { CEILING, CONSOLE, DECK, FRAME, NICHE, RUG, STACKS, TEA_TABLE, WALLS } from "./after-hours-place"
+import { CEILING, CONSOLE, DECK, FRAME, NICHE, PRINT_AT, RUG, STACKS, TEA_TABLE, WALLS } from "./after-hours-place"
+import { BOOK_SETBACK } from "./library"
 import door from "./door.json"
 import phones from "./headphones.json"
 import table from "./lamp-table.json"
@@ -30,7 +31,7 @@ vec3 surroundings(vec3 from, vec3 ray, float blur) {
 /** The finishes, by the name a surface asks for. Glossy ones mirror the room; `glow` only shines. */
 export type Finish =
   | "floor" | "rug" | "panel" | "ceiling" | "plaster" | "dark" | "velvet" | "leather" | "brass" | "wood" | "records" | "metal"
-  | "shade" | "night" | "glow" | "bronze" | "walnut" | "headphones" | "jacket" | "deck" | "print" | "glass" | "display"
+  | "shade" | "night" | "glow" | "bronze" | "walnut" | "headphones" | "jacket" | "deck" | "print" | "glass" | "display" | "books"
 
 // Inverse of the Blender rotation around the tabletop normal, with coordinates in metres.
 function unturn(degrees: number) {
@@ -137,6 +138,17 @@ vec3 walnut(vec2 g) {
   return v * mix(vec3(.95, .97, 1.04), vec3(1.05, 1., .9), streaks);
 }
 
+#ifdef LIBRARY_WOOD
+// Inside the book grid the walnut darkens toward the back. The books stand from ${BOOK_SETBACK * 100} cm behind the face,
+// so a board is lit only along its front edge.
+vec3 libraryFinish(vec3 c, vec3 n) {
+  float depth = panelPosition(vWorld).y;
+  c *= 1. - smoothstep(.005, .2, depth) * mix(.55, .12, max(n.y, 0.));
+  if (n.y > .5) c *= 1. - .55 * smoothstep(${(BOOK_SETBACK - .006).toFixed(3)}, ${(BOOK_SETBACK + .02).toFixed(3)}, depth);
+  return c;
+}
+#endif
+
 #ifdef SHELF_WOOD
 vec3 shelfFinish(vec3 c, vec3 n, vec3 eye) {
   vec2 along = panelPosition(vWorld);
@@ -153,7 +165,7 @@ vec3 shelfFinish(vec3 c, vec3 n, vec3 eye) {
     c *= .095 + .905 * smoothstep(-.026, .043, max(gap.x, gap.y));
   }
   if (abs(y - ${(NICHE.boards[0] + NICHE.thickness).toFixed(3)}) < .005) {
-    c *= 1. - .77 * (1. - smoothstep(.147, .19, abs(u + .28))) * smoothstep(.027, .093, depth);
+    c *= 1. - .77 * (1. - smoothstep(.147, .19, abs(u - ${PRINT_AT}))) * smoothstep(.027, .093, depth);
   }
   // Gold bounce on the rolled shelf noses and the underside of the curved head.
   float nose = exp(-pow(abs(depth - .009) * 28., 2.));
@@ -183,6 +195,14 @@ uniform sampler2D uWool;
 #endif
 
 // The colour of a record's spine: mostly white, cream and black, some red, a few blue, ochre, grey and green.
+#ifdef FINISH_BOOKS
+// Bookcloth in dark, worn colours, and the paper of two kinds of dust jacket.
+vec3 bookCloth(float h) {
+  return h < .17 ? vec3(.36, .08, .07) : h < .3 ? vec3(.09, .18, .13) : h < .41 ? vec3(.09, .11, .2) : h < .52 ? vec3(.24, .14, .08)
+    : h < .6 ? vec3(.05, .045, .04) : h < .68 ? vec3(.47, .32, .14) : h < .76 ? vec3(.25, .25, .23) : h < .89 ? vec3(.66, .6, .49)
+    : vec3(.78, .75, .68);
+}
+#endif
 vec3 sleeve(float h) {
   return h < .26 ? vec3(.8, .76, .68) : h < .42 ? vec3(.64, .57, .46) : h < .58 ? vec3(.1, .09, .085) : h < .7 ? vec3(.58, .16, .12)
     : h < .78 ? vec3(.2, .27, .42) : h < .86 ? vec3(.66, .48, .22) : h < .93 ? vec3(.4, .38, .35) : vec3(.3, .4, .32);
@@ -676,5 +696,47 @@ void dress(inout Surface s) {
   s.albedo = toLight(mix(spine * 1.125, cover * .24, vSleeve.z));
   s.albedo *= (.57 + .52 * smoothstep(0., .074, vUv.y)) * (.71 + .55 * hash11(id * 57.));
   s.sheen = .18;
+#elif defined(FINISH_BOOKS)
+  // On the unit box, x runs across the spine, y up it and z from the fore-edge to the spine.
+  float id = vBook.w;
+  vec3 box = vBook.xyz;
+  float pick = hash11(id * 47.3);
+  bool jacketed = pick >= .76;
+  vec3 cloth = bookCloth(pick);
+  vec3 paper = vec3(.79, .75, .65) * (.9 + .1 * hash11(id * 7.9));
+  vec3 colour = cloth;
+  float gloss = jacketed ? .022 : .012, foil = 0.;
+  if (vFace.z > .5) {
+    // The spine. Foil rules at head and tail, a label or a band, and a column of title type.
+    float y = box.y, x = abs(box.x);
+    float rules = within(abs(y), .4, .41) + within(abs(y), .425, .432);
+    float titled = within(y, -.08, .3) * within(x, 0., .2);
+    float letters = smoothstep(.3, .75, hash11(floor(y * 70.) + id * 31.)) * resolved(y, 70.);
+    if (jacketed) {
+      colour = mix(cloth, bookCloth(hash11(id * 3.1) * .76), within(y, -.42, -.27));
+      colour = mix(colour, vec3(.09, .07, .06), titled * letters * .8);
+    } else {
+      float label = step(.55, hash11(id * 5.3)) * within(y, .16, .32) * within(x, 0., .4);
+      colour = mix(colour, mix(vec3(.12, .06, .04), paper, step(.8, hash11(id * 9.7))), label);
+      foil = max(rules * step(.3, hash11(id * 2.3)), titled * letters * (1. - label));
+    }
+    // The rounded back of the spine turns away at its edges.
+    colour *= 1. - .38 * smoothstep(.28, .5, x);
+  } else if (abs(vFace.y) > .5) {
+    // Head and tail: the page block inside the squares of the boards, a little dusty on top.
+    float pages = within(abs(box.x), 0., .42) * within(box.z, -.5, .46);
+    colour = mix(cloth * .8, paper * (vFace.y > 0. ? .82 : .7) * (.93 + .07 * noise(vec2(box.x * 40., id))), pages);
+  } else if (vFace.z < -.5) {
+    colour = paper * .62;
+  } else {
+    // The boards, mostly hidden against their neighbours.
+    colour = cloth * .45;
+  }
+  // Each book sits in the shadow of the shelf where it stands.
+  colour *= .62 + .38 * smoothstep(-.5, -.43, box.y);
+  s.albedo = toLight(mix(colour, vec3(.62, .45, .2), foil));
+  s.gloss = vec3(gloss) + foil * vec3(.5, .38, .18);
+  s.blur = mix(.6, .28, foil);
+  s.sheen = jacketed ? .04 : .12;
 #endif
 }`

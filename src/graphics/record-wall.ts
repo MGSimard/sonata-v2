@@ -1,7 +1,8 @@
 import {
   BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, type Material, Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3,
 } from "three"
-import { CEILING, CORNER, DISPLAY, GLAZED, NICHE, ORIGINAL_STACKS, STACKS, WALLS } from "./after-hours-place"
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
+import { CEILING, CORNER, DISPLAY, NICHE, PRINT_AT, STACKS, WALLS } from "./after-hours-place"
 import { cabinetContents } from "./listening-cabinet"
 import { seeded } from "./winter-place"
 
@@ -32,6 +33,8 @@ type Finishes = Record<"panel" | "shadow" | "shelf" | "liner" | "records" | "gla
 
 export function recordWall(material: Finishes) {
   const wall = new Group()
+  // Strips that share a finish are drawn as one mesh.
+  const strips = new Map<Material, BufferGeometry[]>()
   // Each pair of vertices spans the face of a board, its return, or a section of wall.
   function ribbon(surface: Material, samples: number[], section: (s: number) => [Point, Point]) {
     const vertices: number[] = [], uv: number[] = [], index: number[] = []
@@ -51,11 +54,11 @@ export function recordWall(material: Finishes) {
     if (surface === material.glass) {
       // The reflection must follow the true curve, including at the ends of each door.
       samples.forEach((u, i) => {
-        const a = (bend - u) / radius
+        const a = Math.max(0, bend - u) / radius
         for (const j of [0, 1]) geometry.getAttribute("normal").setXYZ(i * 2 + j, Math.sin(a), 0, Math.cos(a))
       })
     }
-    wall.add(new Mesh(geometry, surface))
+    strips.set(surface, [...strips.get(surface) ?? [], geometry])
   }
 
   // The head and right jamb are a single continuous cut. The curve is sampled by angle
@@ -63,9 +66,8 @@ export function recordWall(material: Finishes) {
   const profile: Point[] = span(left, crown).map(u => [u, top, 0])
   for (const a of steps(0, Math.PI / 2, 96).slice(1)) profile.push([crown + run * Math.sin(a), spring + rise * Math.cos(a), 0])
   const samples = profile.map((_, i) => i)
-  for (const range of [span(start, left), [right, WALLS.front]]) {
-    ribbon(material.panel, range, u => [[u, 0, 0], [u, CEILING, 0]])
-  }
+  // The library draws the walnut left of the glass, round its own grid.
+  ribbon(material.panel, [right, WALLS.front], u => [[u, 0, 0], [u, CEILING, 0]])
   ribbon(material.panel, samples, i => [profile[i]!, [profile[i]![0], CEILING, 0]])
   ribbon(material.liner, samples, i => {
     const [u, y] = profile[i]!
@@ -113,7 +115,8 @@ export function recordWall(material: Finishes) {
       ])
     }
   }
-  if (GLAZED) {
+  // Three glass doors on the straight wall, then a walnut pier before the open shelves.
+  {
     const { end, pierEnd, doors } = DISPLAY
     ribbon(material.panel, span(end, pierEnd), u => [[u, counter, 0], [u, top, 0]])
     for (const side of [end, pierEnd]) ribbon(material.liner, [counter, top], y => [[side, y, 0], [side, y, depth]])
@@ -125,10 +128,11 @@ export function recordWall(material: Finishes) {
     const contents = cabinetContents(material.display, material.pilot)
     for (const { mesh, u, y, d } of contents) {
       mesh.position.copy(position([u, y, d]))
-      mesh.rotation.y = (bend - u) / radius
+      mesh.rotation.y = Math.max(0, bend - u) / radius
       wall.add(mesh)
     }
   }
+  for (const [surface, parts] of strips) wall.add(new Mesh(mergeGeometries(parts), surface))
   wall.add(collection(material.records))
   return wall
 }
@@ -146,8 +150,8 @@ export function displayJacket(print: Material, card: Material) {
   back.rotation.x = tilt
   back.position.z = -Math.sin(tilt) * side - .004
   jacket.add(front, back)
-  jacket.rotation.y = .135
-  jacket.position.copy(position([-.28, boards[0] + thickness + Math.cos(tilt) * side / 2 + .00035, .09]))
+  jacket.rotation.y = .135 + Math.max(0, bend - PRINT_AT) / radius
+  jacket.position.copy(position([PRINT_AT, boards[0] + thickness + Math.cos(tilt) * side / 2 + .00035, .09]))
   return jacket
 }
 
@@ -171,14 +175,7 @@ function collection(material: Material) {
     }
   }
   const floors = [counter, ...boards.map(y => y + thickness)]
-  // Draw the original run first so the same LPs stay in place in both studies.
-  for (const extra of [false, true]) {
-    STACKS.forEach((row, i) => {
-      row.forEach(([a, b, lean], j) => {
-        if ((j >= ORIGINAL_STACKS[i]!.length) === extra) stack(floors[i]!, a, b, lean)
-      })
-    })
-  }
+  STACKS.forEach((row, i) => row.forEach(([a, b, lean]) => stack(floors[i]!, a, b, lean)))
   const records = new InstancedMesh(new BoxGeometry(), material, sleeves.length)
   sleeves.forEach((matrix, i) => records.setMatrixAt(i, matrix))
   return records

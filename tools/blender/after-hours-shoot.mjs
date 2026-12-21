@@ -74,11 +74,21 @@ const views = {
     ["left", [-1.49, 1.31, -.98], [-2.81, 1.31, -2.37]],
     ["room", [.87, 1.54, 1.46], [-1.67, 1.29, -2.26]],
   ],
+  // The record wall and the books in the corner. Bench views are seated, the rest third person.
+  library: [
+    ["opening", [2.9124, 1.1005, -.2136], [0, .94, -.35]],
+    ["bench", [0, 1.31, .55], [0, 1.31 + Math.sin(-.7), .55 - Math.cos(-.7)]],
+    ["bench-up", [0, 1.31, .55], [0, 1.31 + Math.sin(-.12), .55 - Math.cos(-.12)]],
+    ["across", [.87, 1.54, 1.46], [-1.67, 1.29, -2.26]],
+    ["elevation", [-.55, 1.25, -1.05], [-1.75, 1.1, -3.1]],
+    ["wall", [.35, 1.45, .35], [.75, 1.2, -3.1]],
+    ["run", [2.0, 1.75, 2.1], [.4, 1.2, -3.1]],
+  ],
   "record-wall": [
-    ["elevation", [.04, 1.23, -1.56], [-.41, 1.25, -3.18]],
-    ["oblique", [1.41, 1.25, -1.58], [-.47, 1.19, -3.13]],
-    ["deck", [.276, 1.018, -2.76], [-.058, .747, -3.286]],
-    ["print", [.09, 1.31, -2.66], [-.27, 1.237, -3.214]],
+    ["elevation", [3.15, 1.23, -1.56], [2.7, 1.25, -3.18]],
+    ["oblique", [1.3, 1.25, -1.58], [3.4, 1.19, -3.13]],
+    ["deck", [3.386, 1.018, -2.76], [3.052, .747, -3.286]],
+    ["print", [3.2, 1.31, -2.66], [2.84, 1.237, -3.214]],
   ],
   banquette: [
     ["across", [-.65, 1.12, .04], [-2.03, .53, 1.66]],
@@ -102,6 +112,8 @@ const views = {
 const asset = process.argv[2] ?? "banquette"
 if (!Object.hasOwn(views, asset)) throw new Error(`Choose one of ${Object.keys(views).join(", ")}`)
 const folder = process.argv[3] ?? `assets/after-hours/${asset}/room`
+// An optional prefix for the file names.
+const prefix = process.argv[4] ?? ""
 mkdirSync(folder, { recursive: true })
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist"] })
 try {
@@ -129,8 +141,9 @@ try {
     }
   })
   for (const [name, eye, target] of views[asset]) {
-    const url = await page.evaluate(([a, b, seated]) => window.shoot(a, b, seated), [eye, target, asset === "decor" && name === "bench"])
-    writeFileSync(join(folder, name + ".png"), Buffer.from(url.split(",")[1], "base64"))
+    const seated = name.startsWith("bench") && (asset === "decor" || asset === "library")
+    const url = await page.evaluate(([a, b, seated]) => window.shoot(a, b, seated), [eye, target, seated])
+    writeFileSync(join(folder, prefix + name + ".png"), Buffer.from(url.split(",")[1], "base64"))
   }
 } finally {
   await browser.close()
