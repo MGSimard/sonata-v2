@@ -6,9 +6,10 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import type { Moment } from "../audio/ambience"
 import { addAtmosphere, type FigureLook } from "./atmosphere"
-import { bouncedLight, lampDepth } from "./after-hours-light"
+import { bouncedLight, roomShadows, sunDust } from "./after-hours-light"
+import { AfterHoursMusic } from "./after-hours-music"
 import {
-  BANQUETTE, CASE, CEILING, CONSOLE, CORNER, corner, COVE, DECK, DISPLAY, GLOW, NICHE, NOOK, PANEL_FROM,
+  BANQUETTE, CASE, CEILING, CONSOLE, CORNER, corner, COVE, DAYLIGHT, DECK, DISPLAY, GLOW, NICHE, NOOK, PANEL_FROM,
   type Plan, ROOM, RUG, SLATS, SUN, TABLE, TEA_TABLE, WALLS, WINDOW,
 } from "./after-hours-place"
 import { type Finish, PHOTO, SURFACES, SURROUNDINGS } from "./after-hours-surfaces"
@@ -17,6 +18,7 @@ import doorPlan from "./door.json"
 import tablePlan from "./lamp-table.json"
 import { Glare, type GlareLook } from "./glare"
 import { seatedMannequin } from "./mannequin"
+import { smooth } from "./palette"
 import { loadPiano, type PianoLook } from "./piano"
 import type { Quality } from "./protocol"
 import { displayJacket, recordWall } from "./record-wall"
@@ -89,7 +91,7 @@ void main() {
   vec3 eye = normalize(vWorld - cameraPosition);
   #ifdef FINISH_NIGHT
   if (survey) discard;
-  gl_FragColor = vec4(toDisplay(throughWindow(eye)), 1.);
+  gl_FragColor = vec4(toDisplay(throughWindow(eye) + sunShaft(cameraPosition, vWorld - cameraPosition)), 1.);
   return;
   #endif
   #ifdef FINISH_GLASS
@@ -102,15 +104,15 @@ void main() {
   // The window slit and its curtains are finer than the room capture at this angle.
   vec3 windowRay = normalize(WINDOW - vWorld);
   float slit = length(normalize(windowRay.xz) - normalize(reflected.xz));
-  seen += vec3(.087, .122, .165) * exp(-slit * slit * 920.) * (1. - smoothstep(.12, .46, abs(reflected.y)));
+  seen += mix(vec3(.087, .122, .165), vec3(1.7, .92, .43), uDawn) * exp(-slit * slit * 920.) * (1. - smoothstep(.12, .46, abs(reflected.y)));
   float slot = exp(-pow(abs(reflected.y - .315) * 66., 2.));
-  seen += vec3(.17, .074, .026) * slot * smoothstep(-.21, .28, reflected.x);
+  seen += uElectric * vec3(.17, .074, .026) * slot * smoothstep(-.21, .28, reflected.x);
   float lamp = length(normalize(LAMP - vWorld) - reflected);
-  seen += vec3(1., .66, .34) * (.56 * exp(-lamp * lamp * 62.) + .054 * exp(-lamp * lamp * 4.));
+  seen += uElectric * vec3(1., .66, .34) * (.56 * exp(-lamp * lamp * 62.) + .054 * exp(-lamp * lamp * 4.));
   // A diffuse reflection of the bright plaster next to the lamp. Its edge follows the bend.
   float light = reflected.x + .21 * reflected.y;
   float band = smoothstep(.21, .50, light) * (1. - smoothstep(.5, .54, light));
-  seen += vec3(.128, .102, .077) * band * max(0., reflected.z);
+  seen += uElectric * vec3(.128, .102, .077) * band * max(0., reflected.z);
   float door = fract((vUv.x - ${NICHE.left}) * ${(DISPLAY.doors / (DISPLAY.end - NICHE.left)).toFixed(5)});
   float bevel = exp(-abs(door - .017) * 152.) + .45 * exp(-abs(door - .981) * 172.);
   seen += vec3(.2, .133, .082) * bevel;
@@ -147,14 +149,16 @@ void main() {
   reflectionNormal = normalize(vNormal);
   #endif
   c += mirrored * (surroundings(vWorld, reflect(eye, reflectionNormal), s.blur) + lampOpen * glint(vWorld, s.n, eye, s.blur));
-  #elif defined(DECOR_METAL) || defined(DECOR_GLAZE)
-  c += s.gloss * (surroundings(vWorld, reflect(eye, s.n), s.blur) + lampOpen * glint(vWorld, s.n, eye, s.blur));
+  #elif defined(FINISH_DARK)
+  if (uMetallic || uGlazed) {
+    c += s.gloss * (surroundings(vWorld, reflect(eye, s.n), s.blur) + lampOpen * glint(vWorld, s.n, eye, s.blur));
+  }
   #endif
   #ifdef FINISH_LEATHER
   c *= vTint;
   #endif
-  #if defined(FINISH_BRASS) || defined(FINISH_BRONZE)
-  c = turnedMetal(s, eye, facing);
+  #ifdef FINISH_BRASS
+  c = turnedMetal(s, eye, lampOpen);
   #endif
   #ifdef FINISH_JACKET
   c *= headphonesShadow(vWorld.xz);
@@ -172,8 +176,8 @@ void main() {
   c *= .4 + .6 * smoothstep(base, base + .058, vWorld.y);
   vec3 bounce = reflect(eye, s.n);
   float slot = exp(-pow(abs(bounce.y - .57) * 8., 2.));
-  c += vec3(1., .62, .28) * s.gloss * (slot + .31 * pow(max(bounce.y, 0.), 5.));
-  if (panelPosition(vWorld).y < 0.) c += vec3(.36,.21,.084) * vTint * (.55 + 1.3 * slot);
+  c += uElectric * vec3(1., .62, .28) * s.gloss * (slot + .31 * pow(max(bounce.y, 0.), 5.));
+  if (panelPosition(vWorld).y < 0.) c += uElectric * vec3(.36,.21,.084) * vTint * (.55 + 1.3 * slot);
   #endif
   #ifdef SHELF_WOOD
   c = shelfFinish(c, s.n, eye);
@@ -181,7 +185,7 @@ void main() {
   #ifdef FINISH_RECORDS
   float crest = smoothstep(.928, 1., vUv.y);
   float spine = (1. - vSleeve.z) * (1. - abs(s.n.y));
-  c += vec3(1., .57, .31) * spine * (s.albedo * .305 + vec3(.007 + .055 * crest));
+  c += uElectric * vec3(1., .57, .31) * spine * (s.albedo * .305 + vec3(.007 + .055 * crest));
   c *= vec3(.91, .84, .77) / (1. + .26 * c);
   #endif
   #ifdef FINISH_DECK
@@ -195,20 +199,21 @@ void main() {
   vec2 radial = vWorld.xz - vec2(${(DECK[0] - .047).toFixed(3)}, ${DECK[1].toFixed(3)});
   float rim = within(height, .1, .108) * within(length(radial), .15, .156);
   shine += rim * (.49 + 6. * pow(max(0., dot(normalize(radial), vec2(.55, .835))), 32.));
-  c += s.gloss * vec3(1., .69, .41) * shine;
+  c += uElectric * s.gloss * vec3(1., .69, .41) * shine;
   c *= .21 + .79 * smoothstep(0., .026, height);
   #endif
   #ifdef FINISH_SHADE
-  c = uGlow * texture(uFlax, vUv).rgb;
+  vec3 linen = texture(uFlax, vUv).rgb;
+  c = uElectric * uGlow * linen + uDawn * (.25 + .17 * linen) * (windowLight(vWorld, s.n) + fillLight(vWorld, s.n));
   #else
-  c = c * open + uGlow * s.glow;
+  c = c * open + uElectric * uGlow * s.glow;
   #endif
   float wrap = dot(uGlow, vec3(1.)) > 0. ? 1. : .2;
   #ifdef FINISH_BRASS
   // The fine brass inlay needs the same subpixel smoothing as the piano's hardware.
-  if (vWorld.y < ${tablePlan.height} + .001) wrap = -wrap;
+  if (!uBronze && vWorld.y < ${tablePlan.height} + .001) wrap = -wrap;
   #endif
-  gl_FragColor = vec4(toDisplay(c), wrap);
+  gl_FragColor = vec4(toDisplay(c + sunShaft(cameraPosition, vWorld - cameraPosition)), wrap);
 }`
 
 const display = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number]
@@ -230,10 +235,12 @@ function finish(kind: Finish, { tone, glow = [0, 0, 0], contact = false, side = 
   const color = tone ?? (kind in CLAY ? kind as keyof typeof CLAY : undefined)
   return new ShaderMaterial({
     vertexShader: VERTEX, fragmentShader: FRAGMENT, side,
-    defines: { [`FINISH_${kind.toUpperCase()}`]: "", ...(grain ? { GRAIN: grain } : {}) },
+    // Share the lighting program between finishes that differ only in their parameters.
+    defines: { [`FINISH_${kind === "bronze" ? "BRASS" : kind.toUpperCase()}`]: "", ...(grain ? { GRAIN: grain } : {}) },
     uniforms: {
       uColor: { value: new Vector3(...(color ? display(CLAY[color]) : [0, 0, 0])) }, uGlow: { value: new Vector3(...glow) },
       uShade: { value: contact ? 1 : 0 }, uContact: contactShadow, room: photograph,
+      uBronze: { value: kind === "bronze" }, uMetallic: { value: false }, uGlazed: { value: false },
     },
   })
 }
@@ -362,8 +369,8 @@ function decorFinish(source: MeshStandardMaterial) {
     : finish("dark")
   surface.uniforms.uColor!.value = source.color.clone().convertLinearToSRGB()
   if (wood) surface.defines.DECOR_WOOD = ""
-  else if (kind === "brass" || kind === "bronze") surface.defines.DECOR_METAL = ""
-  else if (["celadon", "ivory", "coffee", "black"].includes(kind)) surface.defines.DECOR_GLAZE = ""
+  else if (kind === "brass" || kind === "bronze") surface.uniforms.uMetallic!.value = true
+  else if (["celadon", "ivory", "coffee", "black"].includes(kind)) surface.uniforms.uGlazed!.value = true
   return surface
 }
 
@@ -373,11 +380,9 @@ function listeningFinish(source: MeshStandardMaterial) {
   const surface = finish(paper ? "jacket" : "headphones", { side: FrontSide })
   surface.uniforms.uColor!.value = source.color.clone().convertLinearToSRGB()
   if (!paper) surface.uniforms.uMetal = { value: source.metalness }
-  if (kind === "leather") surface.defines.PAD_GRAIN = ""
-  if (source.map) {
-    surface.defines.PRINT_MAP = ""
-    surface.uniforms.uPrint = { value: source.map }
-  }
+  surface.uniforms.uPadGrain = { value: kind === "leather" }
+  surface.uniforms.uPrinted = { value: !!source.map }
+  surface.uniforms.uPrint = { value: source.map }
   return surface
 }
 
@@ -385,19 +390,21 @@ function deckFinish(source: MeshStandardMaterial) {
   const surface = finish("deck", { side: FrontSide })
   surface.uniforms.uColor!.value = source.color.clone().convertLinearToSRGB()
   surface.uniforms.uMetal = { value: source.metalness }
-  if (source.userData.finish === "Veneer") surface.defines.VENEER = ""
-  if (source.userData.finish === "Vinyl") surface.defines.VINYL = ""
+  surface.uniforms.uVeneer = { value: source.userData.finish === "Veneer" }
+  surface.uniforms.uVinyl = { value: source.userData.finish === "Vinyl" }
   return surface
 }
 
 function doorFinish(source: MeshStandardMaterial) {
   const kind = source.userData.finish
   const across = kind === "rail" || kind === "cross" || kind === "threshold" || kind === "ebony"
-  const grain = across ? "vec2(vWorld.z, vWorld.y)" : "vec2(vWorld.y, vWorld.z)"
+  const grain = "uAcross ? vWorld.zy : vWorld.yz"
   const surface = kind === "brass" ? finish("brass", { side: FrontSide })
     : finish("wood", { side: FrontSide, grain })
-  if (kind === "veneer") surface.defines.DOOR_PANEL = ""
-  if (kind === "stile") surface.defines.DOOR_STILE = ""
+  surface.uniforms.uAcross = { value: across }
+  surface.uniforms.uPanel = { value: kind === "veneer" }
+  surface.uniforms.uStile = { value: kind === "stile" }
+  if (kind !== "brass") surface.defines.DOOR = ""
   surface.uniforms.uColor!.value = source.color.clone().convertLinearToSRGB()
   return surface
 }
@@ -620,13 +627,18 @@ vec3 pianoNormal(vec3 p, vec3 smoothN, vec3 panelN, float tag) {
 #define KEY_FLOOR vec3(.006, .004, .002)
 #define KEY_MIRROR vec3(.083, .061, .038)
 #define METAL_LIGHT (.016 + reflected * 1.6 + .22 * spec)
-const vec3 SKYLIGHT = vec3(.006,.0045,.0035), KEYTOP = vec3(.035,.03,.026), KEYLIGHT = vec3(.14,.071,.035);
-const vec3 EDGELIGHT = vec3(0.), LIVELY = vec3(.10,.06,.025), HELD = vec3(1.,.66,.34);
+const vec3 SKYLIGHT = vec3(.006,.0045,.0035), KEYTOP = vec3(.035,.03,.026);
+#define KEYLIGHT (vec3(.14,.071,.035) * uElectric)
+const vec3 EDGELIGHT = vec3(0.), LIVELY = vec3(.10,.06,.025);
+uniform vec3 uBeamTint;
+// Light pools at the back of the key and falls off towards the player's fingers.
+#define HELD (c + toLight(uBeamTint) * (.033 + .50 * exp(-26. * abs(world.z - .043))))
 #define STRING_IMAGE
-uniform sampler2D strings;
+uniform sampler2D strings, morningStrings;
 vec3 stringReflection(vec2 hit, vec3 beyond) {
   vec2 uv = .5 + vec2(hit.x, ${STRINGS.z} - hit.y) / vec2(${2 * STRINGS.halfWidth}, ${2 * STRINGS.halfLength});
   vec4 frame = textureLod(strings, uv, 1.4);
+  if (uDawn > 0.) frame = mix(frame, textureLod(morningStrings, uv, 1.4), uDawn);
   // Clear pixels have alpha 1. The instrument writes at most .2 for the glare pass.
   float inside = 1. - smoothstep(.2, 1., frame.a);
   return mix(beyond, toLight(frame.rgb) * vec3(.23, .17, .102), inside);
@@ -638,7 +650,10 @@ vec3 plateLamp(vec3 p, vec3 ray) {
 vec3 lamps(vec3 p, vec3 n) {
   // The lid shades the bass side of the plate and the strings under the hinge.
   float underLid = (1. - smoothstep(-.45, -.1, p.z)) * (1. - smoothstep(.94, 1.04, p.y));
-  return roomLight(p, n) * (1. - .58 * underLid * (1. - smoothstep(-.74, .28, p.x)));
+  vec3 light = roomLight(p, n) * (1. - .58 * underLid * (1. - smoothstep(-.74, .28, p.x)));
+  // Keep the ivory readable where sunlight strikes the keyboard.
+  if (p.y < .8 && p.z > 0. && abs(p.x) < .65) light /= 1. + uDawn * .78 * light.r;
+  return light;
 }`,
 })
 
@@ -657,12 +672,14 @@ const figure = (uniforms: FigureLook["uniforms"]): FigureLook => ({
   float key = max(dot(facing, cove), 0.);
   float gloss = pow(max(dot(facing, normalize(cove + view)), 0.), 36.);
   float hands = (1. - smoothstep(.14, .36, at.z)) * smoothstep(.65, .8, at.y);
-  gl_FragColor.rgb += diffuseColor.rgb * (roomLight(at, facing) * .63 + vec3(.7, .48, .32) * key)
+  vec3 light = roomLight(at, facing);
+  light /= 1. + uDawn * .17 * light.r;
+  gl_FragColor.rgb += diffuseColor.rgb * (light * .63 + uElectric * vec3(.7, .48, .32) * key)
     * (.46 + .54 * high + 2.4 * hands);
-  gl_FragColor.rgb += vec3(.091, .054, .028) * hands * (.45 + .55 * facing.y);
+  gl_FragColor.rgb += uElectric * vec3(.091, .054, .028) * hands * (.45 + .55 * facing.y);
   float turned = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.);
   gl_FragColor.rgb += surroundings(at, reflect(normalize(vFromEye), facing), .3) * (.02 + .3 * pow(turned, 5.));
-  gl_FragColor.rgb += vec3(1., .67, .39) * (.22 + .78 * high)
+  gl_FragColor.rgb += uElectric * vec3(1., .67, .39) * (.22 + .78 * high)
     * (.14 * gloss + pow(turned, 3.) * (.46 * max(dot(facing, lamp), 0.) + .19 * key));
 }`,
 })
@@ -679,7 +696,7 @@ const GLARE: GlareLook = {
   streak: 0,
 }
 
-// Only the rain changes in the furnished room. Keep its multisampled colour and depth
+// Between lighting changes only the view through the pane moves. Keep the room's multisampled colour and depth
 // while the camera rests. Replay the geometry with a texture fetch so the player and
 // instrument still intersect the floor and furniture at the original sample depths.
 class RoomCache {
@@ -687,6 +704,7 @@ class RoomCache {
   #view = new Matrix4()
   #lens = new Matrix4()
   #valid = false
+  #dawn = 0
   #room: Group
   #capture = new Scene()
   #rain = new Scene()
@@ -731,11 +749,12 @@ class RoomCache {
     this.#valid = false
   }
 
-  draw(renderer: WebGLRenderer, camera: PerspectiveCamera, scene: Scene) {
+  draw(renderer: WebGLRenderer, camera: PerspectiveCamera, scene: Scene, dawn: number) {
     camera.updateMatrixWorld()
     // During orbit, reject hidden fragments before evaluating the five cove
     // shadow rays. Only pay for a capture once two views agree.
-    if (!this.#view.equals(camera.matrixWorld) || !this.#lens.equals(camera.projectionMatrix)) {
+    if (this.#dawn !== dawn || !this.#view.equals(camera.matrixWorld) || !this.#lens.equals(camera.projectionMatrix)) {
+      this.#dawn = dawn
       this.#view.copy(camera.matrixWorld)
       this.#lens.copy(camera.projectionMatrix)
       this.#valid = false
@@ -764,6 +783,12 @@ export class AfterHoursView implements SceneView {
   #scene = new Scene()
   #camera = new PerspectiveCamera(50, 1, .05, 60)
   #shared = { uTime: { value: 0 }, uEnergy: { value: 0 } }
+  #music: AfterHoursMusic
+  #electric = { value: 1 }
+  #rain = -1
+  #exposure = 1
+  #towardWindow = new Vector3()
+  #gaze = new Vector3()
   #aspect = 1
   #visible = 1
   #firstPerson = false
@@ -778,11 +803,11 @@ export class AfterHoursView implements SceneView {
     this.gl = this.#renderer.getContext() as WebGL2RenderingContext
     const samples = quality === "low" ? 0 : 4
     this.#glare = new Glare(samples, GLARE)
+    this.#music = new AfterHoursMusic(spec.presses, this.#shared.uTime)
     const room = listeningRoom()
 
     // The piano and the player mirror the room as it stands without them.
     // Glossy parts of the room mirror the photograph too, so it is taken with them mirroring nothing.
-    const photo = new WebGLCubeRenderTarget(256, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter })
     photograph.value = null
     const lighting = {
       // Keep the nested shadow loops intact instead of compiling up to 80
@@ -790,14 +815,26 @@ export class AfterHoursView implements SceneView {
       coveCount: { value: COVE.length },
       shadowSteps: { value: 16 },
       shadowRays: { value: 5 },
+      shadeTaps: { value: 4 },
+      lampSearch: { value: 8 },
+      lampTaps: { value: 20 },
+      sunTaps: { value: 9 },
+      shaftSteps: { value: 16 },
       bulbDepth: { value: null as CubeTexture | null },
+      sunDepth: { value: null as Texture | null },
       bounce: { value: null as Texture | null },
+      morningBounce: { value: null as Texture | null },
+      morningRoom: { value: null as CubeTexture | null },
       survey: { value: true },
+      uDawn: this.#music.dawn,
+      uElectric: this.#electric,
     }
     const uniforms = { room: photograph, ...lighting }
 
     const strings = { value: null as Texture | null }
-    const grand = loadPiano(quality, spec.presses, this.#shared.uTime, this.#shared.uEnergy, piano({ ...uniforms, strings }))
+    const morningStrings = { value: null as Texture | null }
+    const grand = loadPiano(quality, spec.presses, this.#shared.uTime, this.#shared.uEnergy,
+      piano({ ...uniforms, strings, morningStrings, uBeamTint: this.#music.tint }))
     const seat = furniture("banquette", [seatPlan.x, seatPlan.z], upholstery)
     const table = furniture("lamp-table", TABLE, lampFinish)
     const listening = furniture("headphones", TABLE, listeningFinish)
@@ -807,9 +844,16 @@ export class AfterHoursView implements SceneView {
     const lining = furniture("nook", [SLATS.x, WALLS.curtains], nookFinish)
     const timber = furniture("timber", [0, 0], timberFinish)
     const decor = furniture("decor", [0, 0], decorFinish)
+    // Start the built-in finishes while the furniture downloads. Compile against
+    // the same linear target as the captures so the first draw reuses the programs.
+    const photoTarget = () => new WebGLCubeRenderTarget(256, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter })
+    const morning = photoTarget()
+    this.#renderer.setRenderTarget(morning)
+    this.#renderer.compile(room, this.#camera, this.#scene)
+    this.#renderer.setRenderTarget(null)
     this.ready = Promise.all([
       grand, seat, table, listening, turntable, pines(), entrance, curtainedWindow(this.#shared.uTime), carpet, lining, timber, decor,
-    ]).then(([instrument, banquette, lampTable, headphones, deck, jacket, door, windowUnit, rug, slats, boards, details]) => {
+    ]).then(async ([instrument, banquette, lampTable, headphones, deck, jacket, door, windowUnit, rug, slats, boards, details]) => {
       banquette.rotation.y = -seatPlan.start * Math.PI / 180
       headphones.position.y = tablePlan.height
       deck.position.y = NICHE.counter
@@ -819,18 +863,37 @@ export class AfterHoursView implements SceneView {
       room.traverse(part => {
         if (part instanceof Mesh && part.material instanceof ShaderMaterial) Object.assign(part.material.uniforms, lighting)
       })
-      lighting.bulbDepth.value = lampDepth(this.#renderer, room, instrument)
-      this.#scene.add(room)
-      const capture = new CubeCamera(.05, 30, photo)
-      capture.position.set(...PHOTO)
-      capture.update(this.#renderer, this.#scene)
-      lighting.bounce.value = bouncedLight(this.#renderer, photo.texture)
-      lighting.survey.value = false
-      capture.update(this.#renderer, this.#scene)
-      photograph.value = photo.texture
-      strings.value = photographStrings(this.#renderer, instrument)
+      const shadows = roomShadows(this.#renderer, room, instrument)
+      lighting.bulbDepth.value = shadows.bulb
+      lighting.sunDepth.value = shadows.sun
+      // Queue all remaining programs together. Drawing the survey straight
+      // away would wait for each finish to link before starting the next.
+      this.#scene.add(room, instrument, this.#character)
+      this.#renderer.setRenderTarget(morning)
+      await this.#renderer.compileAsync(this.#scene, this.#camera)
+      this.#renderer.setRenderTarget(null)
+      this.#scene.remove(instrument, this.#character)
+      // Capture both ends of the transition in linear light. Each has its own
+      // diffuse return, image in the lacquer and view of the strings in the lid.
+      for (const dawn of [1, 0]) {
+        this.#music.dawn.value = dawn
+        this.#electric.value = 1 - dawn
+        const photo = dawn ? morning : photoTarget()
+        const capture = new CubeCamera(.05, 30, photo)
+        capture.position.set(...PHOTO)
+        lighting.survey.value = true
+        capture.update(this.#renderer, this.#scene)
+        const field = dawn ? lighting.morningBounce : lighting.bounce
+        field.value = bouncedLight(this.#renderer, photo.texture)
+        lighting.survey.value = false
+        capture.update(this.#renderer, this.#scene)
+        const reflection = dawn ? lighting.morningRoom : photograph
+        reflection.value = photo.texture
+        const plate = dawn ? morningStrings : strings
+        plate.value = photographStrings(this.#renderer, instrument)
+      }
       this.#room = new RoomCache(this.#scene, room, samples)
-      this.#scene.add(instrument, this.#character)
+      this.#scene.add(instrument, this.#character, this.#music.beams, sunDust(shadows.sun, this.#shared.uTime, this.#music.dawn))
     })
     seatedMannequin().then(({ figure: player, animate }) => {
       player.traverse(part => {
@@ -843,9 +906,13 @@ export class AfterHoursView implements SceneView {
     })
   }
 
-  press() {}
+  press(id: number, _place: number, time: number) {
+    this.#music.press(id, time)
+  }
 
-  release() {}
+  release(id: number, time: number) {
+    this.#music.release(id, time)
+  }
 
   resize(width: number, height: number) {
     this.#renderer.setSize(width, height, false)
@@ -862,15 +929,33 @@ export class AfterHoursView implements SceneView {
   draw(time: number, energy: number, eye: Point, target: Point, playing: number | null) {
     if (this.#firstPerson !== (playing === null)) {
       this.#firstPerson = playing === null
+      this.#music.seated.value = this.#firstPerson
       fitLens(this.#camera, this.#aspect, this.#visible, this.#firstPerson)
     }
+    const elapsed = Math.max(0, time - this.#shared.uTime.value)
     this.#shared.uTime.value = time
     this.#shared.uEnergy.value = energy
+    this.#music.update(time)
+    const dawn = this.#music.dawn.value
+    this.#electric.value = 1 - smooth(.12, .94, dawn)
+    const rain = Math.round(100 * (1 - smooth(0, .85, dawn))) / 100
+    if (rain !== this.#rain) {
+      this.#rain = rain
+      this.onMoment({ kind: "after-hours", rain })
+    }
     this.#character.visible = playing !== null
     if (playing !== null) this.#animate?.(time, playing)
     this.#camera.position.set(...eye)
     this.#camera.lookAt(...target)
-    this.#room?.draw(this.#renderer, this.#camera, this.#scene)
-    this.#glare.render(this.#renderer, this.#scene, this.#camera)
+    // The eye closes faster than it reopens. The narrow window occupies more
+    // of the field of view close to the curtains than across the room.
+    const window = this.#towardWindow.set(DAYLIGHT.x, 1.34, DAYLIGHT.z).sub(this.#camera.position)
+    const distance = window.length()
+    const facing = this.#camera.getWorldDirection(this.#gaze).dot(window.normalize())
+    const bright = smooth(.63, .99, facing) * Math.min(1, 3 / distance)
+    const exposure = 1 / (1 + dawn * (.12 + bright * 1.8))
+    this.#exposure += (exposure - this.#exposure) * (1 - Math.exp(-elapsed / (exposure < this.#exposure ? .35 : 1.4)))
+    this.#room?.draw(this.#renderer, this.#camera, this.#scene, dawn)
+    this.#glare.render(this.#renderer, this.#scene, this.#camera, this.#exposure)
   }
 }

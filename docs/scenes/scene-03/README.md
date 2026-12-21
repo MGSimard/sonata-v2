@@ -99,6 +99,20 @@ The owner chose to leave the plaster behind the player as the lamp lights it. Th
 
 The piano now plays through a [simulated room](sound.md) with short echoes off the walnut and plaster, the lid turning the treble toward the door wall, and about half a second of ringing. The owner chose the realistic balance. Directional rain and distant thunder are [ready for listening](sound.md#weather-at-the-window).
 
+## Note visuals · first pass
+
+The owner chose the shafts of [07 · Light through blinds](baseline/comparisons/22-07-light-through-blinds.png) throughout, with the cool silver blue of [03 · Moonlit rain](baseline/comparisons/22-03-moonlit-rain.png) at night and 07's gold during awakening. Dust drifts inside each Stem. Holding the key lengthens the light. Lifting the finger frees it, even with the pedal down.
+
+Compare the same phrase at [night](baseline/comparisons/23-night.png) and [sunrise](baseline/comparisons/23-gold.png). Check [adjacent keys](baseline/comparisons/23-close.png) and [release](baseline/comparisons/23-released.png). From the bench the shafts stay parallel, just clear of the rail above the keys.
+
+## Awakening · first pass
+
+After 30 seconds of playing, the window and held notes warm together over 10 seconds. The rain on the pane clears and the [weather](sound.md#weather-at-the-window) fades, including any thunder already rolling. The lamp, cove and shelf lights dim and go out. Once dawn has arrived, 4.5 seconds of quiet brings night back. If the music continues, the return starts 65 seconds after the first light. It takes 12 seconds, with a 45-second cooldown.
+
+Watch the [full transition](baseline/comparisons/24-awakening.mp4) with the weather isolated and raised 29 dB for review. Compare the opening at [night](baseline/comparisons/24-night.png), [halfway](baseline/comparisons/24-mid.png) and [sunrise](baseline/comparisons/24-day.png). From [the bench](baseline/comparisons/24-bench.png), the treble keys catch the sun. Look [toward the window](baseline/comparisons/24-window.png) to see the exposure settle, then [across the room](baseline/comparisons/24-side.png) for the dust and the shadow of the piano.
+
+The curtain folds, furniture and instrument at rest shape the sunlight and the dust visible in it. The moving player receives light but casts no moving shadow. The room has separate captures for bounced light and reflections at night and sunrise.
+
 ## Trial notes
 
 **First blockout, December 2026.** Simple masses round Sonata's piano and player, with the shared orbit opened as close to the keyframe as it allowed. The layout read in the keyframe's order from left to right: curtains and window slit, slats, lamp, plaster niche, piano side-on, cove, records, armchair. The lamp stands at the banquette's open end rather than in its curve, as the sheet's plan has it, because in the curve the opening view hid it behind the player. The shared orbit framed it about 50 px off, left the room behind the player and turned the room into a lit box when zoomed out. The owner kept the camera inside and moved the orbit's centre to the keyboard end. Fitting the keyframe's camera to a few measured landmarks before building predicted both the framing gap and its fix. Do that before the first comparison. Indoors, check the orbit's nearest distance against the walls on the plan. The comparisons stay local, beside the reference, in `baseline/comparisons/`: the `01-` images show this round and the `02-` images the second blockout.

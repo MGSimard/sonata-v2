@@ -13,7 +13,7 @@ export const PHOTO = [0, 1, -.9] as const
 // What a polished surface sees: the room, photographed once from just above the strings. The mirrored ray is
 // carried to the room's walls first, so what it meets lines up with where it stands. Returns linear light.
 export const SURROUNDINGS = `
-uniform highp samplerCube room;
+uniform highp samplerCube room, morningRoom;
 vec3 surroundings(vec3 from, vec3 ray, float blur) {
   float spread = log2(length(fwidth(ray)) * .5 + 1e-6);
   float soft = max(blur * 7., spread + log2(float(textureSize(room, 0).x)));
@@ -22,7 +22,9 @@ vec3 surroundings(vec3 from, vec3 ray, float blur) {
   vec3 walls = (mix(vec3(${WALLS.back.toFixed(3)}, 0., ${WALLS.shelves.toFixed(3)}), vec3(${WALLS.front.toFixed(3)}, ${CEILING.toFixed(3)}, ${WALLS.curtains.toFixed(3)}), toward) - from) / safe;
   vec3 hit = from + ray * max(min(min(walls.x, walls.y), walls.z), 0.);
   vec3 seen = hit - vec3(${PHOTO.join(", ")});
-  return toLight(textureLod(room, seen, soft).rgb);
+  vec3 reflected = toLight(textureLod(room, seen, soft).rgb) * uElectric;
+  if (uDawn > 0.) reflected += uDawn * toLight(textureLod(morningRoom, seen, soft).rgb);
+  return reflected;
 }`
 
 /** The finishes, by the name a surface asks for. Glossy ones mirror the room; `glow` only shines. */
@@ -43,14 +45,27 @@ const stackShadows = STACKS.map(row => row.map(([a, b]) =>
 
 // Needs ROOM and SURROUNDINGS before it, and the varyings vWorld and vUv (and vSleeve for records).
 export const SURFACES = `
-#if defined(FINISH_LEATHER) || defined(FINISH_BRASS) || defined(FINISH_BRONZE) || defined(FINISH_WALNUT) || defined(FINISH_HEADPHONES) || defined(FINISH_JACKET) || defined(FINISH_DECK)
+#if defined(FINISH_LEATHER) || defined(FINISH_BRASS) || defined(FINISH_WALNUT) || defined(FINISH_HEADPHONES) || defined(FINISH_JACKET) || defined(FINISH_DECK)
 uniform float uRoughness;
 #endif
 #if defined(FINISH_HEADPHONES) || defined(FINISH_DECK)
 uniform float uMetal;
 #endif
-#if defined(PRINT_MAP) || defined(FINISH_PRINT)
+#if defined(FINISH_PRINT) || defined(FINISH_JACKET) || defined(FINISH_HEADPHONES) || defined(FINISH_DECK)
 uniform sampler2D uPrint;
+#endif
+// Variants of one finish share its program and switch on these instead of on defines.
+#ifdef FINISH_BRASS
+uniform bool uBronze;
+#endif
+#ifdef FINISH_DARK
+uniform bool uMetallic, uGlazed;
+#endif
+#if defined(FINISH_JACKET) || defined(FINISH_HEADPHONES) || defined(FINISH_DECK)
+uniform bool uPrinted, uPadGrain, uVeneer, uVinyl;
+#endif
+#ifdef DOOR
+uniform bool uAcross, uPanel, uStile;
 #endif
 #ifdef FINISH_SHADE
 uniform sampler2D uFlax;
@@ -146,9 +161,9 @@ vec3 shelfFinish(vec3 c, vec3 n, vec3 eye) {
   float satin = pow(1. - clamp(dot(-eye, n), 0., 1.), 2.);
   // A little of the amber light returns from the counter to the walnut at the back of the bay.
   vec2 delta = (vWorld.xy - vec2(${DECK[0].toFixed(3)}, ${(NICHE.counter+.2).toFixed(3)})) * vec2(2.45, 6.);
-  c += vec3(.038, .014, .005) * exp(-dot(delta, delta)) * smoothstep(.38, .42, depth);
-  c += vec3(.027, .012, .003) * (1. - smoothstep(.014, .052, abs(depth))) * (1. - max(0., -n.y));
-  return c + vec3(.16, .069, .022) * nose * (.18 + .82 * satin) * (.63 * facing + .45 * edge);
+  c += uElectric * vec3(.038, .014, .005) * exp(-dot(delta, delta)) * smoothstep(.38, .42, depth);
+  c += uElectric * vec3(.027, .012, .003) * (1. - smoothstep(.014, .052, abs(depth))) * (1. - max(0., -n.y));
+  return c + uElectric * vec3(.16, .069, .022) * nose * (.18 + .82 * satin) * (.63 * facing + .45 * edge);
 }
 #endif
 
@@ -199,7 +214,7 @@ float headphonesShadow(vec2 xz) {
 }
 #endif
 
-#if defined(FINISH_BRASS) || defined(FINISH_BRONZE) || defined(FINISH_LEATHER)
+#if defined(FINISH_BRASS) || defined(FINISH_LEATHER)
 // GGX microfacets of roughness a (Blender's roughness squared): the share facing the half vector,
 // and the shadowing and masking folded into the visibility term.
 float facets(float nh, float a) {
@@ -251,7 +266,7 @@ vec3 lampInGloss(vec3 p, vec3 n, vec3 eye, float a) {
 float lobeBlur(float a) { return max(log2(210. * a), 0.) / 7.; }
 #endif
 
-#if defined(FINISH_BRASS) || defined(FINISH_BRONZE)
+#ifdef FINISH_BRASS
 const vec2 TRAY = vec2(${table.x.toFixed(3)}, ${table.z.toFixed(3)});
 // The walnut tray's average colour, as the walnut finish draws it.
 const vec3 WALNUT = vec3(.073, .032, .016);
@@ -283,11 +298,7 @@ vec3 seenFrom(vec3 p, vec3 r, float blur, float spread) {
 // so the room and the lamp stretch along it. Nothing here glows on its own: all of it is the room,
 // the lamp and the tray, reflected at the part's roughness.
 vec3 turnedMetal(Surface s, vec3 eye, float facing) {
-  #ifdef FINISH_BRONZE
-  const float METAL = .89, TURNING = .55;
-  #else
-  const float METAL = .94, TURNING = .4;
-  #endif
+  float METAL = uBronze ? .89 : .94, TURNING = uBronze ? .55 : .4;
   // The lamp turns about its stem, the table about its pedestal. The door's lever is not turned.
   bool lamp = vWorld.y > ${table.height.toFixed(3)} && length(vWorld.xz - LAMP.xz) < .1;
   vec2 radial = vWorld.xz - (lamp ? LAMP.xz : TRAY);
@@ -412,6 +423,7 @@ vec3 throughWindow(vec3 eye) {
   float pixel = max(.0001, .55 * length(fwidth(vWorld.xy)));
   vec4 water = pinnedRain(vWorld.xy, .024, pixel) + .65 * pinnedRain(vWorld.xy + .13, .009, pixel);
   water += trickle(vWorld.xy + vec2(.019, .127), pixel);
+  water *= 1. - smoothstep(.0, .85, uDawn);
   vec3 ray = vec3(eye.xy, -eye.z);
   float fresnel = .025 + .22 * pow(1. - max(eye.z, 0.), 5.);
   eye = normalize(eye - vec3(.31 * water.xy, 0.));
@@ -419,6 +431,11 @@ vec3 throughWindow(vec3 eye) {
   float distant = treeline(vWorld.xy + slope * 12., 10., 4.95, -.10);
   float nearTrees = treeline(vWorld.xy + slope * 4., 6.8, 4.46, .69);
   vec3 sky = uGlow * vec3(.74, 1., 1.03) * mix(1.41, .56, smoothstep(.0, .67, eye.y));
+  // The first light sits low behind the trees. The upper sky stays cool.
+  vec3 sunrise = mix(vec3(1.8, .74, .22), vec3(.24, .39, .64), smoothstep(.12, .85, eye.y));
+  float disc = length(eye - normalize(MORNING));
+  sunrise += vec3(1., .72, .39) * (6. * exp(-disc * 8.) + 42. * (1. - smoothstep(.019, .023, disc)));
+  sky = mix(sky, sunrise, uDawn * uDawn);
   sky *= mix(.032, 1., smoothstep(-.12, .09, eye.y));
   sky *= (1. - .79 * distant) * (1. - .95 * nearTrees);
   sky = sky * (1. - .52 * min(water.z, 1.)) + uGlow * vec3(2.8, 1.9, 1.42) * water.w;
@@ -506,14 +523,14 @@ void dress(inout Surface s) {
   s.albedo *= 1. - .69 * seat * (1. - smoothstep(.78, 1.01, p.y));
 #elif defined(FINISH_DARK)
   s.albedo *= .9 + .2 * fbm(vUv * 2.);
-    #ifdef DECOR_METAL
+  if (uMetallic) {
     s.gloss = s.albedo * .88;
     s.albedo *= .28;
     s.blur = .15;
-    #elif defined(DECOR_GLAZE)
+  } else if (uGlazed) {
     s.gloss = vec3(.06);
     s.blur = .12;
-    #endif
+  }
   #ifdef FELT
   float gap = abs(fract(vUv.x / ${nook.pitch}) - .5) * ${nook.pitch} - ${nook.width / 2};
   s.albedo *= (.26 + .58 * smoothstep(0., .018, gap)) * (.72 + .56 * noise(vUv * 290.));
@@ -554,9 +571,7 @@ void dress(inout Surface s) {
   s.gloss = vec3(.026 * contact);
   s.blur = uRoughness;
 #elif defined(FINISH_JACKET)
-  #ifdef PRINT_MAP
-  s.albedo = texture(uPrint, vUv).rgb;
-  #endif
+  if (uPrinted) s.albedo = texture(uPrint, vUv).rgb;
   s.albedo *= .69;
   s.gloss = vec3(.011);
   s.blur = uRoughness;
@@ -567,10 +582,8 @@ void dress(inout Surface s) {
 #elif defined(FINISH_PRINT)
   s.albedo = texture(uPrint, vUv).rgb * (.76 + .24 * smoothstep(.0, .1, vUv.y));
 #elif defined(FINISH_HEADPHONES) || defined(FINISH_DECK)
-  #ifdef VENEER
-  s.albedo *= walnut(vec2(vWorld.x + vWorld.z, vWorld.y * 1.8));
-  #endif
-  #ifdef VINYL
+  if (uVeneer) s.albedo *= walnut(vec2(vWorld.x + vWorld.z, vWorld.y * 1.8));
+  if (uVinyl) {
   vec2 radial = vWorld.xz - vec2(${(DECK[0] - .047).toFixed(3)}, ${DECK[1].toFixed(3)});
   float r = length(radial);
   float tracks = within(fract((r - .056) * 56.), .04, .956) * within(r, .056, .147);
@@ -578,14 +591,11 @@ void dress(inout Surface s) {
   vec2 light = normalize(cameraPosition.xz - vWorld.xz + vec2(.16, .07));
   float shine = pow(abs(dot(light, normalize(radial))), 18.);
   s.albedo += vec3(.065, .052, .041) * tracks * (1. + grooves) * shine;
-  #endif
-  #ifdef PRINT_MAP
-  s.albedo = texture(uPrint, vUv).rgb;
-  #endif
-  #ifdef PAD_GRAIN
-  float grain = noise(vWorld * 1050.);
-  s.n = bump(s.n, .000044 * grain * (1. - smoothstep(.0004, .0018, length(fwidth(vWorld)))));
-  #endif
+  }
+  if (uPrinted) s.albedo = texture(uPrint, vUv).rgb;
+  // fwidth stays outside the branch, where every pixel of a quad still runs it.
+  float padDetail = 1. - smoothstep(.0004, .0018, length(fwidth(vWorld)));
+  if (uPadGrain) s.n = bump(s.n, .000044 * noise(vWorld * 1050.) * padDetail);
   s.gloss = mix(vec3(.04), s.albedo, uMetal);
   s.albedo *= 1. - .78 * uMetal;
   s.blur = uRoughness;
@@ -629,7 +639,8 @@ void dress(inout Surface s) {
   s.albedo *= vec3(1., .94, .89) + vec3(.42, .56, .67) * bevel;
   s.gloss = vec3(.023, .016, .011) * shade * (1. + 2.5 * bevel);
   s.blur = .84;
-  #elif defined(DOOR_PANEL)
+  #elif defined(DOOR)
+  if (uPanel) {
   // Matched veneer leaves and the soft shadow of the moulding around the inset.
   float across = abs(vWorld.z - ${door.z});
   float edge = min(${(door.width / 2 - .132).toFixed(3)} - across,
@@ -638,7 +649,7 @@ void dress(inout Surface s) {
   s.albedo *= (.52 + .91 * figure) * (.31 + .69 * smoothstep(0., .029, edge));
   s.gloss *= smoothstep(.0, .02, edge);
   s.blur = .41;
-  #elif defined(DOOR_STILE)
+  } else if (uStile) {
   // Contact at the rose and a softer shadow below the projecting grip.
   vec2 rose = vWorld.zy - vec2(${(door.z + door.width / 2 - .063).toFixed(3)}, 1.035);
   vec2 lever = rose - vec2(clamp(rose.x, -.131, 0.), -.041);
@@ -646,6 +657,7 @@ void dress(inout Surface s) {
                 * (.67 + .33 * smoothstep(0., .06, length(lever)));
   s.albedo *= contact;
   s.gloss *= contact;
+  }
   #endif
 #elif defined(FINISH_RECORDS)
   // One print per jacket. Folds catch a narrow highlight with a darker edge where two meet.

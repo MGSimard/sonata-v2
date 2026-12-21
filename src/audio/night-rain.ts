@@ -31,10 +31,12 @@ const DROPS = { starts: [0.05, 0.246, 0.442, 0.638, 0.8339, 1.0299, 1.2259, 1.42
 const RAIN = 0.0048
 /**
  * A rumble played this much louder than the rain rises as far above it as the median rumble in the references:
- * 13 dB in the lowest octaves. Each one varies from 4 dB softer to 3 dB louder.
+ * 13 dB in the lowest octaves. That is a strike `typical` kilometres away; each lies between `near` and `far`, most of
+ * them far. Gain falls with distance, and the air keeps less above `brightness` hertz-kilometres, so farther ones lose
+ * their crack. Each also varies from 4 dB softer to 3 dB louder.
  */
-const THUNDER = { gain: 1.115, softer: 4, louder: 3 }
-/** Seconds between rumbles: never fewer than `least`, then at random, `mean` on average beyond that. */
+const THUNDER = { gain: 1.115, typical: 5, near: 3, far: 10, brightness: 9000, softer: 4, louder: 3 }
+/** Seconds between rumbles in usual rain: never fewer than `least`, then at random, `mean` on average beyond that. */
 const GAP = { least: 4, mean: 26 }
 /**
  * Single drops knocking on the glass, on top of the rain: how often, how loud against it, and how much softer some are.
@@ -43,8 +45,11 @@ const GAP = { least: 4, mean: 26 }
 const KNOCKS = { perSecond: 0.4, level: 1.6, softer: 2 }
 /** How much of the rain the room sends back. */
 const ECHO = 1.55
-/** The rain swells and eases over minutes, never in step with the loop. */
-const DRIFT = 0.2
+/**
+ * How hard it rains swells and eases over minutes, never in step with the loop, between `least` and 1. The rain's
+ * level, how often drops knock and how often thunder rolls were all set at `usual`.
+ */
+const RAINFALL = { least: 0.5, usual: 0.75 }
 /** While the piano plays, the rain gives way by this much. Thunder waits for quiet. */
 const GIVE_WAY = 0.55
 /** Seconds the rain takes to come in, and to go. */
@@ -81,9 +86,14 @@ export class NightRain {
   #thunder: AudioBuffer | undefined
   #drops: AudioBuffer | undefined
   #nextRumble = Infinity
+  /** Drops and rumbles scheduled but perhaps not yet heard. */
+  #pending = new Set<AudioBufferSourceNode>()
+  /** Where this visit starts in the rainfall's slow cycle. */
+  #phase = Math.random() * 1000
   #nextKnock = Infinity
   #loading: Promise<void> | undefined
   #on = false
+  #intensity = 1
 
   constructor(context: BaseAudioContext, output: AudioNode) {
     this.#context = context
@@ -115,6 +125,12 @@ export class NightRain {
     if (this.#on) this.#listen()
   }
 
+  /** Fade the whole storm, including thunder already rolling and the feed to the room. */
+  set intensity(amount: number) {
+    this.#intensity = amount
+    glide(this.#weather.gain, RAIN * amount, this.#context.currentTime, .18)
+  }
+
   /** Lets the rain ring in the room around the player. */
   echo(room: AudioNode) {
     this.#echo.connect(room)
@@ -131,6 +147,9 @@ export class NightRain {
       this.#nextRumble = now + random(6, 20)
       this.#nextKnock = now + random(1, 4)
     } else {
+      // Leaving the Scene cancels drops and thunder still waiting to start.
+      for (const source of this.#pending) source.stop(now + LEAVING)
+      this.#pending.clear()
       setTimeout(() => { if (!this.#on) this.#out.disconnect(this.#output) }, (LEAVING * 2 + 0.1) * 1000)
     }
     glide(this.#bus.gain, on ? 1 : 0, now, on ? ARRIVAL : LEAVING)
@@ -140,28 +159,43 @@ export class NightRain {
   update(playing: boolean) {
     if (!this.#on) return
     const now = this.#context.currentTime
-    const drift = 1 + DRIFT * (0.5 * Math.sin(now * 0.07) + 0.3 * Math.sin(now * 0.19 + 1) + 0.2 * Math.sin(now * 0.43 + 2))
-    glide(this.#calm.gain, (playing ? GIVE_WAY : 1) * drift, now, playing ? 0.6 : 2.5)
+    const rainfall = this.#rainfall(now)
+    glide(this.#calm.gain, (playing ? GIVE_WAY : 1) * rainfall / RAINFALL.usual, now, playing ? 0.6 : 2.5)
     // A hidden tab stops updates. Don't make up for the missed knocks all at once.
     if (this.#nextKnock < now - 1) this.#nextKnock = now + random(1, 4)
     while (this.#nextKnock < now + AHEAD) {
       const at = this.#nextKnock
-      this.#nextKnock += -Math.log(1 - Math.random()) / KNOCKS.perSecond
-      if (!playing && at >= now) this.#knock(at)
+      this.#nextKnock += -Math.log(1 - Math.random()) / (KNOCKS.perSecond * rainfall / RAINFALL.usual)
+      if (!playing && this.#intensity > .35 && at >= now) this.#knock(at)
     }
     if (!this.#thunder || now < this.#nextRumble) return
     // Skip a rumble that would come while the piano plays, rather than save it for the end of the phrase.
-    this.#nextRumble = now + GAP.least - Math.log(1 - Math.random()) * GAP.mean
-    if (!playing) this.#rumble(now + 0.05)
+    this.#nextRumble = now + GAP.least - Math.log(1 - Math.random()) * GAP.mean * RAINFALL.usual / rainfall
+    if (!playing && this.#intensity > .85) this.#rumble(now + 0.05)
+  }
+
+  /** From `RAINFALL.least` to 1. Three slow swells, the longest about four and a half minutes. */
+  #rainfall(now: number) {
+    const t = now + this.#phase
+    const swell = 0.5 * Math.sin(t * 0.023) + 0.3 * Math.sin(t * 0.061 + 1) + 0.2 * Math.sin(t * 0.149 + 2)
+    return RAINFALL.least + (1 - RAINFALL.least) * (0.5 + 0.5 * swell)
+  }
+
+  #play(source: AudioBufferSourceNode, at: number, offset: number, length: number) {
+    source.start(at, offset, length)
+    this.#pending.add(source)
+    source.onended = () => this.#pending.delete(source)
   }
 
   #rumble(at: number) {
     const ctx = this.#context
     const [offset, length] = RUMBLES[Math.floor(Math.random() * RUMBLES.length)]!
     const source = new AudioBufferSourceNode(ctx, { buffer: this.#thunder, playbackRate: random(0.92, 1.06) })
-    const gain = THUNDER.gain * 10 ** (random(-THUNDER.softer, THUNDER.louder) / 20)
-    source.connect(new GainNode(ctx, { gain })).connect(this.#weather)
-    source.start(at, offset, length)
+    const distance = THUNDER.near + (THUNDER.far - THUNDER.near) * Math.sqrt(Math.random())
+    const gain = THUNDER.gain * THUNDER.typical / distance * 10 ** (random(-THUNDER.softer, THUNDER.louder) / 20)
+    const air = new BiquadFilterNode(ctx, { type: "lowpass", frequency: THUNDER.brightness / distance, Q: 0.5 })
+    source.connect(air).connect(new GainNode(ctx, { gain })).connect(this.#weather)
+    this.#play(source, at, offset, length)
   }
 
   #knock(at: number) {
@@ -171,7 +205,7 @@ export class NightRain {
     const gain = KNOCKS.level * 10 ** (-random(0, KNOCKS.softer) / 20)
     // Anywhere on the pane: each side of the stereo rain plays from its own side of the glass.
     source.connect(new GainNode(ctx, { gain })).connect(new StereoPannerNode(ctx, { pan: random(-1, 1) })).connect(this.#weather)
-    source.start(at, DROPS.starts[Math.floor(Math.random() * DROPS.starts.length)]!, DROPS.length)
+    this.#play(source, at, DROPS.starts[Math.floor(Math.random() * DROPS.starts.length)]!, DROPS.length)
   }
 
   #listen() {

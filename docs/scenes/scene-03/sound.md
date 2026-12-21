@@ -17,7 +17,11 @@ The records are an estimate: no measured absorption data turned up for LPs on sh
 
 ## Weather at the window
 
-The owner wants faint rain outside, occasional drops against the glass and soft distant thunder. Dense synthetic patter sounded like a tarp overhead. The bungalow recording included roof noise, so it no longer sets the sound of the drops.
+During awakening, the rain loop, drops, thunder and their feed into the room fade together as the pane clears. New rumbles wait until the rain is above 85% and individual drops until it is above 35%. The piano keeps the same room sound throughout.
+
+The owner wants faint rain outside, occasional drops against the glass and soft distant thunder. The storm stays audio-only: the owner turned down lightning flashes in the sky or the room.
+
+**Awaiting listening.** How hard it rains now swells and eases between half and full strength over several minutes, the longest swell about four and a half. The rain's level, how often drops knock and how often thunder rolls follow it together, matching the earlier mix on average. Each rumble comes from a strike 3 to 10 km away, most of them far: farther ones are quieter and lose their crack. Leaving the Scene cancels drops and thunder still waiting to start. Dense synthetic patter sounded like a tarp overhead. The bungalow recording included roof noise, so it no longer sets the sound of the drops.
 
 The current audition uses [five CC0 recordings](../../../public/after-hours/CREDITS.txt). Mjeno recorded the steady rain close to an open window. We took the first 51.5 seconds, equalised it against the hotel and cabin references and overlapped three seconds with an equal-power crossfade. The player loops from 0.5 to 49 seconds inside the padded file. Twelve individual hits from an indoor pane recording and eight distant rumbles play independently. A note lowers the weather and defers new events until 2.5 seconds after the last note. Existing tails continue.
 

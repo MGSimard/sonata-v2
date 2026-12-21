@@ -99,6 +99,13 @@ export const SUN = (() => {
 /** The light enters through the parting in front of a wider fixed pane. */
 export const WINDOW = windowPlan
 
+// Trace the sun back from the treble keys to the slit, then through the reveal to the glass.
+const slopeX = -.348
+export const DAYLIGHT = {
+  x: (WINDOW.parting[0]! + WINDOW.parting[1]!) / 2 + slopeX * WINDOW.recess,
+  z: WALLS.curtains + WINDOW.recess, slopeX, slopeY: .31, reach: 6, width: .58,
+}
+
 /** The cove's slot, a little out from the panelled wall just under the ceiling, as straight pieces. It runs on round the wall behind the opening view. */
 export const COVE: [Plan, Plan][] = (() => {
   const out = .1
@@ -215,6 +222,61 @@ const linear = (hex: string) => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2)
 const vec3 = (c: readonly number[]) => `vec3(${c.map(v => v.toFixed(4)).join(",")})`
 const scaled = (hex: string, k: number) => linear(hex).map(v => v * k)
 
+// A point in the shaft projects onto the depth map at the same place as
+// the patch it illuminates. The curtain edges, lid and furniture break up both.
+export const SUNRISE = `
+uniform highp sampler2D sunDepth;
+uniform float uDawn;
+const vec3 MORNING = vec3(${DAYLIGHT.slopeX}, ${DAYLIGHT.slopeY}, 1.);
+const vec3 GLASS = vec3(${DAYLIGHT.x}, 0., ${DAYLIGHT.z});
+const vec3 BEAM_SIZE = vec3(${DAYLIGHT.width}, ${CEILING}, ${DAYLIGHT.reach.toFixed(1)});
+vec3 onPane(vec3 p) {
+  float depth = GLASS.z - p.z;
+  return vec3(p.xy - GLASS.xy + depth * MORNING.xy, depth) / BEAM_SIZE + vec3(.5, 0., 0.);
+}
+float sunshine(vec3 q) {
+  if (any(lessThan(q, vec3(0.))) || any(greaterThan(q, vec3(1.)))) return 0.;
+  return step(q.z, textureLod(sunDepth, q.xy, 0.).r);
+}`
+
+const SUNLIGHT = `
+uniform int sunTaps, shaftSteps;
+float sunlit(vec3 p, vec3 n) {
+  vec3 q = onPane(p + n * .004);
+  if (abs(q.x - .5) > .39 || q.y > 1. || q.z <= 0.) return 0.;
+  // The solar disc blurs the edge farther into the room.
+  float r = .0015 + .024 * q.z;
+  float lit = 0.;
+  for (int i = 0; i < sunTaps; i++) {
+    float a = float(i) * 2.39996;
+    vec2 d = vec2(cos(a), sin(a)) * r * sqrt(float(i) / float(sunTaps - 1));
+    // Move the receiver along its tangent plane for each tap on the solar disc.
+    float slope = dot(d, n.xy) / max(.12, dot(n, MORNING));
+    lit += sunshine(q + vec3(d, slope - .005) / BEAM_SIZE);
+  }
+  return lit / float(sunTaps);
+}
+// Only integrate the part of the sight line inside the narrow shaft. Stop
+// at the visible surface, so a hand or the edge of the case cuts off the haze.
+vec3 sunShaft(vec3 eye, vec3 toSurface) {
+  if (uDawn <= 0.) return vec3(0.);
+  vec3 from = onPane(eye), delta = onPane(eye + toSurface) - from;
+  vec2 t = (vec2(.18, .82) - from.x) / (abs(delta.x) < 1e-5 ? 1e-5 : delta.x);
+  float start = max(0., min(t.x, t.y)), end = min(1., max(t.x, t.y));
+  if (end <= start) return vec3(0.);
+  float density = 0.;
+  float offset = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584))));
+  for (int i = 0; i < shaftSteps; i++) {
+    vec3 q = from + delta * mix(start, end, (float(i) + offset) / float(shaftSteps));
+    float veil = (1. - smoothstep(.12, .32, abs(q.x - .5))) * (1. - .74 * q.z);
+    veil *= smoothstep(.035, .25, q.y) * (1. - smoothstep(.84, .94, q.y));
+    density += sunshine(q) * veil * (.78 + .15 * sin(51. * q.y + q.x * 8.) + .07 * cos(183. * q.y));
+  }
+  float forward = max(0., dot(normalize(toSurface), normalize(MORNING)));
+  float air = length(toSurface) * (end - start) * density / float(shaftSteps);
+  return uDawn * vec3(.223, .107, .034) * (1. - exp(-air * (.93 + .8 * pow(forward, 6.))));
+}`
+
 /** Colours of the light, in linear light. The sheet's cream for the lamp, its amber for the cove. */
 export const GLOW = {
   cove: scaled("#ffb668", 1.65),
@@ -226,16 +288,19 @@ export const BOUNCE_GRID = [22, 9, 17] as const
 
 // Everything in the room shares these lights. Colours are linear light; objects store display-encoded colours.
 export const ROOM = `
+${SUNRISE}
+${SUNLIGHT}
+uniform float uElectric;
 const vec3 LAMP = ${vec3(LAMP)};
 // The piano's shading calls its key light SUN. Here that is the lamp, seen from the strings.
 const vec3 SUN = ${vec3(SUN)};
-const vec3 BULB = ${vec3(scaled("#ffdaa9", 1.95))};
+#define BULB (${vec3(scaled("#ffdaa9", 1.95))} * uElectric)
 const vec3 COVE_LIGHT = ${vec3(scaled("#ffd197", 1.32))};
 const vec3 NIGHT = ${vec3(scaled("#5477ae", .22))};
 const vec3 WINDOW = vec3(${((WINDOW.parting[0]! + WINDOW.parting[1]!) / 2).toFixed(3)}, 1.3, ${(WALLS.curtains - .05).toFixed(3)});
 uniform highp samplerCube bulbDepth;
-uniform highp sampler2D bounce;
-uniform int shadowSteps, shadowRays, coveCount;
+uniform highp sampler2D bounce, morningBounce;
+uniform int shadowSteps, shadowRays, coveCount, shadeTaps, lampSearch, lampTaps;
 const int COVES = ${COVE.length};
 const vec3 COVE_A[COVES] = vec3[](${COVE.map(([[x, z]]) => vec3([x, COVE_HEIGHT, z])).join(",")});
 const vec3 COVE_B[COVES] = vec3[](${COVE.map(([, [x, z]]) => vec3([x, COVE_HEIGHT, z])).join(",")});
@@ -246,8 +311,10 @@ const vec2 BEND = vec2(${CORNER.x.toFixed(3)}, ${CORNER.z.toFixed(3)});
 const float RADIUS = ${CORNER.radius.toFixed(3)};
 vec3 toLight(vec3 c) { return pow(max(c, vec3(0.)), vec3(2.2)); }
 vec3 toDisplay(vec3 c) { return pow(max(c, vec3(0.)), vec3(1. / 2.2)); }
-// Indoors there is too little air to see.
-vec3 atmosphere(vec3 c, vec3 fromEye) { return c; }
+vec3 atmosphere(vec3 c, vec3 fromEye) {
+  if (uDawn <= 0.) return c;
+  return toDisplay(toLight(c) + sunShaft(cameraPosition, fromEye));
+}
 
 // The extended source softens the shadow as it moves away from the blocker.
 float lampVisibility(vec3 p, vec3 n) {
@@ -263,7 +330,7 @@ float lampVisibility(vec3 p, vec3 n) {
   vec2 tap = vec2(1., 0.);
   float spread = .004;
   float slope = max(.22, -dot(ray,n));
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < lampSearch; i++) {
     vec3 offset = (tap.x * tangent + tap.y * bitangent) * (.013 * float(i));
     float hit = textureLod(bulbDepth, ray + offset, 0.).r;
     float receiver = dist * (1. + dot(offset,n) / slope);
@@ -275,8 +342,8 @@ float lampVisibility(vec3 p, vec3 n) {
   float lit = 0.;
   float rotation = 6.283185 * fract(dot(floor(ray * 640.),vec3(.06711,.00584,.317)));
   tap = vec2(cos(rotation),sin(rotation));
-  for (int i = 0; i < 20; i++) {
-    vec3 offset = (tap.x * tangent + tap.y * bitangent) * spread * sqrt((float(i) + .5) / 20.);
+  for (int i = 0; i < lampTaps; i++) {
+    vec3 offset = (tap.x * tangent + tap.y * bitangent) * spread * sqrt((float(i) + .5) / float(lampTaps));
     float hit = textureLod(bulbDepth, ray + offset, 0.).r;
     // Project the neighbouring sample back onto the receiving plane.
     float receiver = dist * (1. + dot(offset,n) / slope);
@@ -284,7 +351,7 @@ float lampVisibility(vec3 p, vec3 n) {
     lit += hit < .01 ? 1. : smoothstep(receiver - 2. * bias, receiver - bias, hit);
     tap = turn * tap;
   }
-  return lit / 20.;
+  return lit / float(lampTaps);
 }
 
 // The lower and upper rims are 105 and 129 mm from the bulb, with radii 192 and 110 mm.
@@ -387,7 +454,7 @@ float furnitureShadow(vec3 p, vec3 to) {
 // How much of the room's bounced light reaches p past the furniture beside it.
 float furnitureShade(vec3 p, vec3 n) {
   float hidden = 0.;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < shadeTaps; i++) {
     float h = .04 + .12 * float(i * i);
     hidden += (1. - .3 * float(i)) * (h - clamp(furniture(p + n * h, h), 0., h)) / h;
   }
@@ -465,22 +532,26 @@ vec3 windowLight(vec3 p, vec3 n) {
   vec3 d = WINDOW - p;
   float r2 = dot(d, d);
   vec3 l = d * inversesqrt(r2);
-  return NIGHT * max(dot(n, l), 0.) * max(l.z, 0.) / (r2 + .3);
+  float aperture = max(dot(n, l), 0.) * max(l.z, 0.) / (r2 + .3);
+  if (uDawn <= 0.) return NIGHT * aperture;
+  vec3 sky = vec3(4.4, 3.7, 3.35) * aperture;
+  float beam = max(dot(n, normalize(MORNING)), 0.) * sunlit(p, n);
+  return mix(NIGHT * aperture, sky + vec3(16., 7.6, 3.18) * beam, uDawn);
 }
 
 // Light straight from the lamp, the cove, the shelf strips and the window.
 vec3 directLight(vec3 p, vec3 n, float visibility) {
-  return lampLight(p, n, visibility) + panelLight(p, n) + windowLight(p, n);
+  return lampLight(p, n, visibility) + uElectric * panelLight(p, n) + windowLight(p, n);
 }
 
 // Each horizontal slice occupies one row of the atlas. Interpolate between heights
 // and combine the three incoming hemispheres that face the surface.
-vec3 incoming(vec3 p, vec3 sides, vec3 weight) {
+vec3 incoming(highp sampler2D field, vec3 p, vec3 sides, vec3 weight) {
   const vec2 tiles = vec2(6., ${BOUNCE_GRID[1]}.);
   vec2 uv = (p.xz + vec2(0., floor(p.y))) / tiles;
-  vec3 a = textureLod(bounce, uv + vec2(sides.x / 6., 0.), 0.).rgb;
-  vec3 b = textureLod(bounce, uv + vec2(sides.y / 6., 0.), 0.).rgb;
-  vec3 c = textureLod(bounce, uv + vec2(sides.z / 6., 0.), 0.).rgb;
+  vec3 a = textureLod(field, uv + vec2(sides.x / 6., 0.), 0.).rgb;
+  vec3 b = textureLod(field, uv + vec2(sides.y / 6., 0.), 0.).rgb;
+  vec3 c = textureLod(field, uv + vec2(sides.z / 6., 0.), 0.).rgb;
   return a * weight.x + b * weight.y + c * weight.z;
 }
 vec3 fillLight(vec3 p, vec3 n) {
@@ -490,7 +561,12 @@ vec3 fillLight(vec3 p, vec3 n) {
   vec3 st = clamp((p - lo) / (hi - lo), .5 / size, 1. - .5 / size);
   st.y = clamp(st.y * size.y - .5, 0., size.y - 1.001);
   vec3 sides = vec3(0., 1., 2.) + 3. * (1. - step(0.,n));
-  vec3 indirect = mix(incoming(st, sides, n*n), incoming(st + vec3(0.,1.,0.), sides, n*n), fract(st.y));
+  vec3 above = st + vec3(0.,1.,0.);
+  vec3 indirect = uElectric * mix(incoming(bounce, st, sides, n*n), incoming(bounce, above, sides, n*n), fract(st.y));
+  if (uDawn > 0.) {
+    vec3 sun = mix(incoming(morningBounce, st, sides, n*n), incoming(morningBounce, above, sides, n*n), fract(st.y));
+    indirect += uDawn * (1.55 * sun + vec3(.105, .074, .053));
+  }
   // A single bounce, with a little more for the light that goes on bouncing round a dark walnut room.
   return 1.4 * indirect * furnitureShade(p, n);
 }

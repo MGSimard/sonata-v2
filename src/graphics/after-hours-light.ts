@@ -1,20 +1,22 @@
-// Static lighting for the listening room. Both maps are made once, before the room is photographed for reflections.
+// Static lighting for the listening room, made before the room is photographed for reflections.
 import {
-  BackSide, Color, CubeCamera, type CubeTexture, Group, HalfFloatType, Mesh, NearestFilter, OrthographicCamera,
-  PlaneGeometry, RawShaderMaterial, Scene, ShaderMaterial, WebGLCubeRenderTarget, type WebGLRenderer, WebGLRenderTarget,
+  BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, type CubeTexture, DepthTexture, DoubleSide, Group, HalfFloatType,
+  Mesh, NearestFilter, OrthographicCamera, PlaneGeometry, Points, RawShaderMaterial, Scene, ShaderMaterial,
+  WebGLCubeRenderTarget, type WebGLRenderer, WebGLRenderTarget,
 } from "three"
-import { BOUNCE_GRID, CEILING, LAMP, WALLS } from "./after-hours-place"
+import { BOUNCE_GRID, CEILING, DAYLIGHT, LAMP, SUNRISE, WALLS } from "./after-hours-place"
 import { PHOTO } from "./after-hours-surfaces"
 
 /** Record distance from the bulb to opaque furniture and the instrument at rest. The lamp's fabric
  * transmits light and the inside of the fixture is closer than the near plane. */
-export function lampDepth(renderer: WebGLRenderer, room: Group, instrument: Group) {
+export function roomShadows(renderer: WebGLRenderer, room: Group, instrument: Group) {
   const target = new WebGLCubeRenderTarget(512, {
     type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false,
   })
   const camera = new CubeCamera(.125, 12, target)
   camera.position.set(...LAMP)
   const shadows = new Scene()
+  const panes: Mesh[] = []
   const solid = new ShaderMaterial({
     side: BackSide,
     vertexShader: `
@@ -38,6 +40,7 @@ export function lampDepth(renderer: WebGLRenderer, room: Group, instrument: Grou
     const { defines, transparent } = part.material
     if (transparent || defines.FINISH_GLOW !== undefined || defines.FINISH_SHADE !== undefined) return
     const caster = part.clone(false)
+    if (defines.FINISH_NIGHT !== undefined) panes.push(caster)
     caster.material = solid
     caster.matrixAutoUpdate = false
     caster.matrix.copy(part.matrixWorld)
@@ -68,8 +71,67 @@ export function lampDepth(renderer: WebGLRenderer, room: Group, instrument: Grou
   renderer.setClearColor(0, 1)
   camera.update(renderer, shadows)
   renderer.setClearColor(clear, alpha)
+
+  // Project parallel rays back onto the curtain wall. Each texel measures the
+  // unobstructed distance from the glass, both for surfaces and for airborne dust.
+  const { x, z, slopeX, slopeY, reach, width } = DAYLIGHT
+  const sun = new OrthographicCamera(-width / 2, width / 2, CEILING, 0, 0, reach)
+  sun.position.set(x, 0, z)
+  const projection = sun.projectionMatrix.elements
+  projection[8] = -slopeX * projection[0]
+  projection[9] = -slopeY * projection[5]
+  sun.projectionMatrixInverse.copy(sun.projectionMatrix).invert()
+  const sunDepth = new DepthTexture(384, 1536)
+  const sunlight = new WebGLRenderTarget(384, 1536, { depthTexture: sunDepth })
+  for (const material of materials) {
+    material.side = DoubleSide
+    material.needsUpdate = true
+  }
+  for (const pane of panes) pane.visible = false
+  renderer.setRenderTarget(sunlight)
+  renderer.render(shadows, sun)
+  renderer.setRenderTarget(null)
   for (const material of materials) material.dispose()
-  return target.texture
+  return { bulb: target.texture, sun: sunDepth }
+}
+
+/** The air moves slowly across the shaft. A speck goes dark when it crosses a shadow. */
+export function sunDust(depth: DepthTexture, time: { value: number }, dawn: { value: number }) {
+  const geometry = new BufferGeometry()
+  const seeds = Float32Array.from({ length: 3600 * 3 }, Math.random)
+  geometry.setAttribute("position", new BufferAttribute(seeds, 3))
+  const dust = new Points(geometry, new ShaderMaterial({
+    uniforms: { sunDepth: { value: depth }, uTime: time, uDawn: dawn },
+    transparent: true, depthWrite: false, premultipliedAlpha: true,
+    vertexShader: `
+      ${SUNRISE}
+      uniform float uTime;
+      varying float light;
+      void main() {
+        float id = float(gl_VertexID);
+        float phase = id + uTime * (.24 + .11 * position.z);
+        float depth = .14 + 5.5 * position.z + .066 * sin(phase);
+        float y = fract(position.y - uTime * (.003 + .004 * position.x));
+        float x = (position.x - .5) * .43 + .055 * sin(phase * .83);
+        vec3 p = GLASS + vec3(x, y * BEAM_SIZE.y + .042 * cos(phase), 0.) - depth * MORNING;
+        vec4 view = viewMatrix * vec4(p, 1.);
+        float size = fract(id * .618034);
+        gl_PointSize = clamp((2.2 + 5. * size * size) / max(.2, -view.z), 1.5, 7.);
+        light = sunshine(onPane(p)) * uDawn * (.21 + .62 * size * size) * (.72 + .28 * sin(phase * 2.));
+        light *= smoothstep(.12, .5, -view.z) * (1. - smoothstep(.065, .105, abs(x)));
+        gl_Position = projectionMatrix * view;
+      }`,
+    fragmentShader: `
+      varying float light;
+      void main() {
+        vec2 d = gl_PointCoord * 2. - 1.;
+        gl_FragColor = vec4(vec3(1., .82, .53) * light * exp(-4. * dot(d,d)), 0.);
+      }`,
+  }))
+  dust.frustumCulled = false
+  dust.renderOrder = 5
+  dust.onBeforeRender = () => { geometry.setDrawRange(0, dawn.value > 0 ? seeds.length / 3 : 0) }
+  return dust
 }
 
 // Each voxel holds six diffuse averages. A texel in the first room capture represents a small

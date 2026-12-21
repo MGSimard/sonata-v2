@@ -9,6 +9,7 @@ import { WinterAir } from "./winter-air"
 
 /** Something that happened in the Scene. Places are in metres, on the water. */
 export type Moment =
+  | { kind: "after-hours"; rain: number }
   | { kind: "winter"; calm: boolean }
   | { kind: "fuse" } | { kind: "wake" } | { kind: "dawn" }
   | (Place & { kind: "surface" })
@@ -302,6 +303,10 @@ export class Ambience {
   // ----- What the music sets loose ----------------------------------------------
 
   handle(moment: Moment) {
+    if (moment.kind === "after-hours") {
+      this.rain.intensity = moment.rain
+      return
+    }
     if (moment.kind === "winter") {
       this.winter.calm = moment.calm
       return
