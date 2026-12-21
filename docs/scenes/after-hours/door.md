@@ -18,6 +18,7 @@ To regenerate the GLB in a separate background file from the repository root, ru
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python tools/blender/door.py
+node tools/blender/pack-after-hours.mjs
 ```
 
 Both Blender and the wall geometry read the opening dimensions from `src/graphics/door.json`.

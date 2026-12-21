@@ -22,6 +22,7 @@ Run the [generator](../../../tools/blender/lamp_table.py) in PowerShell from the
 $blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
 & $blender --background --factory-startup --python-exit-code 1 --python tools/blender/lamp_table.py
 & $blender --background --factory-startup --python-exit-code 1 --python tools/blender/lamp_table.py -- --clay
+node tools/blender/pack-after-hours.mjs
 ```
 
 The files in `assets/after-hours/lamp-table/` are `LampTable-Lit.blend`, `LampTable-Clay.blend` and `Clay.glb`. The live Blender workbench uses a separate `LampTable.blend`. Render frame 1 for the [studio view](baseline/comparisons/05-lamp-table-studio.png). The export embeds the linen emission map and walnut colour map. Material properties identify each finish to the [room renderer](../../../src/graphics/after-hours.ts).

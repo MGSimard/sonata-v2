@@ -24,6 +24,7 @@ Run from the repository root in PowerShell with Blender 5.3. The [generator](../
 $blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
 & $blender --background --factory-startup --python-exit-code 1 --python tools/blender/banquette.py
 & $blender --background --factory-startup --python-exit-code 1 --python tools/blender/banquette.py -- --clay
+node tools/blender/pack-after-hours.mjs
 ```
 
 The generated Blender files are `Banquette-Leather.blend` and `Banquette-Clay.blend` in `assets/after-hours/banquette/`. The live MCP session uses a separate `Banquette.blend` there. Only the six parts under the banquette root go into the GLB. The camera, lights and floor stay in Blender.

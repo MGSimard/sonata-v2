@@ -12,13 +12,18 @@ The old box extended 10 cm past the straight part of the shelving wall. The shor
 
 The [Blender study](baseline/comparisons/13-rug-blender.png) shows the complete repeat. The [floor-level view](baseline/comparisons/13-rug-edge.png) shows the lower cord, mitred border and rounded corner. The knots and dye variation are in the colour map. Sonata adds the light on the pile, the wrap around the cord and the shadow on the walnut. Judge how much of the pattern should stand out from [the door](baseline/comparisons/13-rug-entry.png) and [the opening camera](baseline/comparisons/13-rug-opening.png).
 
+## Approved texture
+
+Draw the pattern at 3120 × 4080, then scale the finished map to 1566 × 2048 in Blender before WebP export. The owner preferred the softer edges because they look like wool fibres. The pattern stays legible from the piano. Compare the [opening](baseline/comparisons/33-rug-2048-opening.png), [bench](baseline/comparisons/33-rug-2048-bench.png) and [border](baseline/comparisons/33-rug-2048-edge.png). Each sheet shows the original on the left and the approved version on the right.
+
 ## Rebuild
 
 Run `node tools/blender/rug.mjs` from the repository root to draw `assets/after-hours/rug/Madder.jpg`. In the dedicated `assets/after-hours/rug/Rug.blend` workspace, load the absolute path to `tools/blender/rug.py` with `runpy.run_path`. Call its `build(clay=True)` for the corner study or `build()` for the complete rug. Each pass creates a new scene. The wool pass embeds the colour map and exports `public/after-hours/rug.glb`. Blender and Sonata share `src/graphics/rug.json`.
 
-To generate a separate working file, run the following after drawing the map. The second command captures the room with Vite running on port 5173.
+To generate a separate working file, run the following after drawing the map. The first command exports the model, the second packs it and the third captures the room with Vite running on port 5173.
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python tools/blender/rug.py
+node tools/blender/pack-after-hours.mjs
 node tools/blender/after-hours-shoot.mjs rug
 ```

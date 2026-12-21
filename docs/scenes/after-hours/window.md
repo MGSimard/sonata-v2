@@ -24,10 +24,11 @@ Compare the hem [before](baseline/comparisons/12-folds-before.png) and [after](b
 
 The Blender workspace is `assets/after-hours/window/Window.blend`. The generator reads `src/graphics/window.json` for the wall opening and the gap in the curtains. In the dedicated file, load `tools/blender/window.py` with `runpy.run_path` and call its `build(clay=True)` for the plain study or `build()` for the velvet. Both create a new scene. Only the velvet pass writes `public/after-hours/window.glb`.
 
-To generate the GLB in a separate file, run the following from the repository root. The second command captures the views with Vite on port 5173.
+To generate the GLB in a separate file, run the following from the repository root. The first command exports the model, the second packs it and the third captures the views with Vite on port 5173.
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python tools/blender/window.py
+node tools/blender/pack-after-hours.mjs
 node tools/blender/after-hours-shoot.mjs window
 node tools/blender/after-hours-shoot.mjs folds assets/after-hours/window/folds
 ```
