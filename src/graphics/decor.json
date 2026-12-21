@@ -1,0 +1,21 @@
+{
+  "frame": {
+    "height": 1.559,
+    "halfWidth": 0.5935,
+    "halfHeight": 0.46138
+  },
+  "console": {
+    "x": 4.085,
+    "z": -1.4365,
+    "halfWidth": 0.813,
+    "halfDepth": 0.175,
+    "legOffset": 0.603,
+    "foot": 0.115
+  },
+  "tea": {
+    "x": -2.33,
+    "z": 0.221,
+    "radius": 0.234,
+    "foot": 0.146
+  }
+}

@@ -44,6 +44,11 @@ it("draws all 88 keys in pitch order and drives the right pedal", async () => {
   let pedalTagged = true
   for (let i = 0; i < indices.count; i++) {
     const vertex = indices.getX(i)
+    if (_tag.getX(vertex) >= 10) {
+      // The visual string cutoff assumes float32 heights in [0.5, 1).
+      const height = position.getY(vertex)
+      if (height <= .5 || height >= 1) throw Error("Check the string displacement cutoff")
+    }
     const id = _ids.getX(vertex)
     if (!controls[id]) continue
     if (id === pedal && _tag.getX(vertex) !== -386) pedalTagged = false
@@ -70,8 +75,27 @@ it("draws all 88 keys in pitch order and drives the right pedal", async () => {
   const action = mechanism(parts, presses)
   action.update(1)
   expect(action.pedal.value).toBe(0)
+  const resting = action.pose.version
+  action.update(1.01)
+  expect(action.pose.version).toBe(resting)
   presses.set([1, 1], 264)
   action.update(1.1)
   expect(action.pedal.value).toBe(1)
+  expect(action.pose.version).toBeGreaterThan(resting)
+  const sustained = action.pose.version
+  action.update(1.2)
+  expect(action.pose.version).toBe(sustained)
+  presses.set([1.2, Infinity, 80], 39 * 3)
+  action.update(1.23)
+  expect(action.pose.version).toBeGreaterThan(sustained)
+  presses[39 * 3 + 1] = 1.4
+  presses.set([0, 1.4], 264)
+  action.update(8)
+  const released = action.pose.version
+  action.update(9)
+  expect(action.pose.version).toBe(released)
+  presses.set([9, Infinity, 80], 39 * 3)
+  action.update(9.03)
+  expect(action.pose.version).toBeGreaterThan(released)
   action.pose.dispose()
 })

@@ -1,4 +1,12 @@
-# Winter Clearing spruce
+# Blender assets
+
+## After Hours
+
+The notes for the [banquette](../../docs/scenes/after-hours/banquette.md#rebuild), [lamp and side table](../../docs/scenes/after-hours/lamp-table.md#rebuild), [headphones and sleeve](../../docs/scenes/after-hours/headphones.md#rebuild), [record wall](../../docs/scenes/after-hours/record-wall.md#rebuild), [door](../../docs/scenes/after-hours/door.md#rebuild), [window](../../docs/scenes/after-hours/window.md#rebuild), [rug](../../docs/scenes/after-hours/rug.md#rebuild), [slatted wall](../../docs/scenes/after-hours/nook.md#rebuild) and [floor and ceiling](../../docs/scenes/after-hours/timber.md#rebuild) cover the clay and material passes, Blender workspaces and in-room cameras.
+
+The generators export into `public/after-hours`, with textures as WebP at quality 90. Then run `node tools/blender/pack-after-hours.mjs`, which compresses the geometry with gltfpack and skips files that are already packed. The set is about 10.3 MB, down from 29.6 MB with PNG and JPEG textures and plain geometry. Same-camera frames differ only by sub-pixel edges and faint texture noise.
+
+## Winter Clearing spruce
 
 Run from the repository root in PowerShell. The Python script owns the scene. Use a new Blender window for this work.
 

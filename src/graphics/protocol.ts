@@ -2,7 +2,7 @@ import type { Moment } from "../audio/ambience"
 
 export type Quality = "low" | "medium" | "high"
 
-export const SCENE_IDS = ["horizon", "winter"] as const
+export const SCENE_IDS = ["horizon", "winter", "after-hours"] as const
 export type SceneId = (typeof SCENE_IDS)[number]
 
 /** Where the camera sits: angles in radians and distance in metres around the piano. */

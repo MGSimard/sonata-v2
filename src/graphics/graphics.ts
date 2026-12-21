@@ -1,7 +1,7 @@
 import type { PlayingEvent } from "../engine/engine"
 import type { Moment } from "../audio/ambience"
 import type { Ears } from "../audio/hearing"
-import { enterFirstPerson, firstPersonView, followPointers, orbitView, startCamera } from "./camera"
+import { enterFirstPerson, firstPersonView, followPointers, orbitView, rigFor, startCamera } from "./camera"
 import type { CameraPlace, FromWorker, GraphicsReadout, Quality, SceneId, ToWorker } from "./protocol"
 import GraphicsWorker from "./worker?worker"
 
@@ -47,7 +47,7 @@ export class Graphics {
     const canvas = document.createElement("canvas")
     this.#canvas = canvas
     this.#container.append(canvas)
-    this.#stopFollowing = followPointers(canvas, (update) => this.#moveCamera(update))
+    this.#stopFollowing = followPointers(canvas, (update) => this.#moveCamera(update), rigFor(this.#scene))
 
     const offscreen = canvas.transferControlToOffscreen()
     this.#worker = new GraphicsWorker()
@@ -102,7 +102,7 @@ export class Graphics {
   }
 
   ears(): Ears {
-    const { eye, target } = this.#camera.firstPerson ? firstPersonView(this.#camera) : orbitView(this.#camera)
+    const { eye, target } = this.#camera.firstPerson ? firstPersonView(this.#camera) : orbitView(this.#camera, rigFor(this.#scene))
     return { x: eye[0], y: eye[1], z: eye[2], yaw: Math.atan2(target[0] - eye[0], eye[2] - target[2]) }
   }
 

@@ -12,6 +12,10 @@ The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+## Resources
+
+Check `docs/resources/` before searching for an asset, a reference, a tool or documentation. Record each source you use or judge there.
+
 ## Scenes
 
 Load the `sonata-scene` skill when starting a Scene or continuing work on one.

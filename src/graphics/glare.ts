@@ -75,7 +75,7 @@ void main() {
 const COMPOSITE = `${HEAD}
 uniform sampler2D glow, shafts, core;
 uniform vec3 sun;
-uniform float aspect, squint, rayStrength, streakStrength;
+uniform float aspect, squint, rayStrength, streakStrength, exposure;
 void main() {
   // How much of the disc is uncovered right now, from its own blurred surroundings.
   float shining = sun.z * clamp(dot(texture(core, sun.xy).rgb, vec3(.3333)) / 1.5, 0., 1.);
@@ -105,6 +105,7 @@ void main() {
   float streak = exp(-abs(d.y) * 330.) * .55 + exp(-abs(d.y) * 65.) * .13;
   c += mix(vec3(1.,.72,.76), vec3(.48,.50,1.), smoothstep(.05,.7,abs(d.x))) * streak * streakStrength * shining / (1. + d.x * d.x * 9.);
   // Leave the painting alone and roll only the brightest light off toward white.
+  c *= exposure;
   const float knee = .78;
   vec3 over = max(c - knee, 0.) / (1. - knee);
   c = min(c, knee) + (1. - knee) * (1. - exp(-over));
@@ -149,7 +150,7 @@ export class Glare {
   #shrink = pass(DOWN, { texel: new Vector2() })
   #grow = pass(UP, { wide: null, texel: new Vector2(), tint: new Vector3(), wideTint: new Vector3() })
   #march = pass(SHAFTS, { sun: new Vector2(), aspect: 1 })
-  #composite = pass(COMPOSITE, { glow: null, shafts: null, core: null, sun: this.#sun, aspect: 1, squint: 1, rayStrength: 0, streakStrength: 0 })
+  #composite = pass(COMPOSITE, { glow: null, shafts: null, core: null, sun: this.#sun, aspect: 1, squint: 1, rayStrength: 0, streakStrength: 0, exposure: 1 })
   #look: GlareLook
   #direction: Vector3
 
@@ -178,7 +179,8 @@ export class Glare {
     fit(this.#shafts, 1)
   }
 
-  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, exposure = 1) {
+    this.#composite.uniforms.exposure!.value = exposure
     renderer.setRenderTarget(this.#scene)
     renderer.render(scene, camera)
 

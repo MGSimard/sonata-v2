@@ -29,9 +29,13 @@ export function createSonata() {
   const graphics = new Graphics(container, current.quality, current.scene)
 
   const ambience = audio.ambience()
+  ambience.rain.echo(audio.room.outside)
   function setAmbience() {
     ambience.setOn(current.ambience && current.scene === "horizon")
     ambience.winter.setOn(current.ambience && current.scene === "winter")
+    ambience.rain.setOn(current.ambience && current.scene === "after-hours")
+    // The room shapes the piano itself, so it stays when the ambience is off.
+    audio.room.setOn(current.scene === "after-hours")
   }
   setAmbience()
   ambience.move(graphics.ears())

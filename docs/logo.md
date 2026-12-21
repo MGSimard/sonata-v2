@@ -66,3 +66,18 @@ The spacing is by shape, not the font's own. Each gap is treated as a soft light
 ## Lockup
 
 Divide the capital height into three segments. The logomark is five segments tall, one above and one below the word, so both share a centre line. The gap between them is two segments.
+
+## Optical centre
+
+When the logo is centred in a space, centre what the eye sees, not the box. The tips of the mark taper to hairlines that don't count, so a box-centred logo looks off.
+
+To find the visible extent, blur the shape with a Gaussian whose standard deviation is one stem of the wordmark (39 units). The visible extent is where the blurred shape is at least half as strong as a stem blurred the same way. Units are those of the SVG files, with y pointing down.
+
+| Shape | Box | Visible extent | To centre it, move it |
+| --- | --- | --- | --- |
+| Logomark | 1210.46 × 464.42 | x 171 to 973, y 61 to 447 | 33 right, 21.5 up |
+| Lockup | 4042.03 × 464.42 | x 169 to 4025, y 61 to 447 | 76 left, 21.5 up |
+
+The mark looks low and to the left because its upper right tips fade sooner than its lower left one. In the lockup the upper right tips sit next to the word, so the lower left tip sets the left edge, and the lockup looks to the right.
+
+The icons (`scripts/metadata-icons.mjs`) and the link preview images (`scripts/metadata-cards.mjs`) use these offsets. The wordmark on its own is within 10 units, so it is centred by its box.

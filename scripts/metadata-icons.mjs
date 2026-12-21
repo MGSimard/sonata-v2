@@ -16,13 +16,18 @@ const logo = readFileSync(join(root, "docs/logo.svg"), "utf8");
 const [, vw, vh] = logo.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/).map(Number);
 const paths = logo.match(/<path[^>]*\/>/g).join("");
 
+// The logomark is centred optically, not by its box: 33 units right and 21.5 up (docs/logo.md).
+const OPTICAL = { x: 33, y: -21.5 };
+
 // One square tile. `markWidth` is the logomark's width as a share of the tile, `radius` the corner as a share.
 function tile({ markWidth, radius }) {
   const size = 512;
   const w = size * markWidth;
   const h = (w * vh) / vw;
   const s = w / vw;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}"><rect width="${size}" height="${size}" rx="${size * radius}" fill="${NAVY}"/><g fill="${BLUSH}" transform="translate(${(size - w) / 2} ${(size - h) / 2}) scale(${s})">${paths}</g></svg>`;
+  const x = (size - w) / 2 + OPTICAL.x * s;
+  const y = (size - h) / 2 + OPTICAL.y * s;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}"><rect width="${size}" height="${size}" rx="${size * radius}" fill="${NAVY}"/><g fill="${BLUSH}" transform="translate(${x} ${y}) scale(${s})">${paths}</g></svg>`;
 }
 
 // Rounded for browser tabs, square and full-bleed where the platform applies its own mask.

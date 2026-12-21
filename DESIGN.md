@@ -115,8 +115,9 @@ The logo is always one colour. The files are filled black; change the `fill` on 
 | Lockup unit | One segment, a third of the capital height |
 | Logomark height in the lockup | 5 segments |
 | Gap between logomark and wordmark | 2 segments |
+| Centring | Optical: centre the visible extent, not the box |
 
-The formulas, pair gaps and rejected versions are in `docs/logo.md`.
+The formulas, pair gaps, optical offsets and rejected versions are in `docs/logo.md`.
 
 The lockup goes at the top left of the screen, followed by a short horizontal line.
 

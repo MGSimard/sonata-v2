@@ -12,7 +12,7 @@ If the apartment windows lit up in answer to every note, the player would sudden
 
 ## Write the brief
 
-Contributors can start with a written pitch in a feature issue. When production begins, keep the brief beside this guide and link any issue and chosen references. See [Infinite Horizon](infinite-horizon.md) and [Winter Clearing](winter-clearing.md) for examples.
+Contributors can start with a written pitch in a feature issue. When production begins, keep the brief beside this guide and link any issue and chosen references. See [Infinite Horizon](infinite-horizon.md), [Winter Clearing](winter-clearing.md) and [After Hours](after-hours/README.md) for examples. A Scene with many objects can keep its brief in a folder named after it, with one page per object beside it.
 
 Use the prompts that help with the current decision.
 
