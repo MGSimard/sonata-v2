@@ -28,6 +28,9 @@ function run({ canvas, quality, scene: id, camera: firstCamera, size: firstSize 
 
   let target = firstCamera
   const camera = { ...firstCamera }
+  let moving = false
+  const viewpoint = () => camera.firstPerson ? firstPersonView(camera) : orbitView(camera)
+  let position = viewpoint()
   /** How lively the scene glows; rises with each note and settles on its own. */
   let energy = 0
   const motion = new PerformanceMotion()
@@ -52,15 +55,12 @@ function run({ canvas, quality, scene: id, camera: firstCamera, size: firstSize 
   }
 
   function draw(time: number) {
-    if (camera.firstPerson) {
-      const { eye, target } = firstPersonView(camera)
-      return view.draw(time, energy, eye, target, null)
-    }
-    const { eye, target } = orbitView(camera)
-    view.draw(time, energy, eye, target, motion.amount(time))
+    view.draw(time, energy, position.eye, position.target, camera.firstPerson ? null : motion.amount(time))
   }
 
   function moveCamera(elapsed: number) {
+    if (!moving) return
+    moving = false
     // Sitting down starts from the resting gaze, not from where the player last looked.
     if (camera.firstPerson !== target.firstPerson) {
       camera.lookYaw = target.lookYaw
@@ -72,7 +72,9 @@ function run({ canvas, quality, scene: id, camera: firstCamera, size: firstSize 
       const delta = target[key] - camera[key]
       // Finish subpixel easing so a resting view has a stable camera matrix.
       camera[key] = Math.abs(delta) < 1e-7 ? target[key] : camera[key] + delta * ease
+      if (camera[key] !== target[key]) moving = true
     }
+    position = viewpoint()
   }
 
   let measuring = false
@@ -153,11 +155,13 @@ function run({ canvas, quality, scene: id, camera: firstCamera, size: firstSize 
         scene.presses.set([message.on ? 1 : 0, toSeconds(message.time)], scene.presses.length - 2)
         return
       case "size":
+        // The piano overlay can change the framing without resizing the canvas.
+        if (size.width !== message.size.width || size.height !== message.size.height) resized = true
         size = message.size
-        resized = true
         return
       case "camera":
         target = message.camera
+        moving = true
         return
       case "measure":
         measuring = message.on
