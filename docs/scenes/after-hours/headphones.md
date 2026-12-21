@@ -21,6 +21,7 @@ From the repository root, run the [cover printer](../../../tools/blender/night-p
 node tools/blender/night-pieces.mjs
 $blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
 & $blender --background --factory-startup --python-exit-code 1 --python tools/blender/headphones.py
+node tools/blender/pack-after-hours.mjs
 ```
 
 Append `-- --clay` for a local clay export. The working files stay under `assets/after-hours/headphones/`. The live session uses `Headphones.blend`. Headless passes write separate files. Render frame 1 to see the [studio view](baseline/comparisons/06-headphones-studio.png).

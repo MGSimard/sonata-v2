@@ -23,6 +23,7 @@ $dir = 'assets/after-hours/decor'
 New-Item -ItemType Directory -Force $dir | Out-Null
 curl.exe -fsSL 'https://images.metmuseum.org/CRDImages/dp/web-large/DP813609.jpg' -o "$dir/372754.jpg"
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python tools/blender/decor.py
+node tools/blender/pack-after-hours.mjs
 # With the Vite app running on port 5173
 node tools/blender/after-hours-shoot.mjs decor "$dir/live"
 ```

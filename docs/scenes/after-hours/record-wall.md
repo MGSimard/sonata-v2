@@ -26,6 +26,7 @@ From the repo root in PowerShell with Blender 5.3 and Chrome installed, run
 $blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
 & $blender --background --factory-startup --python-exit-code 1 --python tools/blender/turntable.py -f 1 -- --clay
 & $blender --background --factory-startup --python-exit-code 1 --python tools/blender/turntable.py -f 1
+node tools/blender/pack-after-hours.mjs
 node tools/blender/pines.mjs
 ```
 
