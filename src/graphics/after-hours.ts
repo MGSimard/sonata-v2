@@ -622,7 +622,8 @@ function photographStrings(renderer: WebGLRenderer, instrument: Group) {
 /** The lamp and the cove light the piano. Its black lacquer mostly shows the room. */
 const piano = (uniforms: PianoLook["uniforms"]): PianoLook => ({
   uniforms,
-  glsl: `${ROOM}
+  glsl: `#define PIANO_LIGHTING
+${ROOM}
 ${SURROUNDINGS}
 #define PIANO_NORMAL
 // The broad underside of the open lid, after the instrument's scale correction.

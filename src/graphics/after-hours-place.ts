@@ -349,8 +349,14 @@ const vec3 NIGHT = ${vec3(scaled("#5477ae", .22))};
 const vec3 WINDOW = vec3(${((WINDOW.parting[0]! + WINDOW.parting[1]!) / 2).toFixed(3)}, 1.3, ${(WALLS.curtains - .05).toFixed(3)});
 uniform highp samplerCube bulbDepth;
 uniform highp sampler2D bounce, morningBounce;
-uniform int shadowSteps, shadowRays, coveCount, shadeTaps, lampSearch, lampTaps;
+uniform int shadowSteps, shadowRays, shadeTaps;
 const int COVES = ${COVE.length};
+#ifdef PIANO_LIGHTING
+// Fixed bounds let the piano shader use constant strip coordinates.
+const int coveCount = COVES, lampSearch = 8, lampTaps = 20;
+#else
+uniform int coveCount, lampSearch, lampTaps;
+#endif
 const vec3 COVE_A[COVES] = vec3[](${COVE.map(([[x, z]]) => vec3([x, COVE_HEIGHT, z])).join(",")});
 // Each strip's direction and length, the wall it faces, the way the slot aims, and its direction for
 // averaging (every run turns between +x and -z, so the sign keeps them from cancelling).
@@ -527,6 +533,9 @@ vec3 coveLight(vec3 p, vec3 n) {
   }
   // The slot is long, so a piece of furniture under it casts a soft wedge rather than a column.
   // Look toward where the runs light p from, weighted by how much each gives, and to either side along them.
+  // The grand sits clear of the perimeter furniture. Keep its own lamp
+  // shadows, but skip tracing the cove through the tables and banquette.
+  #ifndef PIANO_LIGHTING
   if (lines > 1e-4 && furniture(p, 1.6) < 1.6) {
     vec3 from = p + n * .02, nearest = centre / lines;
     vec3 spread = .38 * (nearest.y - p.y) * normalize(along + vec3(1e-6, 0., 0.));
@@ -538,6 +547,7 @@ vec3 coveLight(vec3 p, vec3 n) {
     }
     sum *= shadow;
   }
+  #endif
   // The top few centimetres of wood catch the light bouncing off the slot.
   float top = exp(-max(${CEILING.toFixed(3)} - p.y, 0.) * 22.) * (1. - abs(n.y));
   float lit = max(1. - smoothstep(-1.1, -.9, p.z), smoothstep(4., 4.3, p.x));
@@ -622,7 +632,11 @@ vec3 fillLight(vec3 p, vec3 n) {
     indirect += uDawn * (1.55 * sun + vec3(.105, .074, .053));
   }
   // A single bounce, with a little more for the light that goes on bouncing round a dark walnut room.
-  return 1.4 * indirect * furnitureShade(p, n);
+  #ifdef PIANO_LIGHTING
+    return 1.4 * indirect;
+  #else
+    return 1.4 * indirect * furnitureShade(p, n);
+  #endif
 }
 
 vec3 roomLight(vec3 p, vec3 n) {
