@@ -1,7 +1,7 @@
 // Static lighting for the listening room, made before the room is photographed for reflections.
 import {
   BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, type CubeTexture, DepthTexture, DoubleSide, Group, HalfFloatType,
-  Mesh, NearestFilter, OrthographicCamera, PlaneGeometry, Points, RawShaderMaterial, Scene, ShaderMaterial,
+  Mesh, MeshDepthMaterial, NearestFilter, type Object3D, OrthographicCamera, PlaneGeometry, Points, RawShaderMaterial, Scene, ShaderMaterial,
   WebGLCubeRenderTarget, type WebGLRenderer, WebGLRenderTarget,
 } from "three"
 import { BOUNCE_GRID, CEILING, DAYLIGHT, LAMP, SUNRISE, WALLS } from "./after-hours-place"
@@ -92,16 +92,51 @@ export function roomShadows(renderer: WebGLRenderer, room: Group, instrument: Gr
   renderer.render(shadows, sun)
   renderer.setRenderTarget(null)
   for (const material of materials) material.dispose()
-  return { bulb: target.texture, sun: sunDepth }
+  return { bulb: target.texture, sun: sunDepth, sunlight: player(sun) }
+}
+
+/** Objects on this layer cast a moving shadow in the sunlight. */
+export const SUN_CASTER = 1
+
+/** The moving player's silhouette in the same projection as the room's sunlight. Sampled beside
+ * the room's own map, the nearer of the two decides whether a point is in the sun. */
+function player(sun: OrthographicCamera) {
+  const depth = new DepthTexture(384, 1536)
+  const target = new WebGLRenderTarget(384, 1536, { depthTexture: depth })
+  const solid = new MeshDepthMaterial({ side: DoubleSide, colorWrite: false })
+  sun.layers.set(SUN_CASTER)
+  let empty = false
+  return {
+    depth,
+    /** Draw the casters in `scene`, or clear the map once when nothing casts. */
+    draw(renderer: WebGLRenderer, scene: Scene, cast: boolean) {
+      if (!cast && empty) return
+      const override = scene.overrideMaterial, background = scene.background
+      scene.overrideMaterial = solid
+      scene.background = null
+      renderer.setRenderTarget(target)
+      if (cast) renderer.render(scene, sun)
+      else renderer.clear()
+      renderer.setRenderTarget(null)
+      scene.overrideMaterial = override
+      scene.background = background
+      empty = !cast
+    },
+  }
+}
+
+/** Let every mesh under `root` cast a moving shadow in the sunlight. */
+export function castInSunlight(root: Object3D) {
+  root.traverse(part => part.layers.enable(SUN_CASTER))
 }
 
 /** The air moves slowly across the shaft. A speck goes dark when it crosses a shadow. */
-export function sunDust(depth: DepthTexture, time: { value: number }, dawn: { value: number }) {
+export function sunDust(depth: DepthTexture, player: DepthTexture, time: { value: number }, dawn: { value: number }) {
   const geometry = new BufferGeometry()
   const seeds = Float32Array.from({ length: 3600 * 3 }, Math.random)
   geometry.setAttribute("position", new BufferAttribute(seeds, 3))
   const dust = new Points(geometry, new ShaderMaterial({
-    uniforms: { sunDepth: { value: depth }, uTime: time, uDawn: dawn },
+    uniforms: { sunDepth: { value: depth }, playerDepth: { value: player }, uTime: time, uDawn: dawn },
     transparent: true, depthWrite: false, premultipliedAlpha: true,
     vertexShader: `
       ${SUNRISE}

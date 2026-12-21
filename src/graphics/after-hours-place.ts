@@ -262,7 +262,7 @@ const scaled = (hex: string, k: number) => linear(hex).map(v => v * k)
 // A point in the shaft projects onto the depth map at the same place as
 // the patch it illuminates. The curtain edges, lid and furniture break up both.
 export const SUNRISE = `
-uniform highp sampler2D sunDepth;
+uniform highp sampler2D sunDepth, playerDepth;
 uniform float uDawn;
 const vec3 MORNING = vec3(${DAYLIGHT.slopeX}, ${DAYLIGHT.slopeY}, 1.);
 const vec3 GLASS = vec3(${DAYLIGHT.x}, 0., ${DAYLIGHT.z});
@@ -273,7 +273,7 @@ vec3 onPane(vec3 p) {
 }
 float sunshine(vec3 q) {
   if (any(lessThan(q, vec3(0.))) || any(greaterThan(q, vec3(1.)))) return 0.;
-  return step(q.z, textureLod(sunDepth, q.xy, 0.).r);
+  return step(q.z, min(textureLod(sunDepth, q.xy, 0.).r, textureLod(playerDepth, q.xy, 0.).r));
 }`
 
 const SUNLIGHT = `

@@ -6,7 +6,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import type { Moment } from "../audio/ambience"
 import { addAtmosphere, type FigureLook } from "./atmosphere"
-import { bouncedLight, roomShadows, sunDust } from "./after-hours-light"
+import { bouncedLight, castInSunlight, roomShadows, sunDust } from "./after-hours-light"
 import { AfterHoursMusic } from "./after-hours-music"
 import {
   BANQUETTE, CASE, CEILING, CONSOLE, CORNER, corner, COVE, DAYLIGHT, DECK, DISPLAY, GLOW, NICHE, NOOK, PANEL_FROM,
@@ -771,11 +771,11 @@ class RoomCache {
     this.#valid = false
   }
 
-  draw(renderer: WebGLRenderer, camera: PerspectiveCamera, scene: Scene, dawn: number) {
+  draw(renderer: WebGLRenderer, camera: PerspectiveCamera, scene: Scene, dawn: number, live: boolean) {
     camera.updateMatrixWorld()
     // During orbit, reject hidden fragments before evaluating the five cove
     // shadow rays. Only pay for a capture once two views agree.
-    if (this.#dawn !== dawn || !this.#view.equals(camera.matrixWorld) || !this.#lens.equals(camera.projectionMatrix)) {
+    if (live || this.#dawn !== dawn || !this.#view.equals(camera.matrixWorld) || !this.#lens.equals(camera.projectionMatrix)) {
       this.#dawn = dawn
       this.#view.copy(camera.matrixWorld)
       this.#lens.copy(camera.projectionMatrix)
@@ -818,6 +818,7 @@ export class AfterHoursView implements SceneView {
   #animate?: (time: number, playing: number) => void
   #glare: Glare
   #room?: RoomCache
+  #sunlight?: ReturnType<typeof roomShadows>["sunlight"]
 
   constructor(canvas: OffscreenCanvas | HTMLCanvasElement, spec: SceneSpec, quality: Quality) {
     this.#renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" })
@@ -844,6 +845,7 @@ export class AfterHoursView implements SceneView {
       shaftSteps: { value: 16 },
       bulbDepth: { value: null as CubeTexture | null },
       sunDepth: { value: null as Texture | null },
+      playerDepth: { value: null as Texture | null },
       bounce: { value: null as Texture | null },
       morningBounce: { value: null as Texture | null },
       morningRoom: { value: null as CubeTexture | null },
@@ -888,6 +890,9 @@ export class AfterHoursView implements SceneView {
       const shadows = roomShadows(this.#renderer, room, instrument)
       lighting.bulbDepth.value = shadows.bulb
       lighting.sunDepth.value = shadows.sun
+      this.#sunlight = shadows.sunlight
+      lighting.playerDepth.value = shadows.sunlight.depth
+      shadows.sunlight.draw(this.#renderer, this.#scene, false)
       // Queue all remaining programs together. Drawing the survey straight
       // away would wait for each finish to link before starting the next.
       this.#scene.add(room, instrument, this.#character)
@@ -915,12 +920,13 @@ export class AfterHoursView implements SceneView {
         plate.value = photographStrings(this.#renderer, instrument)
       }
       this.#room = new RoomCache(this.#scene, room, samples)
-      this.#scene.add(instrument, this.#character, this.#music.beams, sunDust(shadows.sun, this.#shared.uTime, this.#music.dawn))
+      this.#scene.add(instrument, this.#character, this.#music.beams, sunDust(shadows.sun, shadows.sunlight.depth, this.#shared.uTime, this.#music.dawn))
     })
     seatedMannequin().then(({ figure: player, animate }) => {
       player.traverse(part => {
         if (part instanceof Mesh) addAtmosphere(part.material, figure(uniforms))
       })
+      castInSunlight(player)
       this.#character.add(player)
       this.#animate = animate
     }).catch(error => {
@@ -977,7 +983,10 @@ export class AfterHoursView implements SceneView {
     const bright = smooth(.63, .99, facing) * Math.min(1, 3 / distance)
     const exposure = 1 / (1 + dawn * (.12 + bright * 1.8))
     this.#exposure += (exposure - this.#exposure) * (1 - Math.exp(-elapsed / (exposure < this.#exposure ? .35 : 1.4)))
-    this.#room?.draw(this.#renderer, this.#camera, this.#scene, dawn)
+    // At dawn the player's moving shadow falls on the room too, so the cached room is redrawn each frame.
+    const shading = dawn > 0 && this.#character.visible
+    this.#sunlight?.draw(this.#renderer, this.#scene, shading)
+    this.#room?.draw(this.#renderer, this.#camera, this.#scene, dawn, shading)
     this.#glare.render(this.#renderer, this.#scene, this.#camera, this.#exposure)
   }
 }
