@@ -336,6 +336,14 @@ export const GLOW = {
 export const BOUNCE_GRID = [22, 9, 17] as const
 
 // Everything in the room shares these lights. Colours are linear light; objects store display-encoded colours.
+// The piano and bench occupy this box. Each height stores two horizontal
+// slices, one for each sign of the three axes.
+export const PIANO_GRID = [48, 48, 80] as const
+export const PIANO_BOX = `
+const vec3 grid = vec3(${PIANO_GRID.join(", ")});
+const vec3 lower = vec3(-.9, -.02, -2.8), extent = vec3(1.8, 2.2, 3.8);
+`
+
 export const ROOM = `
 ${SUNRISE}
 ${SUNLIGHT}
@@ -352,7 +360,7 @@ uniform highp sampler2D bounce, morningBounce;
 uniform int shadowSteps, shadowRays, shadeTaps;
 const int COVES = ${COVE.length};
 #ifdef PIANO_LIGHTING
-// Fixed bounds let the piano shader use constant strip coordinates.
+// Fixed bounds let the bake use constant strip coordinates.
 const int coveCount = COVES, lampSearch = 8, lampTaps = 20;
 #else
 uniform int coveCount, lampSearch, lampTaps;

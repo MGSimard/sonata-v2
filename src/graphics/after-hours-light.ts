@@ -4,7 +4,7 @@ import {
   Mesh, MeshDepthMaterial, NearestFilter, type Object3D, OrthographicCamera, PlaneGeometry, Points, RawShaderMaterial, Scene, ShaderMaterial,
   WebGLCubeRenderTarget, type WebGLRenderer, WebGLRenderTarget,
 } from "three"
-import { BOUNCE_GRID, CEILING, DAYLIGHT, LAMP, SUNRISE, WALLS } from "./after-hours-place"
+import { PIANO_BOX, PIANO_GRID, ROOM, BOUNCE_GRID, CEILING, DAYLIGHT, LAMP, SUNRISE, WALLS } from "./after-hours-place"
 import { PHOTO } from "./after-hours-surfaces"
 
 /** Record distance from the bulb to opaque furniture and the instrument at rest. The lamp's fabric
@@ -210,6 +210,29 @@ void main() {
   gl_FragColor = vec4(total / max(weight, .01), 1.);
 }`
 
+/** RGB stores square-root encoded cove intensity along three axes. Alpha holds
+ * lamp visibility for upward faces (keys) and lamp-facing surfaces respectively. */
+export function pianoLighting(renderer: WebGLRenderer, bulb: CubeTexture) {
+  const [x, y, z] = PIANO_GRID
+  const atlas = new WebGLRenderTarget(2 * x, y * z, { depthBuffer: false })
+  const material = new ShaderMaterial({
+    uniforms: { bulbDepth: { value: bulb }, uElectric: { value: 1 } },
+    vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }",
+    fragmentShader: `#define PIANO_LIGHTING
+      ${ROOM}
+      ${PIANO_BOX}
+      void main() {
+        vec2 uv = gl_FragCoord.xy / grid.xz;
+        vec3 p = lower + extent * vec3(fract(uv.x), (floor(uv.y) + .5) / grid.y, fract(uv.y));
+        mat3 axes = mat3(uv.x < 1. ? 1. : -1.);
+        vec3 strip = vec3(coveLight(p, axes[0]).r, coveLight(p, axes[1]).r, coveLight(p, axes[2]).r);
+        vec3 n = uv.x < 1. ? vec3(0., 1., 0.) : normalize(LAMP - p);
+        gl_FragColor = vec4(sqrt(strip), lampVisibility(p, n));
+      }`,
+  })
+  return renderAtlas(renderer, atlas, material)
+}
+
 export function bouncedLight(renderer: WebGLRenderer, surfaces: CubeTexture) {
   const [x, y, z] = BOUNCE_GRID
   const atlas = new WebGLRenderTarget(6 * x, y * z, { type: HalfFloatType, depthBuffer: false })
@@ -218,6 +241,10 @@ export function bouncedLight(renderer: WebGLRenderer, surfaces: CubeTexture) {
     vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }",
     fragmentShader: gather,
   })
+  return renderAtlas(renderer, atlas, material)
+}
+
+function renderAtlas(renderer: WebGLRenderer, atlas: WebGLRenderTarget, material: ShaderMaterial) {
   const quad = new Mesh(new PlaneGeometry(2, 2), material)
   quad.frustumCulled = false
   renderer.setRenderTarget(atlas)

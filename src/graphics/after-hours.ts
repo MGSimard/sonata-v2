@@ -7,11 +7,11 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
 import type { Moment } from "../audio/ambience"
 import { addAtmosphere, type FigureLook } from "./atmosphere"
-import { bouncedLight, castInSunlight, roomShadows, sunDust } from "./after-hours-light"
+import { pianoLighting, bouncedLight, castInSunlight, roomShadows, sunDust } from "./after-hours-light"
 import { AfterHoursMusic } from "./after-hours-music"
 import {
   BANQUETTE, CASE, CEILING, CONSOLE, CORNER, corner, COVE, DAYLIGHT, DECK, DISPLAY, GLOW, NICHE, NOOK, PANEL_FROM,
-  type Plan, ROOM, RUG, SLATS, SUN, TABLE, TEA_TABLE, WALLS, WINDOW,
+  type Plan, PIANO_BOX, ROOM, RUG, SLATS, SUN, TABLE, TEA_TABLE, WALLS, WINDOW,
 } from "./after-hours-place"
 import { type Finish, PHOTO, SURFACES, SURROUNDINGS } from "./after-hours-surfaces"
 import seatPlan from "./banquette.json"
@@ -671,10 +671,26 @@ vec3 plateLamp(vec3 p, vec3 ray) {
   vec3 to = LAMP - p;
   return BULB * (2. / (.2 + dot(to, to))) * pow(max(dot(ray, normalize(to)), 0.), 140.);
 }
+uniform highp sampler2D pianoField;
+${PIANO_BOX}
+vec3 electricLight(vec3 p, vec3 n) {
+  if (uElectric <= 0.) return vec3(0.);
+  vec3 st = clamp((p - lower) / extent, .5 / grid, 1. - .5 / grid);
+  float y = st.y * grid.y - .5;
+  vec2 uv = (st.xz + vec2(0., floor(y))) / vec2(2., grid.y);
+  vec2 next = uv + vec2(0., 1. / grid.y);
+  vec2 side = vec2(.5, 0.);
+  vec4 a = mix(textureLod(pianoField, uv, 0.), textureLod(pianoField, next, 0.), fract(y));
+  vec4 b = mix(textureLod(pianoField, uv + side, 0.), textureLod(pianoField, next + side, 0.), fract(y));
+  // Reconstruct directional light using the same squared weights as the room bounce.
+  vec3 strip = mix(b.rgb, a.rgb, step(0., n));
+  float visibility = mix(b.a, a.a, smoothstep(.7, .99, n.y));
+  return lampLight(p, n, visibility) + uElectric * COVE_LIGHT / COVE_LIGHT.r * dot(strip * strip, n * n);
+}
 vec3 lamps(vec3 p, vec3 n) {
   // The lid shades the bass side of the plate and the strings under the hinge.
   float underLid = (1. - smoothstep(-.45, -.1, p.z)) * (1. - smoothstep(.94, 1.04, p.y));
-  vec3 light = roomLight(p, n) * (1. - .58 * underLid * (1. - smoothstep(-.74, .28, p.x)));
+  vec3 light = (electricLight(p, n) + windowLight(p, n) + fillLight(p, n)) * (1. - .58 * underLid * (1. - smoothstep(-.74, .28, p.x)));
   // Keep the ivory readable where sunlight strikes the keyboard.
   if (p.y < .8 && p.z > 0. && abs(p.x) < .65) light /= 1. + uDawn * .78 * light.r;
   return light;
@@ -859,8 +875,9 @@ export class AfterHoursView implements SceneView {
 
     const strings = { value: null as Texture | null }
     const morningStrings = { value: null as Texture | null }
+    const pianoField = { value: null as Texture | null }
     const grand = loadPiano(quality, spec.presses, this.#shared.uTime, this.#shared.uEnergy,
-      piano({ ...uniforms, strings, morningStrings, uBeamTint: this.#music.tint }))
+      piano({ ...uniforms, pianoField, strings, morningStrings, uBeamTint: this.#music.tint }))
     const seat = furniture("banquette", [seatPlan.x, seatPlan.z], upholstery)
     const table = furniture("lamp-table", TABLE, lampFinish)
     const listening = furniture("headphones", TABLE, listeningFinish)
@@ -902,6 +919,7 @@ export class AfterHoursView implements SceneView {
       await this.#renderer.compileAsync(this.#scene, this.#camera)
       this.#renderer.setRenderTarget(null)
       this.#scene.remove(instrument, this.#character)
+      pianoField.value = pianoLighting(this.#renderer, shadows.bulb)
       // Capture both ends of the transition in linear light. Each has its own
       // diffuse return, image in the lacquer and view of the strings in the lid.
       for (const dawn of [1, 0]) {
