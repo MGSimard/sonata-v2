@@ -3,6 +3,10 @@
 - Issues are on GitHub at `MGSimard/sonata-v2`. Use the `gh` CLI.
 - `GLOSSARY.md` defines the project's terms.
 
+## Never
+
+No autoplay, backend, analytics or trackers, and no assets or services loaded from other sites. A Sheet may link to its song on YouTube.
+
 ## Resources
 
 Check `docs/resources/` before searching for an asset, a reference, a tool or documentation. Record each source you use or judge there.

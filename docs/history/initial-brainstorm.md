@@ -1,5 +1,7 @@
 # SONATA V2
 
+> The first notes for Sonata, written before this repo existed. Kept as history. Some of it was never built or has changed since.
+
 Sonata V2 is an improved & modernized version of [Sonata](https://sonata.pages.dev/), which is a simple Virtual Piano web app. For this new version, which will be deployed as its own web application on my core site's subdomain, aims to offer a 3D experience with more features, more & higher quality piano samples, support a wide array of devices and browsers, and do so with priority as its absolute focus.
 
 ## SUCCESS GOALS:

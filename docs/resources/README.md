@@ -63,5 +63,5 @@ Confirm a licence at its source before anything ships, because listings drift. S
 | Task | Look in |
 | --- | --- |
 | Terms; decisions | `GLOSSARY.md`; `docs/adr/` |
-| Archived plans | `docs/history/` |
+| First notes, from before the repo | `docs/history/` |
 | Who made each shipped asset, under what licence | `src/ui/Credits.tsx`, `public/*/CREDITS.txt` |
