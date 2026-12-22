@@ -2,17 +2,36 @@
 
 The owner wants an original male mannequin with no hair or clothing, to replace the credited figure shared by the Scenes. The [current performer](../../src/graphics/mannequin.ts) still uses the [credited asset](../../public/mannequin/CREDITS.txt). Start the replacement from fresh geometry. The existing model, textures and rig played no part in this sheet.
 
+## Current decisions
+
+- **Who.** The [Pianist](../../GLOSSARY.md) is the player's own body. An original male mannequin with no hair or clothing, built from scratch with no third-party assets, replaces the old one in all three Scenes in one swap.
+- **Look.** Study 01: faceless, slim, satin porcelain, crescent joint gaps. Its open proposals are judged on the clay.
+- **Build.** 1.80 m. The sheet sets every thickness and real slim men set the limb lengths, because the sheet's hands are too long, its feet too short and its knees too high. Pieces with a seam at every joint. The arms and hands bend like skin and the rest are fixed pieces, at least until breathing and sway are settled. One normal map for the neck, kneecaps, nails and rounded seam edges, and no other image textures. The sheet's collarbones are left out. Vertex shading only if the clay needs it.
+- **Posture.** Front half of the bench, right foot at the damper pedal, left foot flat. Trunk about 6° forward at rest and up to 10° playing, back nearly straight, head bowed about 15°. Elbows at key height, close to the body and open about 105°. Forearms level or slightly down, wrists slightly extended. The clay follows the sheet instead where they differ: trunk 12° forward, elbows open 99°, forearms level.
+- **Bench.** Seat at 0.48 m, about 0.40 m behind the keys for knee room, tuned on the clay. The piano stays as it is.
+- **Joints.** The glTF holds pieces and joints only. IK and joint limits live in the graphics worker: two-bone arms, limited wrists, three-joint fingers with exact key contact and a two-way thumb base.
+- **Motion.** Prototype three options behind a temporary switch and compare them by playing: (A) ambient hands, as today; (B) hands that follow the notes; (C) fingers that touch the keys within reach. Animate in Blender only if A wins. In B and C, breathing and sway stay in code.
+- **Camera.** It stays. At most the first-person eye moves. The hand close-up is a development view only.
+- **Order.** Seated clay at the piano, hand close-up, motion A, B and C, surface and seams, then clean-up and the deferred checks.
+
+## Open questions
+
+- Which hand takes which note.
+- Joint clearances and the exact bench gap, settled on the clay.
+
+## At the final swap
+
+Remove every trace of the old mannequin: `public/mannequin/`, `tools/prepare-mannequin.mjs`, its entry in `Credits.tsx`, the `fbx`, `glb`, `gltf` and `usdz` folders in `assets/character/`, the README row and non-commercial warning, the roadmap section and mentions, and the example sentence in [ADR 0002](../adr/0002-non-commercial-assets-are-allowed.md). Rename `assets/winter-clearing/02-mannequin-moon.png` to `02-pianist-moon.png` and update `winter-clearing.md` and the label in `tools/blender/graybox.ts`. Rename `mannequin.ts` to `pianist.ts`, the loader to `seatedPianist` and the `player` variables in `winter.ts` and `after-hours.ts`. Keep git history and closed issues.
+
 ## Study 01 · Porcelain
 
-Proposed, awaiting review. The moment to capture is the pause before someone plays for themselves. From across the room, the slight bow of the head should say where his attention is. Up close, the fingertips should already have weight on the keys.
+The target for the clay. The moment to capture is the pause before someone plays for themselves. From across the room, the slight bow of the head should say where his attention is. Up close, the fingertips should already have weight on the keys.
 
 Local sheet at `assets/character/pianist/01-porcelain.png`. The three [piano stills](../research/piano-mannequin.md) informed the written direction. The first supplied the shape of the palm and narrow wrist, the second the smooth taper of the arm and the third the seated silhouette. Leave out the strings and forearm inscription.
 
 - **Seated view** — Judge the posture here. The shoulders hang low, the elbows stay close to the body and the forearms are nearly level. The warm edge along the jaw comes from the piano. Each Scene can light the same pale satin surface differently.
 - **Front, side and back** — Judge the silhouette and seam placement here. The blank head has a small chin. The shoulders taper to a compact waist. The lower edge of the chest shell arches **up** at the centre in the drawing, reversing the initial prompt. The wrist, elbow and knee joints show as narrow crescents.
 - **Hand detail** — Use the revised close-up for the five separated fingers. Use Sonata's own keys for scale and contact. The keyboard drawing and body proportions are illustrative.
-
-The faceless head, slim build, porcelain finish and joint shapes are proposals. Dimensions and joint clearances at the bench remain open.
 
 ## Hand motion
 

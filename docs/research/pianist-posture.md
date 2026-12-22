@@ -101,32 +101,23 @@ The third column is a **scaled estimate**. The last column is **measured**: the 
 
 ## What this means for Sonata
 
+The piano is drawn at [real size](../../tools/open-grand/README.md#real-size) and the bench is Sonata's own [adjustable one](../../tools/blender/README.md#piano-bench). In world metres the floor is y 0, the player sits at +z facing -z and treble is +x.
+
 **Measured in the code:**
 
-- The bench is `public/piano/{quality}.gltf`, with no node transform. Its vertices span y 0–0.442, x ±0.415, z 0.465–0.835. The `BENCH` vertex shader in `src/graphics/piano.ts` uses `world = position`, and all three Scenes add the instrument group untransformed.
-- The piano is **scaled** in that shader: `world = (p.z·1.057, p.y·1.019, 0.20 − p.x)`. `register.mjs` puts the white key top at 679 + 65.9 + 3.5 = 748.4 mm in the piano's own frame. That frame has its floor at y 0, in metres. In the world it becomes **0.763 m**, measured from the decoded `grand.glb` (C4's crown 0.763 m), not the 0.748 m in the brief.
-- The front edge of the naturals is at world z **0.166**, and the keybed front at z 0.188. The keybed underside at the front is at 0.649–0.678 m.
-- The damper pedal (`Pedal 1`) spans x 0.080–0.142 and z −0.031 to −0.321, with its top at y 0.072. Middle C is at x −0.074 to −0.050.
-- A part of the case hangs down to **y 0.550** at x −0.20 to −0.10, z 0.02–0.08.
-- The first-person eye is `SEAT = [0, 1.31, 0.55]`.
+- The naturals' tops are at y 0.715, the sharps' at 0.7285. The front edge of the naturals is at z 0.166.
+- The seat winds from 0.45 to 0.56 m and rests at 0.48 m ([bench.json](../../src/graphics/bench.json)). Its front sits 0.40 m behind the naturals, at z 0.566.
+- The first-person eye is at y 1.31, z 0.55.
 
-**Arithmetic,** with scaled values first and the 1.79–1.81 m subset in brackets:
+**Arithmetic,** for a 1.80 m man, using the scaled values from section 7:
 
 | Check | Sonata | Sources |
 | --- | --- | --- |
-| Key top − bench | 0.763 − 0.442 = **0.321 m** | 0.730 − 0.505 ≈ 0.225 m for real pianists. Gould: about 0.714 − 0.356 ≈ 0.36 m |
-| Elbow underside vs key top | 0.442 + 0.251 = 0.693 m, **70 mm below** (74 mm) | "almost level" to "a very little" below |
-| Bench for elbow = key top | 0.763 − 0.251 = **0.512 m** (0.516) | 0.49–0.53 m for ±2 cm. This sits inside the Yamaha and Jansen ranges and next to the 505 mm mean that pianists chose |
-| Eye height on the 0.442 bench | 0.442 + 0.825 = 1.267 m erect (1.261). About 1.23 m slumped, and about 1.21 m after another 13 mm for a 10° lean | Sonata's 1.31 m is **4–10 cm too high** for this bench |
-| Eye height on a 0.512 bench | 1.337 m erect, about 1.28–1.30 m relaxed and leaning | **1.31 m fits** |
-| Bench front to the naturals' front edge | 0.465 − 0.166 = **0.299 m** (0.277 m to the keybed front) | No measured distance found |
+| Key top − seat | 0.715 − 0.48 = 0.235 m | About 0.225 m for real pianists |
+| Elbow underside vs key top | 0.48 + 0.251 = 0.731 m, 16 mm above | Near key height |
+| Eye height | 0.48 + 0.825 = 1.305 m erect, a few centimetres lower leaning | The 1.31 m eye fits |
 
-**My own reading:**
-
-- Sonata's keys are 3–5 cm higher than a real grand's and its bench 4–7 cm lower than standard. On this bench, a 1.80 m man's elbows sit about 7 cm below the key tops. The seat-to-key gap is about two-thirds of the way from a normal setup to Gould's. The forearms would slope up to the keys, which every source above advises against. The 1.31 m eye already matches a bench of about 0.51 m.
-- The distance looks plausible, but it is an estimate, not sourced. Elbow to fingertip with curved fingers is about 0.45 m: 0.492 m for the straight forearm and hand, less about 45 mm for the finger curl in Goebl and Palmer's Figure 6. With fingertips on the front of the naturals, at z 0.12–0.16, the elbows land at z 0.57–0.61. That is 10–15 cm behind the bench's front edge. With the shoulders slightly further back, as Czerny asks, he sits over the front half of the bench (z 0.465–0.65), as Yamaha asks. The eye at z 0.55 is then a little ahead of the shoulders, consistent with a slight lean.
-- Check knee clearance. If the buttocks end near z 0.65–0.70, the 0.633 m buttock–knee length puts the knee fronts at z 0.02–0.07, 10–15 cm under the keyboard. On the 0.442 bench the knee tops are about 0.57 m high, 8 cm below the keybed underside. That is 2 cm above the bottom of the hanging part at x −0.20 to −0.10, where the left knee may touch it. Raising the bench raises the knees with it.
-- From the current eye to the front of the naturals the gaze falls 55° below horizontal, about the camera's 54° downward limit. From an eye at 1.25 m, it would fall 52°.
+**Estimated from a side-view solve,** to confirm on the clay. Seat 0.48 m, trunk leaning 6°, fingertips at z 0.13: hips at z 0.70, shoulders at z 0.65, elbows open about 109°, knee fronts at z 0.22 to 0.23 and about 6 to 9 cm clear of the case (4 cm with a foot pulled back). At a 0.50 m seat the knees touch the front rail. The 0.40 m gap exists for knee room. No source gives a measured gap.
 
 **Not sourced:**
 
