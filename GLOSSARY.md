@@ -47,3 +47,7 @@ _Avoid_: Environment, level, map, world
 **Stem**:
 A holographic shape in the space around the piano whose length shows how long the player physically held a key, regardless of how long the note rings.
 _Avoid_: Holo note, trail, bar; never use "stem" for an audio sub-mix
+
+**Pianist**:
+The player's own body, seated at the piano in every **Scene** and seen from outside whenever the eye leaves the bench. "Mannequin" describes his design, not his role.
+_Avoid_: Mannequin, performer, figure, character, avatar, doll; never call him "the player"

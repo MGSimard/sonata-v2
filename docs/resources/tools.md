@@ -10,6 +10,7 @@ See the [README](README.md) for how to use and extend this list.
 
 ## Generators
 
+- [Built-in image generator](../scenes/pianist.md) · OpenAI service · used for the pianist sheet. A focused edit made all five fingers visible. Judge key spacing against Sonata's instrument.
 - [Comfy Tatami](https://comfy.org/comfy-tatami/) · open weights · image or text to PBR material, run in [ComfyUI](https://github.com/Comfy-Org/ComfyUI). This machine's GPU is too small to run it locally, so expect Comfy Cloud (details in `docs/research/blender-workflow.md`).
 - [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) · MIT · 4B image-to-3D model with PBR and GLB export.
 - [Material Maker](https://www.materialmaker.org/) · MIT · node-based PBR materials and 3D painting.
