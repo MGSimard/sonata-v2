@@ -33,6 +33,18 @@ it("ignores a late failure after navigating away and back", async () => {
   expect(sheets.message()).toBe("")
 })
 
+it("doesn't tell the next Sheet that the last one's notes were copied", async () => {
+  const { sheets, writeText, first, second } = reader()
+  const pending = Promise.withResolvers<void>()
+  writeText.mockReturnValueOnce(pending.promise)
+  const copy = sheets.copy(first)
+  sheets.open(second.id)
+  pending.resolve()
+  await copy
+  expect(sheets.copied()).toBe(false)
+  expect(sheets.message()).toBe("")
+})
+
 it("keeps a newer Sheet's clipboard error when an old write succeeds", async () => {
   const { sheets, writeText, first, second } = reader()
   const pending = Promise.withResolvers<void>()

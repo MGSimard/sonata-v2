@@ -1,8 +1,9 @@
 import { Button } from "@ui-sdk/solid/button"
 import { Menu, MenuContent, MenuItemIndicator, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@ui-sdk/solid/menu"
-import { For, Show, createEffect, createSignal } from "solid-js"
+import { For, Show } from "solid-js"
 import { SOUNDFONTS, SOUNDFONT_IDS, type SoundfontId } from "../../audio/soundfonts"
 import type { Sonata } from "../../sonata"
+import { createFilled } from "./filled"
 
 const nameOf = (id: SoundfontId) => SOUNDFONTS[id].name
 
@@ -16,11 +17,7 @@ export function EdgeMenu(props: { sonata: Sonata }) {
   const failed = () => sonata.switchFailed()
   const shown = () => loading() ?? sonata.settings().soundfont
   const choose = (id: SoundfontId) => void sonata.chooseSoundfont(id)
-  const [filled, setFilled] = createSignal(false)
-  createEffect(
-    () => ({ target: loading(), current: sonata.settings().soundfont }),
-    (now, before) => void setFilled(!now.target && before?.target === now.current),
-  )
+  const filled = createFilled(sonata)
   return (
     <div
       class="edge-menu"

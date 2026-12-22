@@ -2,6 +2,7 @@ import { For, Show, createMemo, onSettled } from "solid-js"
 import { HIGHEST_NOTE, LOWEST_NOTE, isSharp, pressForEachNote } from "../../engine/keymap"
 import { pressLabel } from "../../input/layouts"
 import type { Sonata } from "../../sonata"
+import { lightKeys } from "./lit-keys"
 import { Miniature } from "./miniature"
 import { EdgeMenu } from "./soundfont"
 import { Pad } from "./sustain"
@@ -25,6 +26,7 @@ export function OverlayPiano(props: { sonata: Sonata }) {
     return new Map([...presses].map(([note, press]) => [note, { text: pressLabel(press, names), stray: press.stray }]))
   })
 
+  lightKeys(props.sonata, keys)
   onSettled(() => {
     const { sonata } = props
     const root = document.documentElement
@@ -37,9 +39,6 @@ export function OverlayPiano(props: { sonata: Sonata }) {
     })
     resized.observe(section)
     resized.observe(frame)
-
-    // Straight to the DOM: keys light up without waiting for an interface update.
-    const stopListening = sonata.onKeys((note, down) => keys.get(note)!.toggleAttribute("data-pressed", down))
 
     const pointers = new Map<number, number>()
     const noteAt = (target: EventTarget | null) => {
@@ -83,7 +82,6 @@ export function OverlayPiano(props: { sonata: Sonata }) {
       resized.disconnect()
       root.style.removeProperty("--covered")
       sonata.setSceneCovered(0)
-      stopListening()
       for (const id of pointers.keys()) sonata.release(`pointer-${id}`, performance.now())
     }
   })

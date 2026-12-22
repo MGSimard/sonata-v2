@@ -1,7 +1,8 @@
 import { Slider, SliderControl, SliderThumb, SliderTrack } from "@ui-sdk/solid/slider"
-import { For, onSettled } from "solid-js"
+import { For } from "solid-js"
 import { HIGHEST_NOTE, LOWEST_NOTE, isSharp } from "../../engine/keymap"
 import type { Sonata } from "../../sonata"
+import { lightKeys } from "./lit-keys"
 import { NATURALS, type View } from "./view"
 
 /** Every key, with the naturals to its left. A sharp sits on the line after that many. */
@@ -20,10 +21,8 @@ const nameOf = (natural: number) => `${"ABCDEFG"[natural % 7]}${Math.floor((natu
 export function Miniature(props: { view: View; sonata: Sonata }) {
   const { view } = props
   const keys = new Map<number, SVGRectElement>()
-  // Played keys light up here too, so a note outside the part in sight still shows. Straight to the DOM, like the keys.
-  onSettled(() =>
-    props.sonata.onKeys((note, down) => keys.get(note)?.toggleAttribute("data-pressed", down)),
-  )
+  // Played keys light up here too, so a note outside the part in sight still shows.
+  lightKeys(props.sonata, keys)
   /** Naturals the view moves past. */
   const hidden = () => NATURALS - view.visible()
   const first = (value: number) => (value / 1000) * hidden()
