@@ -40,3 +40,5 @@ Load the `sonata-icons` skill before creating, changing or choosing any icon.
 ## UI SDK
 
 Before using ui-sdk, follow the ui-sdk skill if it's installed, and read `node_modules/@ui-sdk/solid/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/solid/docs/core.md` by heading, and read `rendering.md` next to it.
+
+Skip its agent-ready parts. Sonata's interface is for people, so it needs no `createAgent`, agent tools or agent tests.

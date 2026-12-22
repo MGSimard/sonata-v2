@@ -1,7 +1,6 @@
 ---
 name: sonata-reference-modeling
 description: Build a 3D or generated visual to match a reference image, using flat-on overlays, variants and before/after pairs.
-disable-model-invocation: true
 ---
 
 # Reference Modeling
@@ -71,7 +70,7 @@ Repeat until the owner approves.
 - Run everything the design loop put off in one pass: tests, build, load time, and frame cost against the last committed version on the same machine. Adaptive resolution skews frame rates, so compare settled readings at equal resolution.
 - Simplify the code the rounds left behind, and prove the result is unchanged by comparing the generated data or a render.
 - Remove panels, losing variants and debug switches from the source.
-- Record the choice, what was deferred and the overlay command in the project's direction document.
+- Record the choice, what was deferred and the overlay command in the work's brief in `docs/`.
 - Commit when the owner asks for it.
 
 Done when the checks are reported and only the chosen version remains in the source.

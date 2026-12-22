@@ -1,5 +1,3 @@
 interface:
   display_name: "Reference Modeling"
   short_description: "Match a render to a reference image"
-policy:
-  allow_implicit_invocation: false

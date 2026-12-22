@@ -13,8 +13,8 @@ Read the entries before starting: an earlier entry may already have covered the 
 
 Search for a ready asset of the right **species and state** (a spruce under heavy snow, not a summer pine), in a style near the Scene's reference.
 
-- **Licence:** CC0 or one that needs no attribution, and that allows shipping the file to a browser. Sonata loads assets in a web page, so anyone can download them: a licence that requires end users to be kept from extracting the content cannot be met.
-- **Where to look, in order:** Poly Haven (its API lists every model: `https://api.polyhaven.com/assets?type=models`), Quaternius and Kenney (CC0, low-poly only), Sketchfab with the CC0 licence filter, then marketplaces as references only.
+- **Licence:** any that allows shipping the file to a browser. Attribution and non-commercial terms are fine: Sonata makes no money and [credits its assets in the app](../../../docs/resources/README.md). Sonata loads assets in a web page, so anyone can download them: a licence that requires end users to be kept from extracting the content cannot be met.
+- **Where to look, in order:** Poly Haven (its API lists every model: `https://api.polyhaven.com/assets?type=models`), Quaternius and Kenney (CC0, low-poly only), Sketchfab (filter by licence), then marketplaces as references only.
 - **Weight:** check the triangle count and file size against the instance count. A forest of 500 needs a tree well under 5k triangles, or impostors at distance.
 - **Provenance:** say if the asset is AI-generated, and look at it before judging it. Listings flatter.
 

@@ -31,7 +31,7 @@ Draw each idea as an SVG shaped like the files in `docs/icons/`: `viewBox="0 0 2
 - **Put every straight edge on a whole unit.** The icon is shown at 24px, so an edge between units blurs.
 - **Separate the parts of one object by exactly 1 unit, and two separate objects by 2.** To keep it on whole units, move the parts, even if the icon ends up half a unit off centre.
 - **Keep every cut at least 1 unit wide, and round holes at least 2 across.** Smaller ones fill in at real size.
-- **Match the size of the others.** They are 16 to 20 units wide and 16 to 17 tall, centred in the grid.
+- **Match the size of the others.** Most are 16 to 20 units wide and 16 to 17 tall, centred in the grid. A naturally wide shape is shorter: the check is about 13 tall and the YouTube screen 14.
 - **Round the outer corners by 1 to 2 units.** Leave corners next to a gap sharp.
 
 When a control swaps its icon between two states, draw both from the same parts, as the two fullscreen icons are.
