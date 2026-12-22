@@ -15,6 +15,10 @@ Check `docs/resources/` before searching for an asset, a reference, a tool or do
 
 Judge every byte, dependency and frame cost on its own merits. Small bloat compounds, so a cost needs its own justification, however large the necessary assets beside it are.
 
+## Comments
+
+Code comments are welcome. Write one wherever it helps someone understand the code. This overrides the ui-sdk skill's "comments are rare".
+
 ## Scenes
 
 Load the `sonata-scene` skill when starting a Scene or continuing work on one.
