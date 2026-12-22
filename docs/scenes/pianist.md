@@ -245,8 +245,6 @@ Local sheet at `assets/character/pianist/01-porcelain.png`. The three [piano sti
 
 ## Hand motion
 
-Use Handcraft for observation only. Build the hands, rig and animation from scratch. The [catalogue](https://github.com/kevintngo/handcraft/blob/main/library/catalog.json) suggests three useful studies. Watch the neighbouring finger in [Tap](https://kevintngo.github.io/handcraft/#Tap), the knuckles during [Press](https://kevintngo.github.io/handcraft/#Press) and the thumb's range in [Oppose](https://kevintngo.github.io/handcraft/#Oppose).
-
 For a first close-up, hold one note while the next finger hovers over its key. Keep the porcelain tip rigid and let the knuckles yield as the fingertip follows the [key's actual travel](../../src/graphics/grand.mjs). The neighbouring finger can move a little without sounding a second note.
 
 Where the ideas for his playing stand:
