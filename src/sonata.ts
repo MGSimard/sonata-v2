@@ -53,6 +53,7 @@ export function createSonata() {
   const [firstPerson, setFirstPerson] = createSignal(false)
   const [sceneFailed, setSceneFailed] = createSignal(false)
   const [sceneLoading, setSceneLoading] = createSignal(true)
+  const [sceneBuilding, setSceneBuilding] = createSignal(false)
   const [detected, setDetected] = createSignal<KeyNames | null>(null)
   const [readout, setReadout] = createSignal<Readout | null>(null)
 
@@ -101,12 +102,17 @@ export function createSonata() {
   }
 
   graphics.onReadout = (latest) => (frameReadout = latest)
-  graphics.onReady = () => setSceneLoading(false)
+  graphics.onContext = () => setSceneBuilding(true)
+  graphics.onReady = () => {
+    setSceneBuilding(false)
+    setSceneLoading(false)
+  }
   graphics.onCamera = (camera) => setFirstPerson(camera.firstPerson)
   graphics.onFailure = (reason) => {
     ambience.resetScene()
     console.error("The 3D view stopped:", reason)
     frameReadout = null
+    setSceneBuilding(false)
     setSceneLoading(false)
     setSceneFailed(true)
   }
@@ -194,12 +200,13 @@ export function createSonata() {
   }
 
   return {
-    container, phone, settings, stage, progress, sustain, fullscreen, firstPerson, sceneFailed, sceneLoading, keyNames, readout,
+    container, phone, settings, stage, progress, sustain, fullscreen, firstPerson, sceneFailed, sceneLoading, sceneBuilding, keyNames, readout,
     detectsLayout: () => detected() !== null,
     canFullscreen: canFullscreen(),
     begin, load, play, change, chooseSoundfont, switchingTo, switchFailed,
     dismissSwitchFailure: () => setSwitchFailed(null),
-    setSceneCovered: (pixels: number) => graphics.setCovered(pixels),
+    /** The start screen shows the whole Scene, even while the piano is drawn unseen behind it. */
+    setSceneCovered: (pixels: number) => playing && graphics.setCovered(pixels),
     setFirstPerson: (on: boolean) => graphics.setFirstPerson(on),
     setFullscreen: (on: boolean) => (on ? enterFullscreen() : leaveFullscreen()).catch(() => {}),
     setSustain: (on: boolean) => engine.setSustain(on, performance.now()),

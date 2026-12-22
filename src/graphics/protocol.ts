@@ -43,6 +43,8 @@ export interface GraphicsReadout {
 }
 
 export type FromWorker =
+  /** The worker has its hold on the GPU and will build the Scene for a while before using it. */
+  | { type: "context" }
   | { type: "ready" }
   | { type: "failed"; reason: string }
   | { type: "readout"; readout: GraphicsReadout }

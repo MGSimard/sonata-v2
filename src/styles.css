@@ -226,6 +226,15 @@
     }
   }
 
+  /* The playing interface, drawn while the piano loads but too faint to see. At 0 it would not be drawn. */
+  .rehearsal {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    opacity: 0.001;
+  }
+
   /* Start screen */
 
   .start {

@@ -14,6 +14,8 @@ const supported = () => "transferControlToOffscreen" in HTMLCanvasElement.protot
 export class Graphics {
   onReadout: (readout: GraphicsReadout) => void = () => {}
   onFailure: (reason: string) => void = () => {}
+  /** The GPU is free for a while: the Scene is being built. */
+  onContext: () => void = () => {}
   onReady: () => void = () => {}
   onCamera: (camera: CameraPlace) => void = () => {}
   onMoment: (moment: Moment) => void = () => {}
@@ -54,6 +56,7 @@ export class Graphics {
     this.#worker.onerror = (event) => this.#fail(event.message)
     this.#worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if (data.type === "failed") this.#fail(data.reason)
+      else if (data.type === "context") this.onContext()
       else if (data.type === "ready") this.onReady()
       else if (data.type === "readout") this.onReadout(data.readout)
       else if (data.type === "moment") this.onMoment(data.moment)
