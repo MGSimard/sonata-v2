@@ -1,11 +1,39 @@
 import { DataTexture, FloatType, Matrix4, RGBAFormat, MathUtils } from "three"
 import { createStackCompanion } from "../../tools/open-grand/action/scene.mjs"
 import { stateAt, strike } from "../../tools/open-grand/action/action.mjs"
-import { keyMotion, balanceHeight, register } from "../../tools/open-grand/instrument/register.mjs"
-import { trapMotion } from "../../tools/open-grand/instrument/piano/trap-motion.mjs"
+import { keyMotion, balanceHeight, register, keyLevel, naturalTop, sharpStep } from "../../tools/open-grand/instrument/register.mjs"
+import { sustainStroke, trapMotion } from "../../tools/open-grand/instrument/piano/trap-motion.mjs"
 
 export { trapMotion }
-export { legCut } from "../../tools/open-grand/instrument/stance.mjs"
+import { legCut } from "../../tools/open-grand/instrument/stance.mjs"
+export { legCut }
+
+// Where the keys are for a hand, in the Scene's metres. `middles` and `tops` run from A0, at rest. The sharps end in front at
+// `sharpFront` and stand off the gaps between the naturals by the step they take in each octave.
+const natural = 1.225 / 52, step = [0, -.0017, 0, .0017, 0, 0, -.0019, 0, 0, 0, .0012, 0]
+export const sharpFront = .1035
+export const isSharp = i => [1, 3, 6, 8, 10].includes((i + 21) % 12)
+let white = -1
+export const middles = Array.from({ length: 88 }, (_, i) => isSharp(i) ? (white - 25) * natural + step[(i + 21) % 12] : (++white - 25.5) * natural)
+export const tops = middles.map((x, i) => (naturalTop + keyLevel(i, x).rise + (isSharp(i) ? sharpStep : 0)) / 1000 - legCut)
+/** How far a key is down where a finger touches it, `z` out from the keyboard's hidden end. */
+export function dipAt(i, z, presses, time) {
+  const start = presses[3*i], held = presses[3*i+1] - start, velocity = presses[3*i+2], { pivot, angle } = keyMotion(i)
+  return velocity > 0 ? (z - .2 + pivot) * Math.sin(angle * stateAt(i + 21, velocity, time - start, held).key) : 0
+}
+
+/** How far the sustain pedal is down, from 0 to 1. */
+const pedalAt = (presses, time) => {
+  const depth = MathUtils.smoothstep(time - presses[265], 0, .09)
+  return presses[264] > 0 ? depth : 1 - depth
+}
+const lifted = depth => Math.max(0, (depth - .14) / .86)
+
+/** How far the top of the sustain pedal has gone down at a distance from the keyboard's hidden end. */
+export function pedalDrop(z, presses, time) {
+  const depth = pedalAt(presses, time)
+  return (z + .185) * Math.sin(sustainStroke(depth, lifted(depth)).stroke)
+}
 
 // Pose the reconstructed meshes with the original mechanism. A row holds the
 // change from the assembled rest transform, in the instrument's native frame.
@@ -46,9 +74,8 @@ export function mechanism(parts, presses) {
   let previousLift
   // The bottom row carries highlight and wire deflection, leaving xyz affine.
   function update(time) {
-    const depth = MathUtils.smoothstep(time - presses[265], 0, .09)
-    pedal.value = presses[264] > 0 ? depth : 1 - depth
-    const lift = Math.max(0, (pedal.value - .14) / .86)
+    pedal.value = pedalAt(presses, time)
+    const lift = lifted(pedal.value)
     let dirty = false
     for (let i = 0; i < rank.length; i++) {
       const part = rank[i]

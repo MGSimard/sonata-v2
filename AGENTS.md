@@ -24,6 +24,14 @@ Judge every byte, dependency and frame cost on its own merits. Small bloat compo
 
 Load the `sonata-scene` skill when starting a Scene or continuing work on one.
 
+## 3D models
+
+Load the `sonata-blender` skill before building or changing one. The final model always has clean topology. Never voxels, under any circumstance. A voxel or other dense mesh is only ever a source to bake onto the clean model.
+
+## Long builds
+
+Compaction drops details. Write each decision, measurement, rejected attempt and next step into the work's brief in `docs/` as it happens, and reread that brief before continuing after a compaction. The Pianist's is `docs/scenes/pianist.md`.
+
 ## Design iteration
 
 While the owner is still judging how something looks, feels or sounds, the only goal is a tight loop: make the change, check that it runs, show it, end the turn. The owner is waiting on every round.

@@ -18,7 +18,7 @@ import seatPlan from "./banquette.json"
 import doorPlan from "./door.json"
 import tablePlan from "./lamp-table.json"
 import { Glare, type GlareLook } from "./glare"
-import { seatedMannequin } from "./mannequin"
+import { seatedPianist } from "./pianist"
 import { smooth } from "./palette"
 import { BENCH, benchCentre } from "./bench"
 import { loadPiano, type PianoLook } from "./piano"
@@ -567,7 +567,8 @@ function contactShadows(windowUnit: Group) {
     for (const [x, z] of [[.665, -.173], [-.689, -.17], [-.337, -2.383]] as const) disc(x, z, .1)
     disc(.023, -.2, .08)
     for (const x of [-1, 1]) for (const z of [-1, 1]) disc(x * BENCH.legs[0], benchCentre() + z * BENCH.legs[1], .07)
-    for (const x of [-.15, .15]) disc(x, .28, .12)
+    // His left foot is flat. His right one stands on its heel, with the sole on the pedal.
+    for (const [x, z, r] of [[-.12, .22, .08], [-.135, .13, .08], [-.15, .05, .07], [.105, .15, .08]] as const) disc(x, z, r)
     disc(TABLE[0], TABLE[1], tablePlan.foot)
     disc(TEA_TABLE.x, TEA_TABLE.z, TEA_TABLE.foot)
     for (const side of [-1, 1]) disc(CONSOLE.x, CONSOLE.z + side * CONSOLE.legOffset, CONSOLE.foot)
@@ -699,28 +700,36 @@ vec3 lamps(vec3 p, vec3 n) {
 
 const figure = (uniforms: FigureLook["uniforms"]): FigureLook => ({
   uniforms,
-  glsl: `${ROOM} ${SURROUNDINGS}`,
+  // Three's own shader has a variable named directLight.
+  glsl: `${ROOM} ${SURROUNDINGS}
+vec3 straight(vec3 p, vec3 n) { return directLight(p, n, lampVisibility(p, n)); }`,
   varnish: `
 {
   vec3 facing = normalize(transpose(mat3(viewMatrix)) * normal);
   vec3 at = cameraPosition + vFromEye;
-  // The lamp skims the shoulders from behind. The cove catches the head and hands from the other side.
+  // The lamp skims the shoulders from behind. The cove catches the head and hands from the other side. At dawn it is the window.
   vec3 view = -normalize(vFromEye);
-  vec3 lamp = normalize(LAMP - at);
+  vec3 lamp = normalize(LAMP - at), pane = normalize(WINDOW - at);
   vec3 cove = normalize(vec3(-.48, .8, -.58));
   float high = smoothstep(.38, 1.1, at.y);
-  float key = max(dot(facing, cove), 0.);
+  float key = pow(max(.8 * dot(facing, cove) + .2, 0.), 1.4);
   float gloss = pow(max(dot(facing, normalize(cove + view)), 0.), 36.);
   float hands = (1. - smoothstep(.14, .36, at.z)) * smoothstep(.65, .8, at.y);
-  vec3 light = roomLight(at, facing);
-  light /= 1. + uDawn * .17 * light.r;
-  gl_FragColor.rgb += diffuseColor.rgb * (light * .63 + uElectric * vec3(.7, .48, .32) * key)
-    * (.46 + .54 * high + 2.4 * hands);
-  gl_FragColor.rgb += uElectric * vec3(.091, .054, .028) * hands * (.45 + .55 * facing.y);
+  float open = .5 + .5 * dot(facing, pane);
+  vec3 fill = fillLight(at, facing) * (uElectric * 2.3 + uDawn * mix(.34, 1., open * open));
+  vec3 light = straight(at, facing);
+  light = light / (1. + uDawn * .17 * light.r) + fill;
+  // The first sun warms the porcelain.
+  light *= mix(vec3(1.), vec3(1.3, 1.06, .84), uDawn);
+  gl_FragColor.rgb += diffuseColor.rgb * (1. - metalnessFactor) * (light * .63 + uElectric * vec3(.62, .43, .29) * key)
+    * (.46 + .54 * high + uElectric * 1.1 * hands);
   float turned = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.);
-  gl_FragColor.rgb += surroundings(at, reflect(normalize(vFromEye), facing), .3) * (.02 + .3 * pow(turned, 5.));
-  gl_FragColor.rgb += uElectric * vec3(1., .67, .39) * (.22 + .78 * high)
-    * (.14 * gloss + pow(turned, 3.) * (.46 * max(dot(facing, lamp), 0.) + .19 * key));
+  vec3 seen = surroundings(at, reflect(normalize(vFromEye), facing), .3);
+  // Brass and gold mirror mostly how bright the red room is, or they turn to copper.
+  vec3 warm = mix(dot(seen, vec3(.3, .6, .1)) * vec3(1.15, .95, .8), seen, .3);
+  gl_FragColor.rgb += mix(seen * (.04 + .5 * pow(turned, 5.)), diffuseColor.rgb * (vec3(.034, .028, .024) + 3.6 * warm), metalnessFactor);
+  gl_FragColor.rgb += uElectric * vec3(1., .67, .39) * mix(vec3(1.), diffuseColor.rgb, metalnessFactor) * (.22 + .78 * high)
+    * (.3 * gloss + pow(turned, 3.) * (.46 * max(dot(facing, lamp), 0.) + .19 * key));
 }`,
 })
 
@@ -942,15 +951,15 @@ export class AfterHoursView implements SceneView {
       this.#room = new RoomCache(this.#scene, room, samples)
       this.#scene.add(instrument, this.#character, this.#music.beams, sunDust(shadows.sun, shadows.sunlight.depth, this.#shared.uTime, this.#music.dawn))
     })
-    seatedMannequin().then(({ figure: player, animate }) => {
-      player.traverse(part => {
+    seatedPianist(spec.presses).then(({ figure: pianist, animate }) => {
+      pianist.traverse(part => {
         if (part instanceof Mesh) addAtmosphere(part.material, figure(uniforms))
       })
-      castInSunlight(player)
-      this.#character.add(player)
+      castInSunlight(pianist)
+      this.#character.add(pianist)
       this.#animate = animate
     }).catch(error => {
-      console.error("Could not load the mannequin", error)
+      console.error("Could not load the pianist", error)
     })
   }
 

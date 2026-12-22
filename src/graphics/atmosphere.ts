@@ -27,13 +27,15 @@ vec3 atmosphere(vec3 c, vec3 fromEye) {
   return toDisplay(toLight(mix(c, sky, air)) + vec3(1.,.46,.50) * scatter * air);
 }`
 
-// Satin varnish: a soft image of the surroundings, strongest at a glancing angle.
+// Glaze: a soft image of the surroundings, strongest at a glancing angle.
 // Looking into the sun, light also skims every edge that turns toward it.
 const VARNISH = `
 {
   vec3 facing = transpose(mat3(viewMatrix)) * normal;
   float turned = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.);
-  gl_FragColor.rgb += surroundings(cameraPosition + vFromEye, reflect(normalize(vFromEye), facing), .22) * vec3(1.,.86,.80) * (.032 + .45 * pow(turned, 5.));
+  vec3 seen = surroundings(cameraPosition + vFromEye, reflect(normalize(vFromEye), facing), .22);
+  // Brass and gold mirror only how bright the blue sky is, or they turn grey.
+  gl_FragColor.rgb += mix(seen * (.04 + .5 * pow(turned, 5.)), diffuseColor.rgb * vec3(1.2, .95, .75) * (.08 + 2.2 * dot(seen, vec3(.3, .6, .1))), metalnessFactor);
   float back = smoothstep(-.25, .6, dot(facing, SUN));
   float graze = pow(turned, 5.);
   float into = max(dot(normalize(vFromEye), SUN), 0.);
@@ -50,17 +52,17 @@ export interface FigureLook {
 export const horizonFigure = (reflections: Reflections): FigureLook =>
   ({ glsl: `${ATMOSPHERE} ${SURROUNDINGS}`, varnish: VARNISH, uniforms: reflections.uniforms })
 
-/** Adds the Scene's atmosphere to one of Three's own lit materials. */
+/** Adds the Scene's atmosphere to one of Three's own lit materials, after any change of its own. */
 export function addAtmosphere(material: Material, look: FigureLook) {
-  material.onBeforeCompile = shader => {
+  const own = material.onBeforeCompile
+  material.onBeforeCompile = (shader, renderer) => {
+    own.call(material, shader, renderer)
     Object.assign(shader.uniforms, look.uniforms)
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vFromEye;")
       // The view matrix is a rigid transform, so its transpose turns the offset back to world space.
       .replace("#include <project_vertex>", "#include <project_vertex>\nvFromEye = transpose(mat3(viewMatrix)) * mvPosition.xyz;")
     shader.fragmentShader = shader.fragmentShader
-      // Deepen the grain, so it still reads as wood in the shade.
-      .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = 1.5 * pow(diffuseColor.rgb, vec3(1.35));")
       .replace("#include <common>", `#include <common>\nvarying vec3 vFromEye;${look.glsl}`)
       // Encode here: Three would leave the reflection target linear, unlike the sky it is blended with.
       .replace("#include <colorspace_fragment>", `${look.varnish}\ngl_FragColor = sRGBTransferOETF(gl_FragColor);\ngl_FragColor.rgb = atmosphere(gl_FragColor.rgb, vFromEye);\n// Like the piano, stay clear of the haze around the sun, except in the mirror.\nif (cameraPosition.y > 0.) gl_FragColor.a = .2;`)

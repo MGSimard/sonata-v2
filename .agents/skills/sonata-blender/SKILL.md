@@ -9,6 +9,14 @@ The tracked generator owns the asset. Blender is the live workbench. Judge the r
 
 Start at the first affected step. For an existing asset, keep the approved layers and reproduce the current view before editing. A setup task ends when the bridge and both documentation searches work.
 
+## Hard rule: clean topology, never voxels
+
+**No voxels in a model we keep. Ever.** A mesh that stays in the `.blend`, goes into a GLB or reaches the app never comes from a voxel remesh, an OpenVDB grid, marching cubes or any other automatic remesher. Drafts and trials included. No deadline, shape or joint is a reason.
+
+- Build the model as a clean cage: loops of quads that follow the form and run around its openings, as few as the shape needs, smoothed by a subdivision surface. When a shape is hard, lay better loops.
+- A voxel or other dense mesh has one use, as a source to bake onto that clean model. Delete it once the bake is done.
+- Every report on a model shows its wireframe and face count beside the picture, and names any shortcut taken.
+
 ## 1. Establish the target
 
 Before opening Blender for a new asset, crop and enlarge the whole subject, its scene context and a material detail. Keep the originals for scale. For a blind build, respect the owner's source boundaries through the agreed comparison point.

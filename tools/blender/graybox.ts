@@ -101,7 +101,7 @@ const layouts: Layout[] = [
     aurora: [[...coil(1.5, .6, 8, 1.4, 12), [-14, 15, 8, 5, ROSE], [-18, 17, -10, 7, VIOLET], [0, 20, -26, 9, TEAL], [24, 23, -14, 11, TEAL], [24, 26, 20, 12, TEAL], [-6, 27, 36, 14, TEAL], [-40, 24, 18, 15, TEAL], [-44, 21, -20, 14, TEAL], [-14, 24, -46, 14, TEAL], [20, 30, -50, 10, VIOLET]]],
   },
   {
-    id: "lee", name: "Sheltered edge", from: "The mannequin concept’s old tree, and the crescent concept’s open sky",
+    id: "lee", name: "Sheltered edge", from: "The Pianist concept’s old tree, and the crescent concept’s open sky",
     idea: "Deep forest close on the player’s side, open snow on the other. One great arc rises from the open horizon and leans over the wood.",
     risk: "Less enclosed and intimate, and the right side needs something to look at far away.",
     ground: (x, z) => wave(x, z) * .5 * smoothstep(7, 12, Math.hypot(x, z)) + smoothstep(8, 40, z) * 8 - smoothstep(10, 60, -z) * 5,

@@ -2,12 +2,11 @@
 
 > Historical snapshot from December 20, 2026. For current specs and tracked work, see [GitHub Issues](https://github.com/MGSimard/sonata-v2/issues).
 
-**[The open grand](https://github.com/MGSimard/sonata-v2/issues/4) has been accepted locally.** The seated pose is approved. Further hand animation polish is deferred. Development stays local until the owner requests deployment.
+**[The open grand](https://github.com/MGSimard/sonata-v2/issues/4) has been accepted locally.** Development stays local until the owner requests deployment.
 
 | Work | Status | Where to resume |
 | --- | --- | --- |
 | Audio and graphics prototypes, playable test Scene | Accepted locally, merged into master | [Closed spec #1](https://github.com/MGSimard/sonata-v2/issues/1) and its measurement comments |
-| Wooden mannequin | Implemented, hand polish deferred | [Spec #2](https://github.com/MGSimard/sonata-v2/issues/2) |
 | Sheet reader and collections | Accepted locally, merged into master | [Closed spec #3](https://github.com/MGSimard/sonata-v2/issues/3) |
 | Open grand piano | Accepted locally | [Spec #4](https://github.com/MGSimard/sonata-v2/issues/4) |
 | Bright, Mellow and Felt Soundfonts | Accepted locally, merged into master | [Spec #5](https://github.com/MGSimard/sonata-v2/issues/5) |
@@ -47,16 +46,6 @@ The owner accepted the local playing experience and will flag issues during deve
 
 ## Remaining work
 
-### Mannequin
-
-The supplied [Manniquin by Lluc Guardiolaa](https://sketchfab.com/3d-models/manniquin-babe04dee6364b3a919abe60ead0724b) uses rigid parts attached to joints. Neither source GLB binds meshes to its declared skin. The runtime files and CC BY-NC 4.0 credit live in `public/mannequin/`. To regenerate them, put the original 1K GLB in `assets/character/glb/1k.glb` and run `node tools/prepare-mannequin.mjs`. The ignored source is only needed for regeneration.
-
-The graphics worker blends a six-second sway with a 4.5-second lean and a delayed head movement. The elbows follow the shoulders as the hands lift and flex independently over the middle register. Individual pitches do not steer the hands. The first press builds motion over 1.5 seconds. After the last release the motion continues for 2.5 seconds, then fades to idle over three seconds. First person hides the whole figure.
-
-The 1K wood texture looked similar to 4K at close orbit. The complete 1K runtime model downloads about 891 KB before HTTP compression. Allow roughly 5.33 MiB for an RGBA8 texture with mipmaps (4K would take 85.33 MiB), plus 244 KiB of geometry buffers. These estimates exclude driver and browser overhead.
-
-Before the independent hand movement was added, in a local headless Chrome run on the RX 6600 XT at fixed 2560×1440 High, 20 held keys and 60 replacements per second kept about 200 Stems visible. Capsule and animated 1K p99 drawing times were respectively 0.44 and 0.94 ms CPU, 2.19 and 2.23 ms GPU. Both browser delay estimates were about 51.85 ms p99 with scripted note events and silent gain. This comparison does not establish physical keyboard or wired output latency.
-
 ### Sheets
 
 One floating panel holds the collection, the reader and the editor, between the controls and the Overlay piano. It docks on phones. On computers a Sheet can pop out into its own window. The piano stays playable except while a text field has focus. Spec #3 has the settled behavior.
@@ -92,7 +81,7 @@ Sonata uses [Open Grand](https://github.com/o-zhu/open_grand) under the MIT lice
 
 The prepared files and credits live in `public/piano/`. Follow [the export notes](../../tools/open-grand/README.md) to rebuild the instrument and its plate maps.
 
-On the RX 6600 XT in headless Chrome 158 at fixed 2560x1440 High, the box and open grand measured 0.465 and 0.440 ms CPU p99, 2.374 and 2.488 ms GPU p99. Both used the animated mannequin, default orbit, 20 held keys and 60 replacements per second for about 200 visible Stems. The browser delay estimate was about 51.73 ms p99 in both runs with silent gain and scripted input. This exceeds the ADR 0001 target. Wired output latency remains unverified.
+On the RX 6600 XT in headless Chrome 158 at fixed 2560x1440 High, the box and open grand measured 0.465 and 0.440 ms CPU p99, 2.374 and 2.488 ms GPU p99. Both used the animated player, default orbit, 20 held keys and 60 replacements per second for about 200 visible Stems. The browser delay estimate was about 51.73 ms p99 in both runs with silent gain and scripted input. This exceeds the ADR 0001 target. Wired output latency remains unverified.
 
 ### Scenes and room sound
 

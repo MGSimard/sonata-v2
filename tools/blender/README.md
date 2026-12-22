@@ -15,6 +15,17 @@ The generator and the game both read [bench.json](../../src/graphics/bench.json)
 
 `sit(height, gap)` in [bench.ts](../../src/graphics/bench.ts) moves it, and `loadPiano` returns it on the instrument. A screw with opposite threads carries two nuts. They slide the upper ends of the crossed arms, whose angle sets the height. Rebuild after changing any size in the plan. `height` and `gap` need no rebuild.
 
+## Pianist
+
+`pianist.py` models the [Pianist](../../docs/scenes/pianist.md) from scratch, bakes his carving and gold, and seats him at the piano. Its work files go in `assets/character/pianist`, which Git ignores. The build takes about two minutes and replaces `Pianist.blend` there. Give it another `.blend` path after `--` to leave that file alone.
+
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' -b --factory-startup --python-exit-code 1 -P tools/blender/pianist.py
+pnpm pianist:pack
+```
+
+The build also exports `pianist-raw.glb` beside the `.blend`, 5.0 MB with nothing compressed. The second command needs Python with Pillow and NumPy. It writes `public/pianist/pianist.glb`, 771 KB.
+
 ## After Hours
 
 The notes for the [banquette](../../docs/scenes/after-hours/banquette.md#rebuild), [lamp and side table](../../docs/scenes/after-hours/lamp-table.md#rebuild), [headphones and sleeve](../../docs/scenes/after-hours/headphones.md#rebuild), [record wall](../../docs/scenes/after-hours/record-wall.md#rebuild), [door](../../docs/scenes/after-hours/door.md#rebuild), [window](../../docs/scenes/after-hours/window.md#rebuild), [rug](../../docs/scenes/after-hours/rug.md#rebuild), [slatted wall](../../docs/scenes/after-hours/nook.md#rebuild) [entrance decor](../../docs/scenes/after-hours/decor.md#rebuild) and [floor and ceiling](../../docs/scenes/after-hours/timber.md#rebuild) cover the clay and material passes, Blender workspaces and in-room cameras.

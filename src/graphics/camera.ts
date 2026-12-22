@@ -41,9 +41,9 @@ const LISTENING_ROOM: Rig = { centre: PIVOT, aim: PIVOT, nearest: 1.6, farthest:
 export const rigFor = (scene: SceneId): Rig => (scene === "after-hours" ? LISTENING_ROOM : OPEN)
 /**
  * How far a seated player can comfortably turn their head: 80° to each side and 60° up.
- * Down stops at 54°, before the empty bench under them shows.
+ * Down stops at 47°, before the empty bench under them shows.
  */
-const LOOK = { side: 1.4, up: 1.05, down: -0.95 }
+const LOOK = { side: 1.4, up: 1.05, down: -0.82 }
 /** The eyes of a player seated at the piano. */
 const SEAT = [0, 1.31, 0.55] as const
 

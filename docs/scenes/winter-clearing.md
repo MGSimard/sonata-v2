@@ -27,7 +27,7 @@ The owner's direction for the second Scene, and what was chosen along the way. W
 Four concepts from the owner, in `assets/winter-clearing/`.
 
 - **`01-golden-ribbon.png`, the strongest.** A clearing ringed by snow-laden pines, with layered snowy hills behind. Teal aurora curtains hang down the sky, and a golden ribbon spirals up from the piano into them. The piano glows gold from within and lights the snow around it. Small lanterns on posts stand in a loose ring. Golden flakes and sparks drift everywhere, and a patch of meltwater in front of the piano reflects the gold.
-- **`02-mannequin-moon.png`.** Our wooden mannequin at the grand. A full moon, an aurora in green, teal and violet, and a stream of blue-white sparks rising from the piano like a galaxy. A lantern hangs from an old tree in the foreground, more lanterns sit on the snow around the piano, and gold light glows on the strings. A frozen pond in front reflects the lanterns.
+- **`02-pianist-moon.png`.** The Pianist at the grand. A full moon, an aurora in green, teal and violet, and a stream of blue-white sparks rising from the piano like a galaxy. A lantern hangs from an old tree in the foreground, more lanterns sit on the snow around the piano, and gold light glows on the strings. A frozen pond in front reflects the lanterns.
 - **`03-ice-ring.png`.** A glacier landscape and a glowing ring of ice under the piano. Its floating note glyphs and ice crystals do not belong: the owner rejected crystals for Horizon, and glyphs are the generic version of the idea.
 - **`04-violet-crescent.png`.** A lavender snowfield, with a great crescent of light sweeping around the piano and another ribbon arcing in from the side.
 
