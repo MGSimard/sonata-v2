@@ -157,8 +157,11 @@ export const VALLEY_TREES = (() => {
   return trees
 })()
 
-/** The player's hand lantern on the piano, above the treble keys: where it stands, then its flame's height above its foot (see tools/blender/hand_lantern.py). */
-export const HAND_LANTERN = [.60, 1.066, -.13, .104] as const
+/**
+ * The player's hand lantern on the ice: where it stands, then its flame's height above its foot (see tools/blender/hand_lantern.py).
+ * Once seated, they leaned to the right and set it down at arm's length, by the piano's front caster and clear of their feet.
+ */
+export const HAND_LANTERN = [.78, 0, .28, .104] as const
 
 /** The only warm light: its flame, as x, y and z, and its strength. */
 export const LAMP = [HAND_LANTERN[0], HAND_LANTERN[1] + HAND_LANTERN[3], HAND_LANTERN[2], 7.5] as const
@@ -187,6 +190,16 @@ vec3 lanternLight(vec3 p, vec3 n) {
   vec3 d = LANTERN.xyz - p;
   float r2 = dot(d, d);
   return mix(EMBER, CREAM, .25) * LANTERN.w * max(dot(n, d) * inversesqrt(r2), 0.) / (r2 + .9) * 1.4;
+}
+// How much of the lantern shows from a point, past the piano's case. The case is two boxes: the keybed, and the taller part behind it.
+float pastBox(vec3 from, vec3 low, vec3 high) {
+  vec3 to = LANTERN.xyz - from, a = (low - from) / to, b = (high - from) / to;
+  vec3 near = min(a, b), far = max(a, b);
+  return step(min(min(far.x, far.y), min(far.z, 1.)), max(max(near.x, near.y), max(near.z, 0.)));
+}
+float pastCase(vec3 from) {
+  if (from.y < .57) return 1.;
+  return pastBox(from, vec3(-.77, .58, -2.4), vec3(.77, .94, .01)) * pastBox(from, vec3(-.77, .58, 0.), vec3(.77, .70, .19));
 }
 // The same light where there is no surface, such as on a snowflake.
 vec3 lanternGlow(vec3 p) {

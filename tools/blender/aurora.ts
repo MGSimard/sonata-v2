@@ -29,7 +29,7 @@ function nightAt(at: number): SkyState {
 }
 
 /** Right beside the hand lantern. */
-const close: { eye: [number, number, number]; target: [number, number, number] } = { eye: [1.35, 1.35, .42], target: [.6, 1.19, -.13] }
+const close: { eye: [number, number, number]; target: [number, number, number] } = { eye: [1.55, .42, .95], target: [.77, .1, .27] }
 let beside = false
 
 let camera = start, at = 50, playing = false, last = 0
