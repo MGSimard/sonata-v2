@@ -2,7 +2,3 @@ Open Grand by Oliver Zhu and Open Grand contributors
 https://github.com/o-zhu/open_grand
 Adapted instrument geometry, action and materials for Sonata.
 MIT License (see Open-Grand-LICENSE.txt).
-
-Bench from Grand Piano v1 by tevy (https://tevy.dev/models/grand-piano).
-CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
-Extracted the bench, fitted it to the player and simplified its materials.

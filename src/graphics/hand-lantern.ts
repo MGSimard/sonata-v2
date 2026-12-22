@@ -1,5 +1,6 @@
 import { AddEquation, CircleGeometry, CustomBlending, GLSL3, Group, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RawShaderMaterial, type BufferGeometry, type Texture } from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+import { BENCH, benchCentre } from "./bench"
 import { AIR, HAND_LANTERN, NIGHT } from "./winter-place"
 
 const [X, FOOT, Z, FLAME] = HAND_LANTERN
@@ -70,7 +71,7 @@ void main() {
   o = vec4(toDisplay(c), clamp(.05 + rim * .35 + flame, 0., 1.));
 }`
 
-// On the polished lid around it: its dark reflection and contact at the foot, then a pool of light past the tank's own shadow.
+// On the ice around it: contact at the foot, then a pool of light past the tank's own shadow.
 const poolShader = `${shared}
 void main() {
   vec2 p = world.xz - FLAME.xz;
@@ -78,40 +79,48 @@ void main() {
   float dark = exp(-max(r - .054, 0.) / .013) * .85 + exp(-max(r - .054, 0.) / .05) * .3;
   float shaded = smoothstep(.066, .15, r);
   float pool = shaded * ${FLAME.toFixed(3)} / pow(r * r + ${(FLAME * FLAME).toFixed(5)}, 1.5) * .0021;
-  // The lid is polished, so it gleams most toward the eye.
+  // The ice is polished, so it gleams most toward the eye.
   vec3 v = normalize(cameraPosition - world), l = normalize(FLAME - world);
   pool *= .7 + 2.2 * pow(max(normalize(l + v).y, 0.), 12.);
-  float on = smoothstep(.80, .77, world.x) * smoothstep(.0, -.015, world.z) * smoothstep(-.275, -.26, world.z) * smoothstep(.40, .25, r);
+  float on = smoothstep(.40, .25, r);
   o = vec4(toDisplay(mix(EMBER, CREAM, .25) * pool * flicker()), min(dark, .95)) * on;
 }`
 
-// The cold air glows softly around the flame.
+// The cold air glows softly around the flame. It is drawn over everything, or the ice would cut a line through it.
+// So the piano's case and the bench hide it here, by how much of the space around the flame the eye can see past it.
 const haloVertex = `
 precision highp float;
 uniform mat4 viewMatrix, projectionMatrix;
 uniform vec3 cameraPosition;
 in vec3 position;
 out vec2 P;
+flat out float seen;
+${NIGHT}
 void main() {
-  vec3 flame = vec3(${[X, FOOT + FLAME, Z].map(v => v.toFixed(4)).join(",")});
-  // In front of the lantern, so its own frame does not cut the glow.
-  vec4 q = viewMatrix * vec4(flame + normalize(cameraPosition - flame) * .09, 1.);
-  q.xy += position.xy * 1.5;
+  vec3 side = vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x);
+  seen = 0.;
+  for (int i = 0; i < 9; i++) {
+    vec3 from = cameraPosition + (float(i % 3) - 1.) * .12 * side + vec3(0., float(i / 3) * .12, 0.);
+    seen += pastBox(from, vec3(-.77, .58, -2.4), vec3(.77, .94, .19)) * pastBox(from, vec3(${[-BENCH.width / 2, BENCH.height - .1, benchCentre() - BENCH.depth / 2]}), vec3(${[BENCH.width / 2, BENCH.height, benchCentre() + BENCH.depth / 2]})) / 9.;
+  }
+  vec4 q = viewMatrix * vec4(LANTERN.xyz, 1.);
   P = position.xy * 1.5;
+  q.xy += P;
   gl_Position = projectionMatrix * q;
 }`
 const haloShader = `
 precision highp float;
 uniform float uTime;
 in vec2 P;
+flat in float seen;
 out vec4 o;
 void main() {
   float r = length(P);
   float glow = .30 * exp(-r / .07) + .13 * exp(-r / .30);
-  o = vec4(vec3(1., .60, .30) * glow * smoothstep(1.5, .9, r) * (.95 + .05 * sin(uTime * 7.1) * sin(uTime * 2.9 + 1.)), 0.);
+  o = vec4(vec3(1., .60, .30) * glow * smoothstep(1.5, .9, r) * (.95 + .05 * sin(uTime * 7.1) * sin(uTime * 2.9 + 1.)) * seen, 0.);
 }`
 
-/** The old oil lantern the player carried out, standing on the piano by their hands. tools/blender/hand_lantern.py models it. */
+/** The old oil lantern the player carried out, standing on the ice by the front caster. tools/blender/hand_lantern.py models it. */
 export async function handLantern(clock: { value: number }, noise: Texture, environment: { value: Texture | null }) {
   const { scene } = await new GLTFLoader().loadAsync("/winter/hand-lantern.glb")
   const shaders: Record<string, string> = { Metal: metalShader(false), Brass: metalShader(true), Glass: glassShader }
@@ -124,7 +133,10 @@ export async function handLantern(clock: { value: number }, noise: Texture, envi
     }))
     // After the glow that hangs behind the piano.
     if (clear) mesh.renderOrder = 10
-    if (vertex === haloVertex) mesh.frustumCulled = false
+    if (vertex === haloVertex) {
+      mesh.frustumCulled = false
+      mesh.material.depthTest = false
+    }
     group.add(mesh)
   }
   add(new CircleGeometry(.4, 32).rotateX(-Math.PI / 2).translate(0, .0025, 0), poolShader, true)

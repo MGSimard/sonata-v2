@@ -4,29 +4,16 @@ import { Box3, Mesh, Vector3 } from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { expect, it } from "vitest"
 import { HIGHEST_NOTE, LOWEST_NOTE, isSharp } from "../src/engine/keymap"
-import { mechanism } from "../src/graphics/grand.mjs"
+import { legCut, mechanism } from "../src/graphics/grand.mjs"
 
 const file = (name: string) => readFileSync(new URL("../public/piano/" + name, import.meta.url))
 
-it.each(["low", "medium", "high"])("%s loads only the bench from the seat mesh", quality => {
-  const model = JSON.parse(file(quality + ".gltf").toString())
-  expect(model.buffers[0].uri).toBe("bench.bin")
-  const buffer = file(model.buffers[0].uri)
-  expect(buffer.length).toBe(model.buffers[0].byteLength)
-  expect(file(model.images[0].uri).length).toBeGreaterThan(0)
-  const primitive = model.meshes[0].primitives[0]
-  const position = model.accessors[primitive.attributes.POSITION]
-  const indices = model.accessors[primitive.indices]
-  const start = model.bufferViews[indices.bufferView].byteOffset
-  const stride = model.bufferViews[position.bufferView].byteStride
-  const bounds = new Box3()
-  const point = new Vector3()
-  for (let i = 0; i < indices.count; i++) {
-    const offset = buffer.readUInt16LE(start + 2 * i) * stride + position.byteOffset
-    bounds.expandByPoint(point.set(buffer.readFloatLE(offset), buffer.readFloatLE(offset + 4), buffer.readFloatLE(offset + 8)))
-  }
-  expect(bounds.min.z).toBeGreaterThan(.35)
-  expect(bounds.max.y).toBeCloseTo(.442, 2)
+it("carries every piece the bench's mechanism moves", () => {
+  const source = file("bench.glb")
+  const model = JSON.parse(source.toString("utf8", 20, 20 + source.readUInt32LE(12)))
+  const names = model.scenes[0].nodes.map((i: number) => model.nodes[i].name).sort()
+  expect(names).toEqual(["ArmLeftLower", "ArmLeftUpper", "ArmRightLower", "ArmRightUpper", "Base", "NutLeft", "NutRight", "Screw", "Seat"])
+  expect(model.images).toBeUndefined()
 })
 
 it("draws all 88 keys in pitch order and drives the right pedal", async () => {
@@ -69,7 +56,7 @@ it("draws all 88 keys in pitch order and drives the right pedal", async () => {
     expect(key.max.x - key.min.x).toBeCloseTo(isSharp(midi) ? .102 : .167, 2)
   }
   expect(bounds.get(pedal)!.min.z).toBeGreaterThan(0)
-  expect(bounds.get(pedal)!.max.y).toBeLessThan(.1)
+  expect(bounds.get(pedal)!.max.y - legCut).toBeLessThan(.1)
   expect(pedalTagged).toBe(true)
   const presses = new Float32Array(266)
   const action = mechanism(parts, presses)

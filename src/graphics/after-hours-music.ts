@@ -135,15 +135,15 @@ const SUNLIGHT = new Vector3(1, .69, .36)
 
 // Centres at the back of the key tops, in mm from the left edge of each C.
 // Sharps on the grand are offset to leave room for the narrower natural keys.
-const OCTAVE = [8.5, 23.15, 37.35, 51.55, 66.2, 83.2, 97.58, 111.05, 124.51, 137.6, 150.69, 165.65]
+const OCTAVE = [8.04, 21.90, 35.34, 48.77, 62.63, 78.71, 92.32, 105.06, 117.80, 130.18, 142.56, 156.72]
 /** Each key's centre, top and the half width of its Stem. */
 const KEYS = (() => {
   const keys = []
   for (let note = LOWEST_NOTE; note <= HIGHEST_NOTE; note++) {
     const sharp = isSharp(note)
-    const mm = (Math.floor(note / 12) - 5) * 174.3 - 74.7 + OCTAVE[note % 12]!
-    const x = note === LOWEST_NOTE ? -.635 : note === HIGHEST_NOTE ? .635 : mm / 1000
-    keys.push(x, sharp ? .767 : .754, sharp ? .0072 : .0105)
+    const mm = (Math.floor(note / 12) - 5) * 164.9 - 70.67 + OCTAVE[note % 12]!
+    const x = note === LOWEST_NOTE ? -.601 : note === HIGHEST_NOTE ? .601 : mm / 1000
+    keys.push(x, sharp ? .719 : .707, sharp ? .0068 : .0099)
   }
   return new Float32Array(keys)
 })()

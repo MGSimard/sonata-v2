@@ -3,7 +3,7 @@
 blender --background --factory-startup --python-exit-code 1 --python tools/blender/hand_lantern.py
 
 Writes public/winter/hand-lantern.glb, in metres, standing on y = 0, with the meshes Metal, Brass and Glass.
-The flame burns at FLAME above its foot: keep HAND_FLAME in src/graphics/winter-place.ts the same.
+The flame burns at FLAME above its foot: keep the last number of HAND_LANTERN in src/graphics/winter-place.ts the same.
 """
 import math
 import os

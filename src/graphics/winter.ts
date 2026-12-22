@@ -38,27 +38,31 @@ vec3 surroundings(vec3 from, vec3 ray, float blur) {
   vec4 seen = textureLod(clearing, ray, soft);
   // Open sky has no alpha. The aurora moves, so it is added to the photograph there.
   vec3 c = toLight(seen.rgb) + 1.7 * aurora(ray, soft + 1.) * (1. - clamp(seen.a, 0., 1.)) * smoothstep(-.02, .06, ray.y);
+  // The keys hide the ice from the fallboard above them.
+  if (abs(from.x) < .73 && from.y > .70 && from.z > -.06 && from.z < .05 && ray.y < 0.) c *= smoothstep(.15, .20, from.z + ray.z * (.717 - from.y) / ray.y);
   // The hand lantern's flame is close, so it is mirrored from where it stands.
   vec3 to = LANTERN.xyz - from;
   float along = max(dot(to, ray), 0.), miss = length(to - ray * along), size = .016 + blur * .5 * along;
-  c += mix(EMBER, CREAM, .5) * (3.5 * exp(-miss * miss / (size * size)) * .00026 / (size * size) + .10 * exp(-miss / .05)) * step(1e-4, along);
+  c += mix(EMBER, CREAM, .5) * (3.5 * exp(-miss * miss / (size * size)) * .00026 / (size * size) + .10 * exp(-miss / .05)) * step(1e-4, along) * pastCase(from);
   return c;
 }`
 
-/** Moonlight from above, and the lantern on its lid lighting it warm. */
+/** Moonlight from above, and the lantern on the ice lighting its side and its underside warm. */
 const piano = (uniforms: PianoLook["uniforms"]): PianoLook => ({
   uniforms,
   glsl: `${NIGHT} ${AIR} ${SURROUNDINGS}
-const vec3 SKYLIGHT = vec3(.05,.07,.13), KEYTOP = vec3(.05,.06,.09), KEYLIGHT = vec3(.34,.42,.70);
-const vec3 EDGELIGHT = vec3(.25,.32,.60), LIVELY = vec3(.05,.20,.20), HELD = vec3(1.,.70,.32);
-// The gilded frame under the lid: a little lantern light gets in past the shelf, and the open sky fills the rest.
-vec3 gilt(vec3 p) { return lanternLight(p, vec3(0., 1., 0.)) * .10 + (NIGHTSKY + SKYGLOW * .5) * 1.6; }
-vec3 plateLamp(vec3 p, vec3 ray) {
-  vec3 to = LANTERN.xyz - p;
-  return CREAM * (9. / (.35 + dot(to,to))) * pow(max(dot(ray,normalize(to)),0.),92.);
-}
-// The shelf under the lantern keeps most of its light off the keys.
-vec3 lamps(vec3 p, vec3 n) { return lanternLight(p, n) * (p.y < .82 && p.z > 0. ? .38 : p.y > 1.1 ? .3 : 1.); }`,
+// As they stand under the moon. The aurora turns them with the rest of the clearing.
+#define OPENSKY (NIGHTSKY / vec3(.0204,.0326,.0650))
+#define MOONLIT (SKYGLOW / vec3(.1127,.1530,.2492))
+#define SKYLIGHT (vec3(.05,.07,.13) * OPENSKY)
+#define KEYTOP (vec3(.05,.06,.09) * OPENSKY)
+#define KEYLIGHT (vec3(.34,.42,.70) * MOONLIT)
+#define EDGELIGHT (vec3(.25,.32,.60) * MOONLIT)
+const vec3 LIVELY = vec3(.05,.20,.20), HELD = vec3(1.,.70,.32);
+// The gilded frame under the lid, under the open sky.
+vec3 gilt(vec3 p) { return (NIGHTSKY + SKYGLOW * .5) * 1.6; }
+vec3 plateLamp(vec3 p, vec3 ray) { return vec3(0.); }
+vec3 lamps(vec3 p, vec3 n) { return lanternLight(p, n) * pastCase(p); }`,
 })
 
 const figure = (uniforms: FigureLook["uniforms"]): FigureLook => ({

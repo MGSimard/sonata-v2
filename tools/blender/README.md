@@ -1,5 +1,20 @@
 # Blender assets
 
+## Piano bench
+
+`bench.py` models Sonata's adjustable artist bench from scratch and writes `public/piano/bench.glb`. It has no textures. Each material is a colour, roughness and metalness for the piano's shader.
+
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' -b --factory-startup --python-exit-code 1 -P tools/blender/bench.py
+node tools/blender/pack-after-hours.mjs
+```
+
+The second command compresses it with the After Hours models, from 574 KB to 152 KB.
+
+The generator and the game both read [bench.json](../../src/graphics/bench.json), in metres. The top is 580 × 400 mm. The seat winds from 450 to 560 mm, inside the ranges of the [real benches](../../docs/resources/graphics.md#models-and-props) measured, and rests at 480 mm. `gap` is the distance from the front of the naturals to the front of the seat.
+
+`sit(height, gap)` in [bench.ts](../../src/graphics/bench.ts) moves it, and `loadPiano` returns it on the instrument. A screw with opposite threads carries two nuts. They slide the upper ends of the crossed arms, whose angle sets the height. Rebuild after changing any size in the plan. `height` and `gap` need no rebuild.
+
 ## After Hours
 
 The notes for the [banquette](../../docs/scenes/after-hours/banquette.md#rebuild), [lamp and side table](../../docs/scenes/after-hours/lamp-table.md#rebuild), [headphones and sleeve](../../docs/scenes/after-hours/headphones.md#rebuild), [record wall](../../docs/scenes/after-hours/record-wall.md#rebuild), [door](../../docs/scenes/after-hours/door.md#rebuild), [window](../../docs/scenes/after-hours/window.md#rebuild), [rug](../../docs/scenes/after-hours/rug.md#rebuild), [slatted wall](../../docs/scenes/after-hours/nook.md#rebuild) [entrance decor](../../docs/scenes/after-hours/decor.md#rebuild) and [floor and ceiling](../../docs/scenes/after-hours/timber.md#rebuild) cover the clay and material passes, Blender workspaces and in-room cameras.
@@ -130,7 +145,7 @@ node tools/blender/ice-shoot.mjs assets/winter-clearing/rocks ring-open ring-roc
 
 ## Hand lantern
 
-`hand_lantern.py` models the oil lantern on the piano, after the Feuerhand Baby Special: 26 cm tall, with side tubes, a guarded globe and a tipped handle. `src/graphics/hand-lantern.ts` shades it and draws its flame, its halo and its pool of light on the lid.
+`hand_lantern.py` models the oil lantern on the ice by the piano's front caster, after the Feuerhand Baby Special: 26 cm tall, with side tubes, a guarded globe and a tipped handle. `src/graphics/hand-lantern.ts` shades it and draws its flame, its halo and its pool of light on the ice.
 
 ```
 blender --background --factory-startup --python-exit-code 1 --python tools/blender/hand_lantern.py

@@ -1,4 +1,5 @@
 import { LinearMipmapLinearFilter, Texture } from "three"
+import { legCut } from "./grand.mjs"
 
 // Works in the render worker as well as the main thread. Rows are in UV order.
 export async function plateMap(name: "pin-bank" | "plate-relief") {
@@ -19,14 +20,14 @@ export const BRONZE = `
 uniform sampler2D uGrain, uPinBank, uPlateRelief;
 
 float castSurface(inout vec3 n, inout float rough, inout vec3 base) {
-  vec3 p = vec3(.20-world.z, world.y/1.019, world.x/1.057);
+  vec3 p = vec3(.20-world.z, world.y+${legCut}, world.x);
   vec2 relief = texture(uPlateRelief, (p.xz+vec2(-.16,.72))/vec2(2.56,1.44)).rg;
   float top = .79+.22*relief.g;
   float occlusion = 1.-1.08*relief.r*(1.-smoothstep(.012,.06,abs(top-p.y)))*smoothstep(.05,.55,n.y);
   if (finish.z > 4.5) {
     vec3 pin = texture(uPinBank, (vec2(p.x,-p.z)-vec2(.22,-.72))/vec2(.36,1.44)).rgb;
     vec2 slope = (pin.rg*255.-128.)/127.;
-    n = normalize(vec3(-slope.y/1.057, sqrt(max(.001,1.-dot(slope,slope)))/1.019, -slope.x));
+    n = normalize(vec3(-slope.y, sqrt(max(.001,1.-dot(slope,slope))), -slope.x));
     occlusion *= pin.b;
   }
   // Filter both grain scales as the player zooms out. Project the same
@@ -55,7 +56,7 @@ vec3 castLight(vec3 base, vec3 n, vec3 ray, float rough, float metal, float fres
   float sun = max(dot(ray,SUN),0.);
   // The open side of the lid frames a long strip of sky. Its reflection
   // contracts on the rolled edges and follows the eye across the casting.
-  vec3 aperture = normalize(vec3(.82-world.x,.86,-.48-world.z));
+  vec3 aperture = normalize(vec3(.776-world.x,.86,-.48-world.z));
   float window = max(dot(ray,aperture),0.);
   float band = smoothstep(.04,.48,ray.y)*(1.-smoothstep(.66,.97,ray.y));
   vec3 sky = SKYLIGHT*2.2 + KEYLIGHT*.19;

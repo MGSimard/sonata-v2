@@ -22,7 +22,15 @@ pnpm piano:pack
 
 The export creates an intermediate `assets/open-grand/game-ready.glb` and bakes `pin-bank.png` and `plate-relief.png` into `public/piano`. Packing writes `public/piano/grand.glb`. Ship all three public files together. The intermediate can be regenerated.
 
-The bench is separate. Run `node tools/prepare-bench.mjs` with ffmpeg on PATH and [tevy’s source](https://tevy.dev/models/grand-piano/v1/lod0.glb) at `assets/piano/tevy.glb`.
+The bench is separate. See [Piano bench](../blender/README.md#piano-bench).
+
+## Real size
+
+The piano is drawn at a uniform scale of 1. Open Grand's case is 2.74 m long and 1.56 m wide, a Steinway D's footprint, and its keyboard is 1.224 m wide. Until December 2026 the shader stretched it by 5.7% across and 1.9% up. No record says why. It probably filled the previous piano's footprint.
+
+Open Grand stands its naturals 748.4 mm from the floor. A Steinway D's are at [28⅛″](../../docs/resources/graphics.md#models-and-props), about 715 mm. `legCut` in [stance.mjs](instrument/stance.mjs) is the difference, 33.4 mm. `export-rebuild.py` takes it out of the plain run of the legs, lyre posts, stays and pedal rods. The casters, mouldings, pedals and case keep their shape. The `.blend` keeps Open Grand's own heights.
+
+The packed mesh keeps Open Grand's frame, because the action is computed in it, so its floor lies at `legCut`. `piano.ts` lowers the finished instrument by that much. The pedal's pivot in `trap-motion.mjs` follows it. After changing `legCut`, export again and check the heights written in world metres in `piano.ts`, `after-hours.ts`, `after-hours-music.ts`, `winter.ts` and `winter-place.ts`.
 
 ## Check changes
 

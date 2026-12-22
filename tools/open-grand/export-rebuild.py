@@ -1,5 +1,5 @@
 """blender -b "assets/open-grand/Open Grand - Optimized.blend" -P tools/open-grand/export-rebuild.py"""
-import bpy, json, struct, sys
+import bpy, json, re, struct, sys
 import numpy as np
 from pathlib import Path
 
@@ -14,6 +14,14 @@ graph = bpy.context.evaluated_depsgraph_get()
 parts = ["Static"]
 points, normals, finishes, colors, indices = [], [], [], [], []
 offset = 0
+# Shorten the undercarriage to a real concert grand's height. See stance.mjs.
+leg_cut = float(re.search(r"legCut = ([\d.]+)", (Path(__file__).parent / "instrument/stance.mjs").read_text())[1])
+
+def shorten(name, y):
+    # Raise the floor to meet the feet. Casters, mouldings, pedals and lyre joints keep their shape. Only the
+    # plain run of each leg, lyre post, stay and pedal rod gets shorter.
+    top = .4805 if name == "Legs and mounts" else .438
+    return y + leg_cut * np.clip((top - y) / (top - .204), 0, 1)
 
 def read(items, prop, size, dtype="f"):
     data = np.empty(len(items)*size, dtype)
@@ -80,6 +88,7 @@ for obj in collection.all_objects:
     if proxy:
         world[2,3] -= 2.7
     pos = read(mesh.vertices, "co", 3) @ world[:,:3].T + world[:,3]
+    pos[:,1] = shorten(name, pos[:,1])
     normal = read(mesh.corner_normals, "vector", 3) @ np.linalg.inv(world[:,:3])
     normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-8)
     faces = mesh.loop_triangles

@@ -5,6 +5,7 @@ import { keyMotion, balanceHeight, register } from "../../tools/open-grand/instr
 import { trapMotion } from "../../tools/open-grand/instrument/piano/trap-motion.mjs"
 
 export { trapMotion }
+export { legCut } from "../../tools/open-grand/instrument/stance.mjs"
 
 // Pose the reconstructed meshes with the original mechanism. A row holds the
 // change from the assembled rest transform, in the instrument's native frame.

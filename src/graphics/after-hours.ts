@@ -20,6 +20,7 @@ import tablePlan from "./lamp-table.json"
 import { Glare, type GlareLook } from "./glare"
 import { seatedMannequin } from "./mannequin"
 import { smooth } from "./palette"
+import { BENCH, benchCentre } from "./bench"
 import { loadPiano, type PianoLook } from "./piano"
 import type { Quality } from "./protocol"
 import { displayJacket, recordWall } from "./record-wall"
@@ -552,7 +553,8 @@ function contactShadows(windowUnit: Group) {
   const under = field((fill, disc) => {
     // The lamp is behind the bench. Let the shadow fall towards the tail.
     fill(CASE.map(([x, z]) => [x + .17, z - .13]))
-    fill([[-.42, .46], [.48, .46], [.48, .84], [-.42, .84]])
+    const seat = { x: BENCH.width / 2, z: BENCH.depth / 2, middle: benchCentre() }
+    fill([[-seat.x, seat.middle - seat.z], [seat.x + .06, seat.middle - seat.z], [seat.x + .06, seat.middle + seat.z], [-seat.x, seat.middle + seat.z]])
     disc(0, .32, .31)
     fill(footprint)
     disc(TABLE[0], TABLE[1], tablePlan.radius)
@@ -562,9 +564,9 @@ function contactShadows(windowUnit: Group) {
   }, .165)
   const feet = field((fill, disc) => {
     fill(footprint)
-    for (const [x, z] of [[.703, -.173], [-.728, -.17], [-.356, -2.383]] as const) disc(x, z, .1)
-    disc(.024, -.2, .08)
-    for (const [x, z] of [[-.38, .5], [.38, .5], [-.38, .8], [.38, .8]] as const) disc(x, z, .075)
+    for (const [x, z] of [[.665, -.173], [-.689, -.17], [-.337, -2.383]] as const) disc(x, z, .1)
+    disc(.023, -.2, .08)
+    for (const x of [-1, 1]) for (const z of [-1, 1]) disc(x * BENCH.legs[0], benchCentre() + z * BENCH.legs[1], .07)
     for (const x of [-.15, .15]) disc(x, .28, .12)
     disc(TABLE[0], TABLE[1], tablePlan.foot)
     disc(TEA_TABLE.x, TEA_TABLE.z, TEA_TABLE.foot)
@@ -605,11 +607,11 @@ function contactShadows(windowUnit: Group) {
 }
 
 // Capture the strings, casting and rim below the open lid for its reflection.
-const STRINGS = { halfWidth: .86, halfLength: 1.4, z: -1.2 }
+const STRINGS = { halfWidth: .814, halfLength: 1.4, z: -1.2 }
 function photographStrings(renderer: WebGLRenderer, instrument: Group) {
   const { halfWidth: w, halfLength: h, z } = STRINGS
   const camera = new OrthographicCamera(-w, w, h, -h, 1, 1.28)
-  camera.position.set(0, 2.006, z)
+  camera.position.set(0, 1.954, z)
   camera.up.set(0, 0, -1)
   camera.lookAt(0, 0, z)
   const target = new WebGLRenderTarget(640, 1024, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter })
@@ -626,13 +628,11 @@ const piano = (uniforms: PianoLook["uniforms"]): PianoLook => ({
 ${ROOM}
 ${SURROUNDINGS}
 #define PIANO_NORMAL
-// The broad underside of the open lid, after the instrument's scale correction.
-const vec3 LID_NORMAL = normalize(vec3(.511 / 1.057, -.86 / 1.019, 0.));
 
 vec3 pianoNormal(vec3 p, vec3 smoothN, vec3 panelN, float tag) {
-  if (p.y > 1.05) {
-    float d = dot(smoothN, LID_NORMAL);
-    return normalize(mix(panelN, LID_NORMAL * sign(d), smoothstep(.998, .9999, abs(d))));
+  if (p.y > .997) {
+    float d = dot(smoothN, LID);
+    return normalize(mix(panelN, LID * sign(d), smoothstep(.998, .9999, abs(d))));
   }
   // Preserve the continuous tangent around the bent side. Facet normals
   // make narrow reflections jump from one segment to the next during orbit.
@@ -689,10 +689,10 @@ vec3 electricLight(vec3 p, vec3 n) {
 }
 vec3 lamps(vec3 p, vec3 n) {
   // The lid shades the bass side of the plate and the strings under the hinge.
-  float underLid = (1. - smoothstep(-.45, -.1, p.z)) * (1. - smoothstep(.94, 1.04, p.y));
-  vec3 light = (electricLight(p, n) + windowLight(p, n) + fillLight(p, n)) * (1. - .58 * underLid * (1. - smoothstep(-.74, .28, p.x)));
+  float underLid = (1. - smoothstep(-.45, -.1, p.z)) * (1. - smoothstep(.889, .987, p.y));
+  vec3 light = (electricLight(p, n) + windowLight(p, n) + fillLight(p, n)) * (1. - .58 * underLid * (1. - smoothstep(-.70, .265, p.x)));
   // Keep the ivory readable where sunlight strikes the keyboard.
-  if (p.y < .8 && p.z > 0. && abs(p.x) < .65) light /= 1. + uDawn * .78 * light.r;
+  if (p.y < .752 && p.z > 0. && abs(p.x) < .615) light /= 1. + uDawn * .78 * light.r;
   return light;
 }`,
 })

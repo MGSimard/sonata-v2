@@ -16,7 +16,7 @@ const FACES: [Vector3, Vector3][] = [
   [new Vector3(0, 0, 1), new Vector3(0, 1, 0)], [new Vector3(0, 0, -1), new Vector3(0, 1, 0)],
   [new Vector3(0, -1, 0), new Vector3(0, 0, 1)],
 ]
-/** Close enough to catch the lid the lantern stands on. The lantern itself is left out. */
+/** Closer than anything stands to the flame. The lantern itself is left out. */
 const NEAR = .06, FAR = 30
 
 export const SHADOW_GLSL = `
