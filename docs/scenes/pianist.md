@@ -1,14 +1,21 @@
 # Sonata pianist
 
-The owner wants an original male mannequin with no hair or clothing, to replace the credited figure shared by the Scenes. The [current performer](../../src/graphics/mannequin.ts) still uses the [credited asset](../../public/mannequin/CREDITS.txt). Start the replacement from fresh geometry. The existing model, textures and rig played no part in this sheet.
+An original male mannequin with no hair or clothing, built from fresh geometry for Sonata. He plays the piano in all three Scenes. He replaced a credited figure from Sketchfab on 22 December 2026, and nothing of that one is left.
+
+| What | Where |
+| --- | --- |
+| Model, carving, gold and seated pose | [`tools/blender/pianist.py`](../../tools/blender/pianist.py), see [how to rebuild him](../../tools/blender/README.md#pianist) |
+| Packing for the app | [`tools/blender/pack_pianist.py`](../../tools/blender/pack_pianist.py) |
+| Loading, glaze and gold | [`src/graphics/pianist.ts`](../../src/graphics/pianist.ts) |
+| Playing | [`src/graphics/playing.ts`](../../src/graphics/playing.ts), [`src/graphics/fingering.ts`](../../src/graphics/fingering.ts) |
 
 ## Current decisions
 
-- **Who.** The [Pianist](../../GLOSSARY.md) is the player's own body. An original male mannequin with no hair or clothing, built from scratch with no third-party assets, replaces the old one in all three Scenes in one swap.
+- **Who.** The [Pianist](../../GLOSSARY.md) is the player's own body. An original male mannequin with no hair or clothing, built from scratch with no third-party assets.
 - **Look.** Ivory over ebony, described in [the design](#the-design). Study 01 still decides his proportions, hands and blank face.
 - **Build.** 1.75 m, with shorter legs by the owner's choice. The sheet sets every thickness and real slim men set the other limb lengths, because the sheet's hands are too long, its feet too short and its knees too high. Pieces with a seam at every joint. The arms and hands bend like skin and the rest are fixed pieces, at least until breathing and sway are settled. One normal map for the planes, nails and rounded seam edges of the hands, and a second map for the gold. The sheet's collarbones are left out. Vertex shading only if the clay needs it.
 - **Posture.** Front half of the bench, right foot at the damper pedal, left foot flat. Trunk about 6° forward at rest and up to 10° playing, back nearly straight, head bowed about 15°. Elbows at key height, close to the body and open about 105°. Forearms level or slightly down, wrists slightly extended. The clay follows the sheet instead where they differ: trunk 12° forward, elbows open 99°, forearms level. The closer seat below replaces that with 6° and 94°.
-- **Bench.** Seat at 0.48 m, about 0.40 m behind the keys for knee room, tuned on the clay. The piano stays as it is.
+- **Bench.** Seat at 0.48 m, its front 0.294 m behind the front of the keys. The piano stays as it is.
 - **Joints.** The glTF holds pieces and joints only. IK and joint limits live in the graphics worker: two-bone arms, limited wrists, three-joint fingers with exact key contact and a two-way thumb base.
 - **Motion.** Prototype three options behind a temporary switch and compare them by playing: (A) ambient hands, as today; (B) hands that follow the notes; (C) fingers that touch the keys within reach. Animate in Blender only if A wins. In B and C, breathing and sway stay in code.
 - **Camera.** It stays. At most the first-person eye moves. The hand close-up is a development view only.
@@ -60,7 +67,7 @@ The owner chose to try this after the hip caved in when he sat, because its mesh
 - **Finish.** Warm glossy ivory. The current porcelain reads as matte clay in Winter, tan by the lantern and flat blue on the moonlit side. Planes that catch the light go in the normal map, never in the mesh.
 - **Gold cracks.** A few, which may warm up as he plays. The first attempt was rejected because it looked like cake icing: raised, wobbly tubes that stopped in the middle of nowhere. Start again from photographs of real kintsugi. The cracks are thin, stand only just over the glaze, turn sharp corners, meet each other and run from edge to edge, so the piece reads as shards put back together. They are baked.
 - **No flowers.** The owner ruled out the painted flowers: they force a theme on a neutral character who has to fit every Scene.
-- **Legs and seat.** The owner prefers a closer seat and shorter legs to the first clay: 1.75 m tall, thighs that keep their 42 cm when he sits, 40 cm shins, the seat 0.294 m behind the keys, the left knee 5 cm and the right 7 cm under the piano. The generator and `Pianist.blend` have it. `bench.json` still has the first version, and `?pianist=carved` shows the new one in Winter.
+- **Legs and seat.** The owner prefers a closer seat and shorter legs to the first clay: 1.75 m tall, thighs that keep their 42 cm when he sits, 40 cm shins, the seat 0.294 m behind the keys, the left knee 5 cm and the right 7 cm under the piano.
 - **Later.** Faint light from inside the joints that builds with the playing. Judge it with the motion options.
 - **References.** The owner's picture of him finished is `assets/character/pianist/references/beautified-target.png`. For how the joints are built, Riot and Fortiche's Glorious Evolved from Arcane, in `references/arcane/`. The grey sculpts are the most useful. Leave them their filigree, holes, extra eyes, collar, heels and gold patches. His blank face and calm surfaces stay. Both are ignored by Git.
 
@@ -86,8 +93,8 @@ The owner has seen the hips and knees and wants to move on: get every joint work
 10. Gold cracks. Locked in by the owner on 22 December, except the head's, which was redone after that.
 11. Winter. Built, not yet approved.
 12. Playing. Both hands follow the notes. The owner called it fine for now on 22 December, after the wrist was calmed. The right foot works the sustain pedal. See [what playing settled](#what-playing-settled).
-13. The other two Scenes, After Hours and Infinite Horizon. Not started.
-14. The owner approved the whole design on 22 December, the calmer head included, and asked for the pedal, both Scenes, the optimization pass and the full swap in one go. The optional ideas come after.
+13. The other two Scenes, After Hours and Infinite Horizon. Done. See [what the Scenes settled](#what-the-scenes-settled).
+14. The owner approved the whole design on 22 December, the calmer head included, and asked for the pedal, both Scenes, the optimization pass and the full swap in one go. The optional ideas come after. All done the same day. See [what the optimization settled](#what-the-optimization-settled).
 
 #### How to build a joint
 
@@ -175,26 +182,40 @@ The owner found the first gold flat, as if painted on, and asked for a seam that
   - The gold is powder on red or black lacquer. Where it wears off, it breaks into dashes and the lacquer shows.
 - **How ours is built.** `crack` draws a smooth line through a few points, `off` makes a second crack stop against it, and `Mend` gives it width and lost pieces: a "corner" where cracks meet, a "chip" at a rim or one sliver along the thigh. The line is 3 mm wide, about three times a tea bowl's, because the even line faded from view at 2.5. The two sides lean 1 to 2.5° apart. Three rubbed spots show black lacquer, on his right thigh, upper arm and forearm. Red is more usual under gold, but it could look like blood on ivory.
 - **Rough stretches.** `Mend.rough` picks about one stretch per 190 mm of crack, 34 to 60 mm long, and skips the rubbed spots. There the porcelain's edges are chipped unevenly and worn down, and one long, flat sliver is gone from each side. One stretch per 125 mm with three shorter slivers was too many, and slivers that met made fishtails and thorns.
-- **Two maps.** The normals, and one with the distance to the gold in red and the rubbed spots in green. `gild` in `src/graphics/pianist.ts` draws the colour. The second map is stored lossless, because ordinary WebP mixes red with green and frayed the gold. It costs 4 KB more. Past the edge of a chart the distance has to keep changing at the same pace, or a line that crosses over gets a notch. The broken pieces on his right have their own place on the map.
+- **Two maps.** The normals, and one with the distance to the gold in red and the rubbed spots in green. `glaze` in `src/graphics/pianist.ts` draws both. The second map is stored lossless, because ordinary WebP mixes red with green and frayed the gold. It costs 4 KB more. Past the edge of a chart the distance has to keep changing at the same pace, or a line that crosses over gets a notch. The broken pieces on his right have their own place on the map.
 - **Settled while tuning.** Slopes sharper than a pixel of the map, which is 0.9 mm, turned the line into a rope, so they are softened over one. A round lost piece in the middle of a line looked like a set gemstone. Evenly spaced wear looked like hazard tape.
 - **References to follow.** `references/kintsugi/` in the asset workspace: `caddy.jpg` for the bead and the junctions, `porcelain-lid.jpg` for a break in porcelain, `black-caddy.jpg` for wear, `berlin-seam.jpg` and `shikata-dish.jpg`.
 - **It must never look like** the rejected cake icing: wobbly tubes that end in the middle of nowhere.
 
-#### What Winter settled
+#### What the Scenes settled
 
-`?pianist=carved` seats him in Winter in development. `export(path)` in the generator writes `public/pianist/carved.glb`, 80,424 triangles and 3.5 MB, nothing optimized yet.
-
-- **The finish holds in the game's own light.** The moon picks out the flats from above, the lantern from below. The ebony gaps read as black, and the brass and gold catch the lantern.
-- **Lights.** The temporary switch raises Winter's lights on him, or the ivory goes grey. Settle the values with the final swap.
-- **Light belongs to the Scene.** Dark thigh tops under the moon or dark brass on the hip are Winter's light and no fault of his. Judge them per Scene.
+- **Light belongs to the Scene.** He keeps one finish everywhere. Each Scene has its own lights on him, all tuned for porcelain, which returns far more light than the old wood did. Dark thigh tops under the moon are Winter's light and no fault of his.
+- **Winter.** The moon picks out the flats from above, the lantern from below. The ebony gaps read as black, and the brass and gold catch the lantern.
+- **After Hours at night.** The first try split him into cream and dark brown along a hard line. The cove's light now wraps around him and the room's return is over twice as strong on him.
+- **After Hours at dawn.** He was a flat grey cutout, because the room's return reaches him evenly from all sides. It now fades on the side away from the window, and the sun warms him.
+- **Infinite Horizon.** The old lights gave him the colour of skin. They are cooler and weaker, so he is ivory with a lilac shade.
+- **Brass and gold.** They mirror mostly how bright the surroundings are and only a little of their colour. With the full colour, the red room turned them to copper and the blue sky to grey.
+- **First person.** The bench is 10 cm closer than before, so its front showed under the player. The downward look stops at 47° instead of 54°, which keeps it out of view as before.
 - **Feet.** 27 cm, 15% of his height and long beside his shortened shins. The owner looked at 25.5 cm with thicker toes and kept them as they are.
-- **Pictures.** `phases/11/`, taken with `shots.mjs` there.
+- **Pictures.** `phases/11/` for Winter and `phases/13/` for all three. `phases/13/shots.mjs` takes them and `round.sh` puts two rounds together.
+
+#### What the optimization settled
+
+He is 771 KB, down from 3.4 MB, and the old figure was 891 KB. `phases/14/` has the scripts and comparisons.
+
+- **The mesh.** gltfpack stores positions in 16 bits, normals in 10 and weights in 8, and compresses the lot. Beside the exact mesh the difference can't be seen. 80,424 triangles, all kept.
+- **The normal map.** Lossy WebP keeps colour at half its resolution, and a normal map is all colour. That made the faint rectangles on his shoulders. Now its x and y are one tall grey picture, 195 KB instead of 274, with less than half the error. AVIF was a little smaller again, but Edge 120 can't read it and the build supports that.
+- **One texture.** The app joins the normal's x and y, the distance to the gold and the rubbed spots into one RGBA texture. That halves his share of the GPU's memory, from about 45 to 22 MB, and takes one lookup instead of two.
+- **Outsides only.** The brass discs on the knees were inside out, which drawing both sides had hidden. They are fixed in the generator, and only the outside of every piece is drawn.
+- **Frame cost.** The same as the old figure's, within what the measurement can tell: at 2560×1440 with 20 keys held, Winter 9.1 to 9.5 ms close by, Infinite Horizon 6.2 to 5.9 and After Hours 19.2 to 19.1, on the owner's machine. Moving him takes 0.14 ms. Measured with `cost.mjs`, which takes turns between the two versions.
+- **Clean rebuild.** A headless build from an empty file gives the same pieces, and the same picture on screen. Its map is laid out differently each time, so the files are never equal byte for byte. Compare them with `same.py` and `close.mjs`.
+- **Watch the map's direction.** Three.js turns the green of a glTF normal map over through `normalScale`. The joined shader first left that out, and the carving looked plausible but was lit wrong. Always compare with the last approved picture and not only with another new file.
 
 #### What playing settled
 
 `src/graphics/playing.ts` moves him, from the same press times that move the keys. It is option C from [the decisions](#current-decisions): fingertips that touch the keys. There is no recorded animation.
 
-- **The file.** `export` binds him as he sits, not as he stands, because three.js pinches a forearm that turns over a quarter of the way. He is one skinned mesh on 65 bones. `bound` adds a bone in the middle of each fingertip's pad. The bones cost 1 MB, mostly full-size weights, so shrink them in the optimization pass.
+- **The file.** `export` binds him as he sits, not as he stands, because three.js pinches a forearm that turns over a quarter of the way. He is one skinned mesh on 65 bones. `bound` adds a bone in the middle of each fingertip's pad. 
 - **Who plays what.** `src/graphics/fingering.ts` plans both hands together, from the notes so far. The owner found the first version wrong in three ways: the hand went to whichever key of a chord registered first, the same chord pressed twice moved it, and each hand owned half the keyboard.
   - Notes within 60 ms of each other, and 100 ms in all, are one chord. Each new note plans the whole chord again from where the hands were before it, so the order they land in doesn't matter.
   - Every way to split the chord between the hands is priced in metres of travel, crossed hands included, and the cheapest wins. A hand that is already there pays nothing to stay, so a repeated chord keeps its fingers.
@@ -204,22 +225,13 @@ The owner found the first gold flat, as if painted on, and asked for a seam that
 - **The hand** can only start when the note does. It arrives within 0.1 to 0.2 s and hops up to 28 mm on the way, so on a big jump the key goes down before he gets there. The wrist gives about 3 mm into a note and eases back, less when notes come quickly. The owner rejected a bounce when a key is let go and a wobble on landing as too much. The forearm rolls up to 7° towards the fingers that play. A wide chord squares the hand to the keys. No finger joint turns faster than 14 radians a second, or it snaps.
 - **Crossing.** The hand that travels furthest goes over, 90 mm up on the way past and 28 mm on the far side, with its elbow out. His back turns up to 8° at the waist and chest each to bring the shoulder round.
 - **The arm and back.** The elbow follows from the wrist and the plate behind it turns half its bend. He leans up to 7° for the outer octaves, or the top C is out of reach, looks towards the hand that played last and sways slightly.
-- **The pedal.** His right sole lies on the sustain pedal, which takes a pitch of 22.3°, solved from the piano's own mesh by `on_pedal` in the generator. The foot rocks on its heel, the sole follows the pedal's real travel of about 8 mm (`pedalDrop` in `grand.mjs`), and the knee gives way by 2.4 mm. Measured with `foot.mjs`: the sole stays on the pedal to within a thousandth of a millimetre and the heel never slides. `bound` adds a bone at the heel and one at the sole for this.
+- **The pedal.** His right sole lies on the sustain pedal, which takes a pitch of 22.3°, solved from the piano's own mesh by `on_pedal` in the generator. The foot rocks on its heel, the sole follows the pedal's real travel of about 10 mm (`pedalDrop` in `grand.mjs`), and the knee gives way by 2.4 mm. Measured with `foot.mjs`: the sole stays on the pedal to within a thousandth of a millimetre and the heel never slides. `bound` adds a bone at the heel and one at the sole for this.
 - **Not there yet.** The thumb never passes under. The little finger can land up to about a centimetre off the middle of its key on an octave with sharps.
 - **Checking it.** In `phases/12/`, run from the repository with the dev server on 5199. `fingering.mjs` prints who plays what and needs no server. `chords.mjs` measures the landings, `smooth.mjs` finds snaps, `wrist.mjs` traces the wrist and `play.mjs` films a phrase. The films of this round are `both-hands-body.mp4` and `both-hands-close.mp4`.
 
 ## Open questions
 
 - Follow the open Sheet and move the hands early. The owner's idea, not started. The reader's research already describes a [matcher](../research/sheet-reader-layout.md). A letter Sheet says which notes come next but not when, so he would hover over the next chord as soon as he is free. A wrong guess costs little, because the real note corrects it.
-- Joint clearances and the exact bench gap, settled on the clay.
-
-## For the optimization pass
-
-- **The normal map's compression shows.** At WebP quality 95 a few flat blocks are up to 4 levels off, and very close up they show as faint rectangles in a highlight on his shoulders. A lossless map removes them and leaves faint curved bands, but takes 996 KB instead of 274. The map is empty at those spots, so this is only the compression. Storing every empty pixel as exactly the same value was tried on a copy: the rectangles moved elsewhere. Choose the format then.
-
-## At the final swap
-
-Remove every trace of the old mannequin: `public/mannequin/`, `tools/prepare-mannequin.mjs`, its entry in `Credits.tsx`, the `fbx`, `glb`, `gltf` and `usdz` folders in `assets/character/`, the README row and non-commercial warning, the roadmap section and mentions, and the example sentence in [ADR 0002](../adr/0002-non-commercial-assets-are-allowed.md). Rename `assets/winter-clearing/02-mannequin-moon.png` to `02-pianist-moon.png` and update `winter-clearing.md` and the label in `tools/blender/graybox.ts`. Rename `mannequin.ts` to `pianist.ts`, the loader to `seatedPianist` and the `player` variables in `winter.ts` and `after-hours.ts`. Keep git history and closed issues.
 
 ## Study 01 · Porcelain
 

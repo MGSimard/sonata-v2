@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "piano:pack": "node tools/open-grand/pack-piano.mjs",
+    "pianist:pack": "python tools/blender/pack_pianist.py",
     "spruce:pack": "node tools/blender/pack.mjs && node tools/blender/bake-distance.mjs && python tools/blender/atlas.py && pnpm spruce:lod",
     "spruce:lod": "node tools/blender/pack.mjs --lod && node tools/blender/pack.mjs --mid",
     "build": "tsc --noEmit && vite build",

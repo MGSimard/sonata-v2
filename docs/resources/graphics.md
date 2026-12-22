@@ -17,7 +17,7 @@ Sonata draws with the Three.js WebGPU renderer and writes shaders in TSL. GLSL a
   - Used for the tufting: [Vanda King's Jansen photos](https://www.vandaking.com/jansen-artist-piano-bench.html).
   - Judged, not used: the No.500's gas-spring columns look modern beside this piano. [K&M 13981](https://www.thomannmusic.com/km_piano_bench_13981.htm) and [Poppler's J850](https://www.popplersmusic.com/item/J850/) added nothing. An [Etsy listing](https://www.etsy.com/listing/821534905) for a bare mechanism refused access.
 - Steinway key height · reference only · 28⅛″ from floor to white keys, from [Stan Watkins](https://www.stanwatkinspiano.com/blog/key-features-in-a-student-piano), a teacher's blog. Weak, but it sets the height of Sonata's piano. No figure from Steinway was found.
-- [Sketchfab](https://sketchfab.com/) · licence per model · the API's CC0 filter is `licenses=7c23a1ba438d4306920229c12afcb5f9`. Used for the [mannequin](https://sketchfab.com/3d-models/manniquin-babe04dee6364b3a919abe60ead0724b) (CC BY-NC). Judged for snowy spruce: nothing passed.
+- [Sketchfab](https://sketchfab.com/) · licence per model · the API's CC0 filter is `licenses=7c23a1ba438d4306920229c12afcb5f9`. Judged for snowy spruce: nothing passed.
 - [Kenney](https://kenney.nl/assets) · CC0 · modular low-poly 3D, 2D, audio and UI kits.
 - [Quaternius](https://quaternius.itch.io/150-lowpoly-nature-models) · CC0 · low-poly packs, nature included.
 - [Open Source 3D Assets](https://github.com/ToxSam/open-source-3D-assets) · CC0 registry, licence per pack · 991+ GLB models in a JSON registry that ships its own `AGENTS.md`.

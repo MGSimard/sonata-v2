@@ -1253,7 +1253,7 @@ def outward(p, q, solid):
     facing = (np.cross(c[:, 2] - c[:, 0], c[:, 3] - c[:, 1]) * slope(solid, c.mean(1))).sum(1)
     for k in np.unique(part):
         mine = part == k
-        if np.median(np.sign(facing[mine & near if (mine & near).any() else mine])) < 0:
+        if facing[mine & near if (mine & near).sum() * 2 > mine.sum() else mine].sum() < 0:
             q[mine] = q[mine, ::-1]
     return q
 
@@ -2460,7 +2460,7 @@ def materials():
     for name, colour, rough, metal, shown in (("Porcelain", PORCELAIN, GLAZE, 0, (.86, .8, .69)), ("Ebony", EBONY, .14, 0, (.014, .014, .017)),
                                               ("Brass", BRASS, .24, 1, (.62, .4, .13))):
         shader = bpy.data.materials.get(name) or bpy.data.materials.new(name)
-        shader.use_nodes = True
+        shader.use_nodes = shader.use_backface_culling = True
         surface = shader.node_tree.nodes["Principled BSDF"]
         for key, value in (("Base Color", (*colour, 1)), ("Roughness", rough), ("Metallic", metal)):
             surface.inputs[key].default_value = value
@@ -2620,13 +2620,13 @@ def shipped():
     """The porcelain as a file can hold it: the carving and the mends as its normal map, and the distance to the gold and
     where it is rubbed off where the colour's picture goes. The app draws both from that."""
     shader = bpy.data.materials.new("Glazed")
-    shader.use_nodes = True
+    shader.use_nodes = shader.use_backface_culling = True
     tree = shader.node_tree
     surface = tree.nodes["Principled BSDF"]
     surface.inputs["Roughness"].default_value, surface.inputs["Metallic"].default_value = GLAZE, 0
     ivory, far, turned, normal = (tree.nodes.new("ShaderNode" + kind) for kind in ("Mix", "TexImage", "TexImage", "NormalMap"))
     ivory.data_type, ivory.blend_type, ivory.inputs[0].default_value, ivory.inputs[7].default_value = "RGBA", "MULTIPLY", 1, (*PORCELAIN, 1)
-    # The exporter's own compression mixes red with green, which frays the gold where it is worn. It keeps a WebP it is given.
+    # The exporter keeps a WebP it is given.
     exact = far.image = bpy.data.images.load(str(WORK / "PianistGold.png"))
     exact.name, exact.colorspace_settings.name = "PianistGoldExact", "Non-Color"
     exact.pixels[0]  # reads the file, or there is nothing to save
@@ -2681,7 +2681,8 @@ def bound(turned):
 
 
 def export(path, level=1):
-    """The figure as he sits, as one mesh on his bones for the app, which faces the keys along -z with the treble at +x."""
+    """The figure as he sits, as one mesh on his bones for the app, which faces the keys along -z with the treble at +x.
+    Nothing is compressed yet. pack_pianist.py does that."""
     clean()
     scene = bpy.context.scene
     frame = scene.frame_current
@@ -2718,7 +2719,7 @@ def export(path, level=1):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     if "FINISHED" not in bpy.ops.export_scene.gltf(
             filepath=str(path), export_format="GLB", use_selection=True, export_yup=True, export_normals=True, export_texcoords=True,
-            export_image_format="WEBP", export_image_quality=95, export_animations=False, export_skins=True, export_morph=False,
+            export_image_format="AUTO", export_animations=False, export_skins=True, export_morph=False,
             export_cameras=False, export_lights=False, check_existing=False):
         raise RuntimeError("Pianist export failed")
     whole_mesh = whole.data
@@ -2742,3 +2743,4 @@ if __name__ == "__main__":
         target = Path(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else WORK / "Pianist.blend"
         target.parent.mkdir(parents=True, exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=str(target.resolve()))
+        print(export(target.with_name("pianist-raw.glb").resolve()))

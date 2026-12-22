@@ -9,7 +9,6 @@ import type { GlareLook } from "./glare"
 import { Glare } from "./glare"
 import { loadIce } from "./ice"
 import { handLantern } from "./hand-lantern"
-import { seatedMannequin } from "./mannequin"
 import { NightSky } from "./night-sky"
 import { seatedPianist } from "./pianist"
 import { loadPiano, type PianoLook } from "./piano"
@@ -159,16 +158,16 @@ export class WinterView implements SceneView {
     this.#scene.add(sky.mesh, ground, this.#snow, this.#character)
     this.#glare = new Glare(samples, GLARE)
 
-    // Only the player: the cold night sky, and warm light from the lantern.
-    const cold = new DirectionalLight(0x7d8fc0, .5)
+    // Only the Pianist: the cold night sky, and warm light from the lantern.
+    const cold = new DirectionalLight(0x7d8fc0, 1.6)
     cold.position.set(...KEY)
-    const open = new HemisphereLight(0x1c2b41, 0x384766, .45)
+    const open = new HemisphereLight(0x1c2b41, 0x384766, 1.5)
     this.#scene.add(cold, open)
-    const flame = new PointLight(0xefb27c, 2.6)
+    const flame = new PointLight(0xf3c296, 1.1)
     flame.position.set(LAMP[0], LAMP[1], LAMP[2])
     this.#scene.add(flame)
 
-    // The piano and the player mirror the clearing as it stands without them.
+    // The piano and the Pianist mirror the clearing as it stands without them.
     const clearing = new WebGLCubeRenderTarget(512, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter })
     const uniforms = { environment, clearing: { value: clearing.texture }, uAurora: sky.uniforms.uAurora, uAuroraOn: sky.uniforms.uAuroraOn }
     const capture = new CubeCamera(.1, 140, clearing)
@@ -219,28 +218,19 @@ export class WinterView implements SceneView {
       this.#aurora = new Aurora(quality === "low" ? 1024 : 2048)
       this.#aurora.draw(renderer, 0, { moon: 0, open: 1, active: 1 })
     })()
-    const porcelain = import.meta.env.DEV && self.name !== ""
-    if (porcelain) {
-      // Porcelain returns far more light than the wood did.
-      cold.intensity = 1.6
-      open.intensity = 1.5
-      flame.intensity = 1.1
-      flame.color.set(0xf3c296)
-    }
-    const pianist = porcelain ? seatedPianist(self.name, spec.presses) : seatedMannequin()
-    pianist.then(({ figure: player, animate }) => {
-      player.traverse(part => {
+    seatedPianist(spec.presses).then(({ figure: pianist, animate }) => {
+      pianist.traverse(part => {
         if (part instanceof Mesh) addAtmosphere(part.material, figure(uniforms))
       })
-      this.#character.add(player)
+      this.#character.add(pianist)
       this.#animate = animate
-      // The piano may already have been traced without its player.
+      // The piano may already have been traced without him.
       if (casting.piano.length) {
         shade()
         this.#backdrop?.invalidate()
       }
     }).catch(error => {
-      console.error("Could not load the mannequin", error)
+      console.error("Could not load the pianist", error)
     })
   }
 

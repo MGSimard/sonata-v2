@@ -9,7 +9,7 @@ import { cherryTree } from "./cherry-tree"
 import { Conductor } from "./conductor"
 import { Glare } from "./glare"
 import { Horizon } from "./horizon"
-import { seatedMannequin } from "./mannequin"
+import { seatedPianist } from "./pianist"
 import type { MeshSpec } from "./mesh"
 import { horizonPiano, loadPiano } from "./piano"
 import type { Quality } from "./protocol"
@@ -80,10 +80,10 @@ export class View implements SceneView {
 
     // Only the player. They stand against the light: dim toward the eye, warm along the sunlit edge,
     // with the blossom above and the glowing water below.
-    const key = new DirectionalLight(0xffd9d2, .6), rim = new DirectionalLight(0xff9f78, 9)
+    const key = new DirectionalLight(0xdfe0ff, .55), rim = new DirectionalLight(0xffa684, 4)
     key.position.set(0.35, 1, 0.45)
     rim.position.set(...SUN)
-    this.#scene.add(key, rim, new HemisphereLight(0xc99ab8, 0xa8584e, 1.05), this.#character)
+    this.#scene.add(key, rim, new HemisphereLight(0xb3b2e6, 0xa06a86, .85), this.#character)
 
     const samples = quality === "low" ? 0 : 4
     this.#horizon = new Horizon(this.#scene, this.#shared.uTime, this.#shared.uEnergy, samples, noise)
@@ -108,14 +108,14 @@ export class View implements SceneView {
       this.#renderer.setRenderTarget(null)
       target.dispose()
     })
-    seatedMannequin().then(({ figure, animate }) => {
+    seatedPianist(spec.presses).then(({ figure, animate }) => {
       figure.traverse(part => {
         if (part instanceof Mesh) addAtmosphere(part.material, horizonFigure(reflections))
       })
       this.#character.add(figure)
       this.#animate = animate
     }).catch(error => {
-      console.error("Could not load the mannequin", error)
+      console.error("Could not load the pianist", error)
     })
 
     // After the tree and the water.
