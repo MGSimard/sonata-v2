@@ -30,6 +30,8 @@ const KEPT_LINES = 2
 /** How far a wheel turns, in pixels, to move one page. */
 const WHEEL_STEP = 80
 
+const START = { line: 0, passed: 0 }
+
 const signed = (transpose: number) => (transpose > 0 ? `+${transpose}` : transpose < 0 ? `−${-transpose}` : "0")
 
 type Props = { sonata: Sonata; sheets: Sheets; sheet: StoredSheet }
@@ -37,7 +39,10 @@ type Props = { sonata: Sonata; sheets: Sheets; sheet: StoredSheet }
 export function SheetReader(props: Props) {
   let notes!: HTMLDivElement
   const settings = () => props.sonata.settings()
-  const single = () => settings().sheetLayout === "single"
+  // Settings change as one, so these tell the ones that reflow the notes from the rest.
+  const sheetId = createMemo(() => props.sheet.id)
+  const text = createMemo(() => settings().sheetText)
+  const single = createMemo(() => settings().sheetLayout === "single")
   const [columns, setColumns] = createSignal(1)
   const [where, setWhere] = createSignal({ first: 0, total: 1 })
   const lines = createMemo(() => props.sheet.notes.split("\n"))
@@ -48,6 +53,34 @@ export function SheetReader(props: Props) {
     return lengths[Math.floor(lengths.length * 0.9)] ?? 0
   })
 
+  /** The line at the start of the view, and the share of it already scrolled past. It stays there while the notes reflow. */
+  let place = START
+  /** The view as fit() left it. Scrolling to anywhere else is the player's doing. */
+  let fitted = { left: 0, top: 0, width: 0, height: 0 }
+  const rows = () => notes.getElementsByClassName("sheet-line")
+
+  function remember() {
+    const view = notes.getBoundingClientRect()
+    const halfColumn = columnStep() / 2
+    const isSingle = single()
+    for (let line = 0; line < rows().length; line++) {
+      const row = rows()[line]!.getBoundingClientRect()
+      if (isSingle ? row.bottom <= view.top + 1 : row.left <= view.left - halfColumn) continue
+      place = { line, passed: isSingle ? Math.max(0, (view.top - row.top) / row.height) : 0 }
+      return
+    }
+  }
+
+  function restore(isSingle: boolean) {
+    const row = rows()[place.line]?.getBoundingClientRect()
+    if (row) {
+      const view = notes.getBoundingClientRect()
+      if (isSingle) notes.scrollTop += row.top + place.passed * row.height - view.top
+      else notes.scrollLeft += row.left - view.left
+    }
+    fitted = { left: notes.scrollLeft, top: notes.scrollTop, width: notes.clientWidth, height: notes.clientHeight }
+  }
+
   const gapOf = () => parseFloat(getComputedStyle(notes).columnGap) || 0
   const columnStep = (count = columns()) => (notes.clientWidth + gapOf()) / count
 
@@ -55,6 +88,7 @@ export function SheetReader(props: Props) {
   function fit(isSingle = single(), typical = typicalLine()) {
     if (isSingle) {
       setColumns(1)
+      restore(true)
       return track(1, true)
     }
     const style = getComputedStyle(notes)
@@ -68,6 +102,7 @@ export function SheetReader(props: Props) {
     }
     notes.style.setProperty("--columns", String(count))
     setColumns(count)
+    restore(false)
     track(count, false)
   }
 
@@ -91,10 +126,9 @@ export function SheetReader(props: Props) {
   }
 
   createEffect(
-    () => [props.sheet.id, settings().sheetText, single(), typicalLine()] as const,
-    ([, , isSingle, typical]) => {
-      notes.scrollTop = 0
-      notes.scrollLeft = 0
+    () => [sheetId(), text(), single(), typicalLine()] as const,
+    ([id, , isSingle, typical], before) => {
+      if (id !== before?.[0]) place = START
       fit(isSingle, typical)
     },
   )
@@ -103,9 +137,19 @@ export function SheetReader(props: Props) {
     const stopListening = props.sonata.onPlaying((event) => {
       if (event.type === "page") turn(event.direction)
     })
+    // In the pop-out, the game's own observer would wait for the game to draw.
+    const { ResizeObserver } = notes.ownerDocument.defaultView!
     const resized = new ResizeObserver(() => fit())
     resized.observe(notes)
-    const scrolled = () => track()
+    const scrolled = () => {
+      track()
+      const { left, top, width, height } = fitted
+      // A new size can move the notes before fit() puts them back.
+      if (notes.clientWidth !== width || notes.clientHeight !== height) return
+      if (notes.scrollLeft === left && notes.scrollTop === top) return
+      fitted.left = NaN // coming back here later is the player's doing too
+      remember()
+    }
     notes.addEventListener("scroll", scrolled, { passive: true })
     let turned = 0
     const wheel = (event: WheelEvent) => {
@@ -155,7 +199,7 @@ export function SheetReader(props: Props) {
           aria-label={`Notes of ${props.sheet.title}`}
           tabindex="0"
           data-columns={single() ? undefined : ""}
-          style={{ "font-size": `${settings().sheetText / 16}rem`, "--columns": columns() }}
+          style={{ "font-size": `${text() / 16}rem`, "--columns": columns() }}
         >
           <ScrollAreaContent>
             <For each={lines()} keyed={false}>

@@ -18,6 +18,9 @@ const slowest1Percent = (values: number[]) =>
   [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) * 0.99)] ?? 0
 
 function run({ canvas, quality, scene: id, camera: firstCamera, size: firstSize }: Extract<ToWorker, { type: "init" }>) {
+  // Three.js picks this context up. Made after the page's own effects, it would wait for all of them.
+  canvas.getContext("webgl2", { antialias: false, powerPreference: "high-performance" })
+  send({ type: "context" })
   const scene = buildScene(quality, id)
   const rig = rigFor(id)
   const view: SceneView = id === "winter" ? new WinterView(canvas, scene, quality)

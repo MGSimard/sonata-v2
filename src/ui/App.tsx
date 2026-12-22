@@ -56,7 +56,19 @@ export function App(props: { sonata: Sonata }) {
     <div class="app" ref={root}>
       <Show
         when={props.sonata.stage() === "playing"}
-        fallback={<StartScreen sonata={props.sonata} />}
+        fallback={
+          <>
+            {/* A browser prepares an effect the first time it draws it. All of these at once would stop everything for a second after Play. */}
+            <Show when={props.sonata.sceneBuilding()}>
+              <div class="rehearsal" inert>
+                <i class="floor" />
+                <TopBar sonata={props.sonata} sheets={sheets} onSettings={() => {}} />
+                <OverlayPiano sonata={props.sonata} />
+              </div>
+            </Show>
+            <StartScreen sonata={props.sonata} />
+          </>
+        }
       >
         <i class="floor" />
         <TopBar sonata={props.sonata} sheets={sheets} onSettings={() => openSettings(true)} />
