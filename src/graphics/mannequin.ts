@@ -1,5 +1,6 @@
 import { Euler, Group, MathUtils, Object3D, Quaternion, Vector3 } from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+import { BENCH } from "./bench"
 
 const radians = MathUtils.degToRad
 const rotation = (x: number, y = 0, z = 0) =>
@@ -31,7 +32,7 @@ export async function seatedMannequin() {
     const leg = left ? "LegL_02" : "LegR_015"
     const foot = left ? "FootL_03" : "FootR_016"
     const flat = pelvis.getObjectByName(foot)!.getWorldQuaternion(new Quaternion())
-    orient(thigh, rotation(-87.5, side * 6, 180))
+    orient(thigh, rotation(-81.5, side * 6, 180))
     orient(leg, rotation(left ? 8 : -8, side * 6, 180))
     orient(foot, rotation(0, side * 8).multiply(flat))
 
@@ -46,7 +47,7 @@ export async function seatedMannequin() {
 
   figure.rotation.y = Math.PI
   figure.scale.setScalar(0.45)
-  figure.position.set(0, 0.5884, 0.67)
+  figure.position.set(0, BENCH.height + 0.1464, 0.67)
   const hands = arms.map(([arm, elbow, wrist]) => guideHand(arm, elbow, wrist))
   const torso = pelvis.getObjectByName("Torso_04")!
   const head = pelvis.getObjectByName("Head_07")!
@@ -71,7 +72,8 @@ function guideHand(arm: Object3D, elbow: Object3D, wrist: Object3D) {
   const shoulder = arm.getWorldPosition(new Vector3())
   const bend = elbow.getWorldPosition(new Vector3())
   const target = wrist.getWorldPosition(new Vector3())
-  const home = target.clone()
+  // It was posed at a keyboard 48 mm higher and a twentieth wider, on a bench 38 mm lower.
+  const home = new Vector3(target.x / 1.057, target.y - 0.086, target.z)
   const side = Math.sign(home.x)
   const flex = new Quaternion()
   const across = new Vector3(1, 0, 0)

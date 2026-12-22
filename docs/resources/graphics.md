@@ -11,7 +11,12 @@ Sonata draws with the Three.js WebGPU renderer and writes shaders in TSL. GLSL a
 ## Models and props
 
 - [Open Grand](https://github.com/o-zhu/open_grand) · MIT · an 88-key concert grand for the browser. Used for Sonata's instrument geometry, action and materials.
-- [tevy, Grand Piano v1](https://tevy.dev/models/grand-piano) · CC0 · used for the piano bench.
+- Adjustable piano benches · copyrighted, reference only · measured and looked at for Sonata's [own bench](../../tools/blender/README.md#piano-bench).
+  - Used for size and range: [Yamaha No.500](https://usa.yamaha.com/products/musical_instruments/pianos/accessories/no500/specs.html) (660 × 372 mm, 406–560 mm high), Steinway's Largo through [Maene](https://www.maene.be/en_BE/steinway-largo-pianobench) (580 × 420 mm, 450–590 mm) and Jansen's artist bench through [Heid Music](https://www.heidmusic.com/jansen-artist-piano-bench-polished-ebony/) (546 × 419 mm, 457–533 mm). The last two are dealers' figures. Maene's page blocks scripts, so its figures come from a search result.
+  - Used for the mechanism: [Thomann KB-47BP](https://www.thomannmusic.com/thomann_kb_47bp.htm), photographed raised and with its seat off, and a technician's [photo from below](https://my.ptg.org/discussion/boston-adjustable-bench-mechanism-repair) of a Boston bench. Both show one screw with opposite threads driving two pairs of crossed arms.
+  - Used for the tufting: [Vanda King's Jansen photos](https://www.vandaking.com/jansen-artist-piano-bench.html).
+  - Judged, not used: the No.500's gas-spring columns look modern beside this piano. [K&M 13981](https://www.thomannmusic.com/km_piano_bench_13981.htm) and [Poppler's J850](https://www.popplersmusic.com/item/J850/) added nothing. An [Etsy listing](https://www.etsy.com/listing/821534905) for a bare mechanism refused access.
+- Steinway key height · reference only · 28⅛″ from floor to white keys, from [Stan Watkins](https://www.stanwatkinspiano.com/blog/key-features-in-a-student-piano), a teacher's blog. Weak, but it sets the height of Sonata's piano. No figure from Steinway was found.
 - [Sketchfab](https://sketchfab.com/) · licence per model · the API's CC0 filter is `licenses=7c23a1ba438d4306920229c12afcb5f9`. Used for the [mannequin](https://sketchfab.com/3d-models/manniquin-babe04dee6364b3a919abe60ead0724b) (CC BY-NC). Judged for snowy spruce: nothing passed.
 - [Kenney](https://kenney.nl/assets) · CC0 · modular low-poly 3D, 2D, audio and UI kits.
 - [Quaternius](https://quaternius.itch.io/150-lowpoly-nature-models) · CC0 · low-poly packs, nature included.

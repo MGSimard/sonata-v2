@@ -122,8 +122,8 @@ export const RUG = rug
 
 /** The piano's case in plan, from the bass end of the keyboard round the tail to the treble end. */
 export const CASE: Plan[] = [
-  [-.83, .21], [-.84, -2.1], [-.75, -2.38], [-.55, -2.52], [-.3, -2.53], [-.05, -2.42], [.1, -2.1], [.14, -1.9], [.27, -1.5], [.44, -1],
-  [.79, -.5], [.82, -.2], [.82, .21],
+  [-.785, .21], [-.795, -2.1], [-.71, -2.38], [-.52, -2.52], [-.285, -2.53], [-.047, -2.42], [.095, -2.1], [.132, -1.9], [.255, -1.5], [.416, -1],
+  [.747, -.5], [.776, -.2], [.776, .21],
 ]
 
 /** Toward the lamp from the strings. The piano's shading calls its key light SUN. */

@@ -88,9 +88,9 @@ Still open: trimming Bright and Felt for phones, and checking real phones and ta
 
 ### Final piano
 
-Sonata uses [Open Grand](https://github.com/o-zhu/open_grand) under the MIT license. The padded bench comes from [tevy's Grand Piano v1](https://tevy.dev/models/grand-piano) under CC0 1.0. First person hides the figure and widens the view on narrow screens. The GPU moves all 88 keys independently and the right pedal follows sustain.
+Sonata uses [Open Grand](https://github.com/o-zhu/open_grand) under the MIT license. It stands at the [size of a real concert grand](../../tools/open-grand/README.md#real-size), with an [original adjustable bench](../../tools/blender/README.md#piano-bench). First person hides the figure and widens the view on narrow screens. The GPU moves all 88 keys independently and the right pedal follows sustain.
 
-The prepared files and credits live in `public/piano/`. Follow [the export notes](../../tools/open-grand/README.md) to rebuild the instrument and its plate maps. To regenerate the bench, save the [original LOD0 GLB](https://tevy.dev/models/grand-piano/v1/lod0.glb) as `assets/piano/tevy.glb`, install the project dependencies and run `node tools/prepare-bench.mjs` with ffmpeg on PATH. The three quality levels share bench geometry and use separate colour maps.
+The prepared files and credits live in `public/piano/`. Follow [the export notes](../../tools/open-grand/README.md) to rebuild the instrument and its plate maps.
 
 On the RX 6600 XT in headless Chrome 158 at fixed 2560x1440 High, the box and open grand measured 0.465 and 0.440 ms CPU p99, 2.374 and 2.488 ms GPU p99. Both used the animated mannequin, default orbit, 20 held keys and 60 replacements per second for about 200 visible Stems. The browser delay estimate was about 51.73 ms p99 in both runs with silent gain and scripted input. This exceeds the ADR 0001 target. Wired output latency remains unverified.
 

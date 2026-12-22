@@ -2,6 +2,7 @@
 // 3 spoons, 4 rods, 5 first levers, 6 secondary levers and pitman.
 // 7 belongs to the isolated soundboard. 8 tray, 9 underlevers, 10 top
 // posts, 11 sostenuto, 12 escapable tabs, 13 centre link, 14 springs.
+import {legCut} from '../stance.mjs';
 export const axle=[.726,.723], postArm=.0645;
 export const trayRest=.10371456807230879; // 3.175 mm clearance under the levers
 // A single straight bank follows the guide line in plan. The tray,
@@ -119,9 +120,9 @@ export const trapMotion=`
         activity=levers[id]*(mode==3.?1.:.52);
         if(mode==3.){
           t=stroke;
-          ${xy('vec2(.385,.055)')}
+          ${xy(`vec2(.385,${.055+legCut})`)}
         }else if(mode==4.){
-          p.x+=.124*(cos(stroke)-1.)*clamp((.547-p.y)/.492,0.,1.);
+          p.x+=.124*(cos(stroke)-1.)*clamp((.547-p.y)/${.492-legCut},0.,1.);
           p.y+=.124*sin(stroke);
         }else if(mode==5.){
           vec2 centre=id==0?vec2(${shiftPivot},.557):id==1?vec2(.612,.567):vec2(${liftPivot},.557);
