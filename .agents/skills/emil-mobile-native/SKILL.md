@@ -7,7 +7,7 @@ description: "Make a web app feel native on a phone. The small CSS and meta-tag 
 
 A fix-it skill. It does one thing: take a web app that feels like a website on a phone and remove, one by one, the tells that give it away. The rules here are about the platform layer (viewport, touch, scroll, safe areas, the keyboard, the browser chrome), where a handful of lines decide whether the app feels installed or embedded.
 
-It does not design motion (that's `emil-animations`), cover keyboard and screen-reader access (that's `emil-touch-and-accessibility`), or sweep a whole app before launch (that's `emil-prep-for-prod`, which runs a subset of this skill as its mobile lane).
+It does not design motion (that's `emil-animations`) or cover keyboard and screen-reader access (that's `emil-touch-and-accessibility`).
 
 All CSS below is plain CSS for clarity. When implementing, write it in the project's existing styling system (Tailwind, CSS Modules, CSS-in-JS). The values matter, the syntax doesn't.
 
@@ -118,7 +118,7 @@ If the design calls for smaller text in inputs on desktop, scale it up only wher
 
 In Tailwind: `text-base md:text-sm`. `text-sm` alone on an input is the bug.
 
-While you're in the inputs, set the keyboard: `inputmode="numeric"` for codes, `inputmode="decimal"` for amounts, `type="email"` and `type="tel"` for their fields, `autocapitalize="none"` and `autocorrect="off"` on usernames and codes, `autocomplete="one-time-code"` on verification inputs so iOS offers the SMS code, `enterkeyhint="send"` / `"search"` / `"done"` so the return key says what it does. The rest of form behavior lives in `emil-forms-and-inputs`.
+While you're in the inputs, set the keyboard: `inputmode="numeric"` for codes, `inputmode="decimal"` for amounts, `type="email"` and `type="tel"` for their fields, `autocapitalize="none"` and `autocorrect="off"` on usernames and codes, `autocomplete="one-time-code"` on verification inputs so iOS offers the SMS code, `enterkeyhint="send"` / `"search"` / `"done"` so the return key says what it does.
 
 ### 5. Tap feels laggy
 

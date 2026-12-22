@@ -52,8 +52,6 @@ The brief decides which sibling skills you take into the run. Load them **now**,
 | Palette, accent, theme, dark mode, contrast | `emil-color` |
 | Cards, modals, dropdowns, elevation, borders, glass, anything that stacks | `emil-surfaces` |
 | Motion — entrances, exits, gestures, drag, press and hover feedback | `emil-animations` |
-| Inputs, buttons, validation, signup, checkout, settings | `emil-forms-and-inputs` |
-| A hero, pricing table, landing page, blog, or changelog | `emil-marketing-pages` |
 | Long lists, heavy media, anything that could feel slow | `emil-performance` |
 | The API of the component being promoted (Phase 7 only) | `emil-component-design` |
 
