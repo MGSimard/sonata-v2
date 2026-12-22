@@ -45,8 +45,9 @@ export function noiseTexture(spec: SceneSpec) {
 
 /** Fits the lens to the part of the picture the overlay piano leaves visible. */
 export function fitLens(camera: PerspectiveCamera, aspect: number, visible: number, firstPerson: boolean) {
-  // Keep both end keys inside the horizontal field even on a narrow screen.
-  camera.fov = firstPerson ? Math.max(50, 360 / Math.PI * Math.atan(.73 * visible / aspect)) : 50
+  // First person spans 65° over the whole canvas, so hiding the overlay piano uncovers more without zooming in.
+  // A narrow screen widens further, toward the end keys.
+  camera.fov = firstPerson ? Math.max(50, 360 / Math.PI * Math.atan(visible * Math.max(.637, .73 / aspect))) : 50
   // The camera fills the visible part; the rest continues the same picture below it.
   camera.setViewOffset(aspect, visible, 0, 0, aspect, 1)
 }
