@@ -11,7 +11,7 @@ Thanks for helping improve Sonata. The easiest way to contribute is to report a 
 - **Performance**: what feels slow or stutters, where it happens, and your device/browser. Measurements or a short recording help.
 - **Sheet**: a song arrangement for Sonata's computer-keyboard layout. Include the sheet text, title, composer, source/arranger credit, and any useful playability notes.
 
-These are kinds of report, not required title prefixes. A maintainer may add triage labels after review. Please don't add maintainer triage labels yourself unless asked.
+These are kinds of report, not required title prefixes.
 
 Issues that do not say what kind of report they are, or that lack the detail to act on, may be closed after maintainers ask for clarification. If you can, edit the issue or reply with the missing details so it can be reconsidered.
 
@@ -28,7 +28,3 @@ If you're exploring the look of a Scene, the [reference sheet template and gener
 ## Pull requests
 
 Pull requests are welcome for changes discussed in an issue or for a small, self-contained fix. Link the relevant issue, explain what changed, and include screenshots or steps to review visible changes. Keep the diff focused. For code changes, run the relevant checks from the README when practical.
-
-## Labels and project tracking
-
-The issue tracker uses labels to route work. New reports start in maintainer triage; maintainers use `needs-info`, `ready-for-agent`, `ready-for-human`, and `wontfix` as the report moves forward. See [the label map](docs/agents/triage-labels.md) and [issue-tracker notes](docs/agents/issue-tracker.md) for the mapping and maintainer workflow.
