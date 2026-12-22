@@ -201,7 +201,7 @@ The owner found the first gold flat, as if painted on, and asked for a seam that
 
 #### What the optimization settled
 
-He is 771 KB, down from 3.4 MB, and the old figure was 891 KB. `phases/14/` has the scripts and comparisons.
+He is 771 KB, down from 3.4 MB, and the old figure was 891 KB. `phases/14/` has the scripts that compare and measure him.
 
 - **The mesh.** gltfpack stores positions in 16 bits, normals in 10 and weights in 8, and compresses the lot. Beside the exact mesh the difference can't be seen. 80,424 triangles, all kept.
 - **The normal map.** Lossy WebP keeps colour at half its resolution, and a normal map is all colour. That made the faint rectangles on his shoulders. Now its x and y are one tall grey picture, 195 KB instead of 274, with less than half the error. AVIF was a little smaller again, but Edge 120 can't read it and the build supports that.
