@@ -1,32 +1,14 @@
-# Interface redesign
+# Interface
 
-What the owner has settled about replacing the temporary interface. Colours, typefaces and the logo are in `DESIGN.md`. Anything missing here is undecided.
+How the interface is laid out, and what was tried along the way. It's built and in the app. Colours, typefaces and the logo are in `DESIGN.md`.
 
-The concept image sets the style, and the result should follow it closely: thin borders, dark glass, restraint. It does not decide which components or functions exist. Its Sheet artwork, Sheet Transpose stepper and key labels are not requirements.
-
-## How it runs
-
-- The owner starts every phase and every build step. Finishing one does not start the next.
-- The owner decides colours, placement and component design while iterating. Don't settle them beforehand.
-- Once the design is done, its conventions are written down and one pass makes everything consistent.
-- Desktop comes first. Other screen sizes are then compared side by side and adjusted.
-- Use ui-sdk wherever it helps. The piano keys keep their own input code (ADR 0007).
-
-## Phases
-
-1. Foundations: a glass prototype round, then a separate typeface prototype round
-2. Top bar
-3. Overlay piano
-
-The order after that is open: Sheet reader, Sheet list and editor, Settings, start screen, notices and dialogs.
+The concept image set the style: thin borders, dark glass, restraint. It does not decide which components or functions exist. Its Sheet artwork, Sheet Transpose stepper and key labels are not requirements.
 
 ## Foundations
 
-The typefaces are settled and in `DESIGN.md`. The app loads them, but each component takes its exact sizes and weights when it is redesigned.
-
 ### Glass
 
-These values are provisional. The owner will adjust them once more of the interface exists.
+The starting values. Some panels have their own, such as the Sheet reader's stronger blur.
 
 | Setting | Value |
 | --- | --- |
@@ -45,7 +27,7 @@ Controls that affect the piano go on the Overlay piano. The others go in the top
 | Place | Contents |
 | --- | --- |
 | Top bar, left | Logo lockup with the short horizontal line after it |
-| Top bar, right | Icons for Sheets, camera (first or third person), Overlay piano, fullscreen and Settings. Probable, not final |
+| Top bar, right | Icons for Sheets, camera (first or third person), Overlay piano, fullscreen and Settings |
 | Overlay piano | Transpose, Volume, Sustain and Soundfont |
 | Settings | Keyboard layout, control keys, whether the Sustain key is held or pressed on and off, background sound, and the rest of what is there now |
 

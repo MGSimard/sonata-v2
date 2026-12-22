@@ -25,7 +25,7 @@ Load the `sonata-blender` skill before building or changing one. The final model
 
 ## Long builds
 
-Compaction drops details. Write each decision, measurement, rejected attempt and next step into the work's brief in `docs/` as it happens, and reread that brief before continuing after a compaction. The Pianist's is `docs/scenes/pianist.md`.
+Compaction drops details. Write each decision, measurement, rejected attempt and next step into the work's brief in `docs/` as it happens, and reread that brief before continuing after a compaction.
 
 ## Design iteration
 

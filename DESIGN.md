@@ -2,7 +2,7 @@
 
 This file holds only what the owner has settled: the colours, the typeface roles, the sizing rules, the logo and the icons. Anything missing is undecided, so ask the owner instead of filling it in.
 
-Apart from the Overlay piano, which `docs/interface.md` marks as approved, the colours and styles in `src/` and `index.html` are placeholders. Never copy them into this file or treat them as design decisions.
+The interface is built, so `src/` shows how it looks today. `docs/interface.md` says how it's laid out and what was tried.
 
 ## Colours
 
