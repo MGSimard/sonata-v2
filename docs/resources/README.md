@@ -36,7 +36,6 @@ Confirm a licence at its source before anything ships, because listings drift. S
 | Vegetation: species searched, candidates judged, techniques learned | `docs/research/foliage-entries.md` |
 | Snow-laden spruce: crown, density, snow load, colour targets | `docs/research/winter-clearing-spruce.md` |
 | Rebuilding the grand piano and its plate maps | `tools/open-grand/README.md`. Bench: "Piano bench" in `tools/blender/README.md` |
-| State that the graphics and Scenes hold | `docs/implicit-state-machines.md` |
 
 ### Audio
 
