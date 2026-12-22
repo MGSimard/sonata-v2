@@ -17,7 +17,7 @@ Judge every byte, dependency and frame cost on its own merits. Small bloat compo
 
 ## Comments
 
-Code comments are welcome. Write one wherever it helps someone understand the code. This overrides the ui-sdk skill's "comments are rare".
+Keep code comments sparse. Write one when it explains something the names and the code can't show at a glance, such as a browser quirk, a measured cost or the reason behind an odd-looking choice.
 
 ## Scenes
 
