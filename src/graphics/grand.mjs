@@ -1,11 +1,26 @@
 import { DataTexture, FloatType, Matrix4, RGBAFormat, MathUtils } from "three"
 import { createStackCompanion } from "../../tools/open-grand/action/scene.mjs"
 import { stateAt, strike } from "../../tools/open-grand/action/action.mjs"
-import { keyMotion, balanceHeight, register } from "../../tools/open-grand/instrument/register.mjs"
+import { keyMotion, balanceHeight, register, keyLevel, naturalTop, sharpStep } from "../../tools/open-grand/instrument/register.mjs"
 import { trapMotion } from "../../tools/open-grand/instrument/piano/trap-motion.mjs"
 
 export { trapMotion }
-export { legCut } from "../../tools/open-grand/instrument/stance.mjs"
+import { legCut } from "../../tools/open-grand/instrument/stance.mjs"
+export { legCut }
+
+// Where the keys are for a hand, in the Scene's metres. `middles` and `tops` run from A0, at rest. The sharps end in front at
+// `sharpFront` and stand off the gaps between the naturals by the step they take in each octave.
+const natural = 1.225 / 52, step = [0, -.0017, 0, .0017, 0, 0, -.0019, 0, 0, 0, .0012, 0]
+export const sharpFront = .1035
+export const isSharp = i => [1, 3, 6, 8, 10].includes((i + 21) % 12)
+let white = -1
+export const middles = Array.from({ length: 88 }, (_, i) => isSharp(i) ? (white - 25) * natural + step[(i + 21) % 12] : (++white - 25.5) * natural)
+export const tops = middles.map((x, i) => (naturalTop + keyLevel(i, x).rise + (isSharp(i) ? sharpStep : 0)) / 1000 - legCut)
+/** How far a key is down where a finger touches it, `z` out from the keyboard's hidden end. */
+export function dipAt(i, z, presses, time) {
+  const start = presses[3*i], held = presses[3*i+1] - start, velocity = presses[3*i+2], { pivot, angle } = keyMotion(i)
+  return velocity > 0 ? (z - .2 + pivot) * Math.sin(angle * stateAt(i + 21, velocity, time - start, held).key) : 0
+}
 
 // Pose the reconstructed meshes with the original mechanism. A row holds the
 // change from the assembled rest transform, in the instrument's native frame.

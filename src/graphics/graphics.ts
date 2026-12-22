@@ -50,7 +50,8 @@ export class Graphics {
     this.#stopFollowing = followPointers(canvas, (update) => this.#moveCamera(update), rigFor(this.#scene))
 
     const offscreen = canvas.transferControlToOffscreen()
-    this.#worker = new GraphicsWorker()
+    // Temporary: `?pianist=carved` seats the new pianist in Winter. The worker reads it from its name.
+    this.#worker = new GraphicsWorker(import.meta.env.DEV ? { name: new URLSearchParams(location.search).get("pianist") ?? "" } : undefined)
     this.#worker.onerror = (event) => this.#fail(event.message)
     this.#worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if (data.type === "failed") this.#fail(data.reason)

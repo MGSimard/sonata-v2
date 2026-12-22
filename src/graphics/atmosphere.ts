@@ -50,9 +50,11 @@ export interface FigureLook {
 export const horizonFigure = (reflections: Reflections): FigureLook =>
   ({ glsl: `${ATMOSPHERE} ${SURROUNDINGS}`, varnish: VARNISH, uniforms: reflections.uniforms })
 
-/** Adds the Scene's atmosphere to one of Three's own lit materials. */
+/** Adds the Scene's atmosphere to one of Three's own lit materials, after any change of its own. */
 export function addAtmosphere(material: Material, look: FigureLook) {
-  material.onBeforeCompile = shader => {
+  const own = material.onBeforeCompile
+  material.onBeforeCompile = (shader, renderer) => {
+    own.call(material, shader, renderer)
     Object.assign(shader.uniforms, look.uniforms)
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vFromEye;")
@@ -60,7 +62,7 @@ export function addAtmosphere(material: Material, look: FigureLook) {
       .replace("#include <project_vertex>", "#include <project_vertex>\nvFromEye = transpose(mat3(viewMatrix)) * mvPosition.xyz;")
     shader.fragmentShader = shader.fragmentShader
       // Deepen the grain, so it still reads as wood in the shade.
-      .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = 1.5 * pow(diffuseColor.rgb, vec3(1.35));")
+      .replace("#include <map_fragment>", "#include <map_fragment>\n#ifdef USE_MAP\ndiffuseColor.rgb = 1.5 * pow(diffuseColor.rgb, vec3(1.35));\n#endif")
       .replace("#include <common>", `#include <common>\nvarying vec3 vFromEye;${look.glsl}`)
       // Encode here: Three would leave the reflection target linear, unlike the sky it is blended with.
       .replace("#include <colorspace_fragment>", `${look.varnish}\ngl_FragColor = sRGBTransferOETF(gl_FragColor);\ngl_FragColor.rgb = atmosphere(gl_FragColor.rgb, vFromEye);\n// Like the piano, stay clear of the haze around the sun, except in the mirror.\nif (cameraPosition.y > 0.) gl_FragColor.a = .2;`)

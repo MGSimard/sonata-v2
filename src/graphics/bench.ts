@@ -6,9 +6,11 @@ import plan from "./bench.json"
 
 /** The front edge of the naturals, where the player's distance from the keys is measured from. */
 const KEYS_FRONT = 0.166
+// Temporary: `?pianist=carved` brings the bench in with him. The worker reads it from its name.
+const GAP = import.meta.env?.DEV && self.name === "carved" ? .294 : plan.gap
 
 /** The middle of the bench along the piano's length. `gap` runs from the front of the naturals to the front of the seat. */
-export const benchCentre = (gap = plan.gap) => KEYS_FRONT + gap + plan.depth / 2
+export const benchCentre = (gap = GAP) => KEYS_FRONT + gap + plan.depth / 2
 /** The bench's size, and the plan of its legs from its middle. */
 export const BENCH = { width: plan.width, depth: plan.depth, height: plan.height, legs: plan.legs as [number, number] }
 
@@ -43,7 +45,7 @@ export async function loadBench() {
     turn.setPosition(x, y, z).toArray(data, row * 16)
   }
 
-  function sit(height: number = plan.height, gap: number = plan.gap) {
+  function sit(height: number = plan.height, gap: number = GAP) {
     const { lowest, highest, arm, pivot, base, drop, lead } = plan
     const z = benchCentre(gap), y = Math.min(highest, Math.max(lowest, height)) - drop
     // Turning the screw draws the arms' sliding ends together or apart, and that sets how far they stand up.

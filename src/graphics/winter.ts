@@ -11,6 +11,7 @@ import { loadIce } from "./ice"
 import { handLantern } from "./hand-lantern"
 import { seatedMannequin } from "./mannequin"
 import { NightSky } from "./night-sky"
+import { seatedPianist } from "./pianist"
 import { loadPiano, type PianoLook } from "./piano"
 import { initial } from "./groves"
 import { rocks } from "./rocks"
@@ -72,7 +73,7 @@ const figure = (uniforms: FigureLook["uniforms"]): FigureLook => ({
 {
   vec3 facing = transpose(mat3(viewMatrix)) * normal;
   float turned = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.);
-  gl_FragColor.rgb += surroundings(cameraPosition + vFromEye, reflect(normalize(vFromEye), facing), .22) * (.032 + .45 * pow(turned, 5.));
+  gl_FragColor.rgb += surroundings(cameraPosition + vFromEye, reflect(normalize(vFromEye), facing), .22) * mix(vec3(.032 + .45 * pow(turned, 5.)), diffuseColor.rgb, metalnessFactor);
 }`,
 })
 
@@ -161,7 +162,8 @@ export class WinterView implements SceneView {
     // Only the player: the cold night sky, and warm light from the lantern.
     const cold = new DirectionalLight(0x7d8fc0, .5)
     cold.position.set(...KEY)
-    this.#scene.add(cold, new HemisphereLight(0x1c2b41, 0x384766, .45))
+    const open = new HemisphereLight(0x1c2b41, 0x384766, .45)
+    this.#scene.add(cold, open)
     const flame = new PointLight(0xefb27c, 2.6)
     flame.position.set(LAMP[0], LAMP[1], LAMP[2])
     this.#scene.add(flame)
@@ -217,7 +219,16 @@ export class WinterView implements SceneView {
       this.#aurora = new Aurora(quality === "low" ? 1024 : 2048)
       this.#aurora.draw(renderer, 0, { moon: 0, open: 1, active: 1 })
     })()
-    seatedMannequin().then(({ figure: player, animate }) => {
+    const porcelain = import.meta.env.DEV && self.name !== ""
+    if (porcelain) {
+      // Porcelain returns far more light than the wood did.
+      cold.intensity = 1.6
+      open.intensity = 1.5
+      flame.intensity = 1.1
+      flame.color.set(0xf3c296)
+    }
+    const pianist = porcelain ? seatedPianist(self.name, spec.presses) : seatedMannequin()
+    pianist.then(({ figure: player, animate }) => {
       player.traverse(part => {
         if (part instanceof Mesh) addAtmosphere(part.material, figure(uniforms))
       })
