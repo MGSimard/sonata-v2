@@ -9,7 +9,7 @@ Where to look before searching from scratch: local docs first, then external sou
 3. When an entry is stale or weak, or you know a better source or approach, pitch the upgrade to the owner before building on it.
 4. When you use or judge a source, record it in its catalogue on one line: name and link, licence, what it is, and the verdict once there is one. Record a changed verdict on the existing line.
 
-Confirm a licence at its source before anything ships, because listings drift. Sonata bundles every asset and contacts no other site at runtime ([ADR 0008](../adr/0008-no-third-party-contact-except-youtube-links.md)). Non-commercial licences are allowed ([ADR 0002](../adr/0002-non-commercial-assets-are-allowed.md)). Credit attribution in `src/ui/Credits.tsx` and in a `CREDITS.txt` beside the files in `public/`. Those are for sounds, models and code that ship. A whole method taken from a paper is credited in its resource entry and in a comment where it is used, not in the app. Small tweaks and common knowledge need no credit anywhere.
+Confirm a licence at its source before anything ships, because listings drift. Sonata bundles every asset and contacts no other site at runtime. Non-commercial licences are allowed, because Sonata will never make money. Credit attribution in `src/ui/Credits.tsx` and in a `CREDITS.txt` beside the files in `public/`. Those are for sounds, models and code that ship. A whole method taken from a paper is credited in its resource entry and in a comment where it is used, not in the app. Small tweaks and common knowledge need no credit anywhere.
 
 ## Catalogues
 
@@ -61,6 +61,6 @@ Confirm a licence at its source before anything ships, because listings drift. S
 
 | Task | Look in |
 | --- | --- |
-| Terms; decisions | `GLOSSARY.md`; `docs/adr/` |
+| Terms | `GLOSSARY.md` |
 | First notes, from before the repo | `docs/history/` |
 | Who made each shipped asset, under what licence | `src/ui/Credits.tsx`, `public/*/CREDITS.txt` |
