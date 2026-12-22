@@ -25,6 +25,8 @@ pnpm dev
 | `pnpm preview` | Serve the production build |
 | `pnpm test` | Run the test suite |
 
+Cloudflare builds every push to `master` and puts it live at [sonata.mgsimard.dev](https://sonata.mgsimard.dev). `pnpm exec cf deploy ./dist --dry-run` checks a build without uploading it.
+
 ## How it's built
 
 Vite and TypeScript. The interface is Solid 2 with ui-sdk. Audio runs on the native Web Audio API with an AudioWorklet limiter. Three.js draws the scene with WebGL2 in an OffscreenCanvas worker, so graphics stay off the main thread where input and audio scheduling live.

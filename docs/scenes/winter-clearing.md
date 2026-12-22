@@ -2,7 +2,7 @@
 
 The owner's direction for the second Scene, and what was chosen along the way. Working title.
 
-- **Chosen:** a forest clearing in falling snow, at night. It is the Scene the roadmap requires, and the opposite of Infinite Horizon: cold, enclosed and quiet where Horizon is warm, open and bright.
+- **Chosen:** a forest clearing in falling snow, at night. It is the snow Scene the owner asked for from the start, and the opposite of Infinite Horizon: cold, enclosed and quiet where Horizon is warm, open and bright.
 - **Nothing is approved yet.** Everything below is a starting point for the first concepts.
 
 ## What the owner chose

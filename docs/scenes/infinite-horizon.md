@@ -6,7 +6,7 @@ The owner's direction for this Scene, and what was chosen along the way.
 
 ## Verdict on the crystal Stems
 
-- **Keep the disintegration.** The owner called it extremely good. It is the way a released Stem burns away in a ragged, glowing edge and breaks into curling sparks and petals. See `dissolved` and the `burn` edge in the body shader, and the third group of sparks ("Set free as the crystal comes apart"), in `src/graphics/crystals.ts` at commit `1d46c57`.
+- **Keep the disintegration.** The owner called it extremely good. It is the way a released Stem burns away in a ragged, glowing edge and breaks into curling sparks and petals. See `dissolved` and the `burn` edge in the body shader, and the third group of sparks ("Set free as the crystal comes apart"), in `src/graphics/crystals.ts`. That file is gone from the project. Read it with `git show 1d46c57:src/graphics/crystals.ts`.
 - **Drop the crystals.** The surface is still water, not glass, diamond or crystal, so a hard mineral does not belong here.
 
 ## 1. The sakura tree
@@ -117,5 +117,10 @@ Two limits come from the piano itself:
 
 - The sky is bright, so translucent light added over it turns white however it is tinted. Cover part of the sky with the colour first, and keep white for small hot points. The glare pass was not the cause.
 - Tiny sharp dots that share a curling path look like the references. Soft round ones look like generic blobs.
+
+## Rebuild the pictures
+
+- **Sky.** Put the five source paintings in `assets/infinite-horizon/cube/` as `0.png` to `4.png` and run `node tools/prepare-horizon.mjs` with ffmpeg on PATH.
+- **Reflected tree.** The piano and the player mirror six photographs of the sakura in `public/grove/`. Whenever the tree changes, start the dev server and run `node tools/prepare-grove.mjs`.
 
 The `assets/` folder is ignored by Git and exists only on the owner's machine.

@@ -2,7 +2,6 @@ import bright from "./bright.json"
 import felt from "./felt.json"
 import grand from "./grand.json"
 import mellow from "./mellow.json"
-import mellowV07 from "./mellow-v07.json" // TEMP A/B
 
 /** "small" is mono and shortened, for phones, where memory is tight. */
 export type Variant = "full" | "small"
@@ -26,7 +25,6 @@ export const SOUNDFONTS = {
     /** Seconds a lifted key takes to fall to about a third, so notes ring on past the key. */
     release: 0.35,
   },
-  mellowV07: { name: "Mellow (old, layer 7)", description: "TEMP A/B: the previous Mellow.", manifest: mellowV07 as Manifest },
   felt: { name: "Felt", description: "An old upright with felt over its strings, muted and intimate.", manifest: felt as Manifest },
 }
 
