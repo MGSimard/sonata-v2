@@ -85,7 +85,7 @@ The owner has seen the hips and knees and wants to move on: get every joint work
 9. Glaze and carving. Built. The owner likes the carving, and the head was redone calmer on 22 December.
 10. Gold cracks. Locked in by the owner on 22 December, except the head's, which was redone after that.
 11. Winter. Built, not yet approved.
-12. Playing. Both hands follow the notes. The owner called it fine for now on 22 December, after the wrist was calmed. See [what playing settled](#what-playing-settled). Next is the right foot on the pedal.
+12. Playing. Both hands follow the notes. The owner called it fine for now on 22 December, after the wrist was calmed. The right foot works the sustain pedal. See [what playing settled](#what-playing-settled).
 13. The other two Scenes, After Hours and Infinite Horizon. Not started.
 14. The owner approved the whole design on 22 December, the calmer head included, and asked for the pedal, both Scenes, the optimization pass and the full swap in one go. The optional ideas come after.
 
@@ -188,14 +188,13 @@ The owner found the first gold flat, as if painted on, and asked for a seam that
 - **Lights.** The temporary switch raises Winter's lights on him, or the ivory goes grey. Settle the values with the final swap.
 - **Light belongs to the Scene.** Dark thigh tops under the moon or dark brass on the hip are Winter's light and no fault of his. Judge them per Scene.
 - **Feet.** 27 cm, 15% of his height and long beside his shortened shins. The owner looked at 25.5 cm with thicker toes and kept them as they are.
-- **Still missing.** His feet don't work the pedals. After Hours still has the old mannequin.
 - **Pictures.** `phases/11/`, taken with `shots.mjs` there.
 
 #### What playing settled
 
 `src/graphics/playing.ts` moves him, from the same press times that move the keys. It is option C from [the decisions](#current-decisions): fingertips that touch the keys. There is no recorded animation.
 
-- **The file.** `export` binds him as he sits, not as he stands, because three.js pinches a forearm that turns over a quarter of the way. He is one skinned mesh on 53 bones. `bound` adds a bone in the middle of each fingertip's pad. The bones cost 1 MB, mostly full-size weights, so shrink them in the optimization pass.
+- **The file.** `export` binds him as he sits, not as he stands, because three.js pinches a forearm that turns over a quarter of the way. He is one skinned mesh on 65 bones. `bound` adds a bone in the middle of each fingertip's pad. The bones cost 1 MB, mostly full-size weights, so shrink them in the optimization pass.
 - **Who plays what.** `src/graphics/fingering.ts` plans both hands together, from the notes so far. The owner found the first version wrong in three ways: the hand went to whichever key of a chord registered first, the same chord pressed twice moved it, and each hand owned half the keyboard.
   - Notes within 60 ms of each other, and 100 ms in all, are one chord. Each new note plans the whole chord again from where the hands were before it, so the order they land in doesn't matter.
   - Every way to split the chord between the hands is priced in metres of travel, crossed hands included, and the cheapest wins. A hand that is already there pays nothing to stay, so a repeated chord keeps its fingers.
@@ -205,6 +204,7 @@ The owner found the first gold flat, as if painted on, and asked for a seam that
 - **The hand** can only start when the note does. It arrives within 0.1 to 0.2 s and hops up to 28 mm on the way, so on a big jump the key goes down before he gets there. The wrist gives about 3 mm into a note and eases back, less when notes come quickly. The owner rejected a bounce when a key is let go and a wobble on landing as too much. The forearm rolls up to 7° towards the fingers that play. A wide chord squares the hand to the keys. No finger joint turns faster than 14 radians a second, or it snaps.
 - **Crossing.** The hand that travels furthest goes over, 90 mm up on the way past and 28 mm on the far side, with its elbow out. His back turns up to 8° at the waist and chest each to bring the shoulder round.
 - **The arm and back.** The elbow follows from the wrist and the plate behind it turns half its bend. He leans up to 7° for the outer octaves, or the top C is out of reach, looks towards the hand that played last and sways slightly.
+- **The pedal.** His right sole lies on the sustain pedal, which takes a pitch of 22.3°, solved from the piano's own mesh by `on_pedal` in the generator. The foot rocks on its heel, the sole follows the pedal's real travel of about 8 mm (`pedalDrop` in `grand.mjs`), and the knee gives way by 2.4 mm. Measured with `foot.mjs`: the sole stays on the pedal to within a thousandth of a millimetre and the heel never slides. `bound` adds a bone at the heel and one at the sole for this.
 - **Not there yet.** The thumb never passes under. The little finger can land up to about a centimetre off the middle of its key on an octave with sharps.
 - **Checking it.** In `phases/12/`, run from the repository with the dev server on 5199. `fingering.mjs` prints who plays what and needs no server. `chords.mjs` measures the landings, `smooth.mjs` finds snaps, `wrist.mjs` traces the wrist and `play.mjs` films a phrase. The films of this round are `both-hands-body.mp4` and `both-hands-close.mp4`.
 

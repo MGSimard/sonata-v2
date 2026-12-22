@@ -891,7 +891,9 @@ HANDS = {"R": ((-152, 300, 771), -4, -2, (30, 31, 32, 33, 34)), "L": ((176, 300,
 CURVED = {"T": (24, 0, -58, -4, 6), "I": (8, 0, 42, 28), "M": (2, 0, 47, 27), "R": (-4, 0, 45, 24), "P": (-12, 0, 34, 16)}
 NATURAL, TOUCH = 23.56, 106  # the width of a natural, and how far out the middle finger lands on it
 ASIDE = {"M": 3, "R": -3}  # clear of the sharps beside them
-FEET = {"R": ((-104, 118), -25, 4), "L": ((112, 215), 0, 10)}  # ankle, pitch, turn out
+FEET = {"R": ((-104, 118), None, 4), "L": ((112, 215), 0, 10)}  # ankle, pitch, turn out. The right one lies on the pedal
+# The right pedal at rest, from the piano's own mesh: its sides, and the height of its top at each distance from the keyboard.
+PEDAL_SIDES, PEDAL_TOP = (-134, -90), ([-100, -90, -80, -70, -60, -50, -40, -30], [69.2, 69.1, 69.9, 70.2, 70.2, 69.8, 68.9, 66.3])
 
 
 def basis(along, across):
@@ -968,6 +970,26 @@ def on_keys(side, tips):
     return hand, angles, contact
 
 
+def on_pedal():
+    """How far the right foot pitches up to lie on the pedal with its heel on the floor. Also where the heel and the sole
+    touch, in the foot's own frame."""
+    at, _, outward = FEET["R"]
+    sole = surface_of("Foot.R")
+    def tried(pitch):
+        tread = turn("z", -outward) @ turn("x", pitch)
+        p = sole @ tread.T
+        heel = p[:, 2].argmin()
+        p = p + (*at, -p[heel, 2])
+        over = np.flatnonzero((p[:, 0] > PEDAL_SIDES[0]) & (p[:, 0] < PEDAL_SIDES[1]) & (p[:, 1] > PEDAL_TOP[0][0]) & (p[:, 1] < PEDAL_TOP[0][-1]))
+        gap = p[over, 2] - np.interp(p[over, 1], *PEDAL_TOP)
+        return gap.min(), sole[heel], sole[over[gap.argmin()]]
+    high, low = -30., -8.
+    for _ in range(24):
+        pitch = (high + low) / 2
+        high, low = (pitch, low) if tried(pitch)[0] > 0 else (high, pitch)
+    return high, *tried(high)[1:]
+
+
 def seated():
     out, parent, tips = {}, None, fingertips()
     for bone in SPINE:
@@ -980,6 +1002,7 @@ def seated():
 
         root = (out["pelvis"] @ np.linalg.inv(JOINTS["pelvis"][1]) @ [*hip, 1])[:3]
         at, pitch, outward = FEET[side]
+        pitch = on_pedal()[0] if pitch is None else pitch
         tread = turn("z", s * outward) @ turn("x", pitch)
         at = np.array([*at, -(surface_of(f"Foot.{side}") @ tread.T)[:, 2].min()])  # standing on the floor
         middle, hinge = reach(root, (hip, knee, ankle), at, np.array([s * .12, -1, 1.]))
@@ -2627,7 +2650,8 @@ def pads():
 
 
 def bound(turned):
-    """A copy of his bones that rests as he sits, so his skin bends little from there, with a bone in the middle of every pad."""
+    """A copy of his bones that rests as he sits, so his skin bends little from there, with a bone in the middle of every pad
+    and where his right heel and sole touch the floor and the pedal."""
     rig = bpy.data.objects["Pianist"]
     copy = bpy.data.objects.new("Bones", rig.data.copy())
     bpy.context.scene.collection.objects.link(copy)
@@ -2646,6 +2670,11 @@ def bound(turned):
             # A bone lies along y, where the finger's own frame has x. His left hand is the right one mirrored.
             pad.head = last.matrix @ Vector((0, at[0] / 1000, at[2] / 1000))
             pad.tail, pad.parent = pad.head + Vector((0, 0, .005)), last
+    foot = seated()["ankle.R"]
+    for name, point in zip(("heel", "sole"), on_pedal()[1:]):
+        spot = bones.new(name + ".R")
+        spot.head = Vector((foot @ [*point, 1])[:3] / 1000)
+        spot.tail, spot.parent = spot.head + Vector((0, 0, .005)), bones["ankle.R"]
     bpy.ops.object.mode_set(mode="OBJECT")
     copy.data.transform(turned)
     return copy

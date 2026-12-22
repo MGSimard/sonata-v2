@@ -1,6 +1,6 @@
 import { Euler, MathUtils, Matrix4, type Object3D, Quaternion, Vector3 } from "three"
 import { Fingering, type Hand } from "./fingering"
-import { dipAt, isSharp, middles, sharpFront, tops } from "./grand.mjs"
+import { dipAt, isSharp, middles, pedalDrop, sharpFront, tops } from "./grand.mjs"
 
 // The Pianist's body follows the notes. He sits with every fingertip on a natural, and everything here is a change from that.
 // `fingering.ts` picks a finger for each note, the hand travels until that finger is over its key, and the fingertip rides the
@@ -107,7 +107,7 @@ function finger(joints: Object3D[], pad: Object3D, wrist: Vector3, hand: Quatern
 /** His whole upper body. Give it the figure as he sits, and call it every frame. */
 export function playing(figure: Object3D, presses: Float32Array) {
   const right = playingHand(figure, "R", presses), left = playingHand(figure, "L", presses)
-  const who = new Fingering(left.places, right.places)
+  const who = new Fingering(left.places, right.places), foot = pedalling(figure, presses)
   // How much of the back's lean, nod and turn each part takes. The head stays nearly level and looks to the hand that plays.
   const parts = ([["waist", .5, .5, 0], ["chest", .5, .5, .25], ["neck", -.3, -.2, .3], ["head", -.4, -.2, .45]] as const).map(([name, lean, nod, look]) => {
     const bone = figure.getObjectByName(name)!, above = turned(bone.parent!)
@@ -119,6 +119,7 @@ export function playing(figure: Object3D, presses: Float32Array) {
     const dt = MathUtils.clamp(time - (before ?? time), 0, .05), phase = time * Math.PI * 2
     before = time
     who.follow(time, presses)
+    foot(time)
     const r = who.right.at - right.places[2]!, l = who.left.at - left.places[2]!, degree = Math.PI / 180
     // He leans after a hand that goes far out, and brings the shoulder round when it crosses his body.
     const across = MathUtils.smoothstep(l, .3, .75) - MathUtils.smoothstep(-r, .3, .75)
@@ -132,6 +133,41 @@ export function playing(figure: Object3D, presses: Float32Array) {
     chest.updateWorldMatrix(true, false)
     right.play(time, chest, who.right, who.over === "right" ? left.x() : undefined)
     left.play(time, chest, who.left, who.over === "left" ? right.x() : undefined)
+  }
+}
+
+/** His right foot, which lies on the sustain pedal and rocks on its heel as the pedal goes down and up. The knee gives way. */
+function pedalling(figure: Object3D, presses: Float32Array) {
+  figure.updateWorldMatrix(true, true)
+  const part = (name: string) => figure.getObjectByName(name + "R")!
+  const [hip, knee, cap, ankle] = ["hip", "knee", "kneecap", "ankle"].map(part) as [Object3D, Object3D, Object3D, Object3D]
+  const root = spot(hip), bent = spot(knee), foot = spot(ankle), heel = spot(part("heel")), sole = spot(part("sole"))
+  const upper = root.distanceTo(bent), lower = bent.distanceTo(foot), long = Math.hypot(sole.y - heel.y, sole.z - heel.z)
+  const slope = Math.asin((sole.y - heel.y) / long), pelvis = undo(turned(hip.parent!)), rest = [hip, knee, cap, ankle].map(turned)
+  const thigh = bent.clone().sub(root).normalize(), shin = foot.clone().sub(bent).normalize(), X = new Vector3(1, 0, 0)
+  const at = new Vector3(), way = new Vector3(), out = new Vector3(), middle = new Vector3()
+  const rock = new Quaternion(), first = new Quaternion(), second = new Quaternion(), between = new Quaternion(), turn = new Quaternion()
+  let down = 0
+  return (time: number) => {
+    const drop = pedalDrop(sole.z, presses, time)
+    if (drop === down) return
+    down = drop
+    rock.setFromAxisAngle(X, Math.asin((sole.y - heel.y - drop) / long) - slope)
+    at.copy(foot).sub(heel).applyQuaternion(rock).add(heel)
+    way.subVectors(at, root)
+    const far = way.length(), along = (upper * upper - lower * lower + far * far) / (2 * far)
+    way.divideScalar(far)
+    out.copy(bent).sub(root)
+    out.addScaledVector(way, -out.dot(way)).setLength(Math.sqrt(Math.max(0, upper * upper - along * along)))
+    middle.copy(root).addScaledVector(way, along).add(out)
+    first.setFromUnitVectors(thigh, way.subVectors(middle, root).normalize())
+    second.setFromUnitVectors(shin, way.subVectors(at, middle).normalize())
+    // Each bone's turn from how he sits, undone by its parent's. The kneecap goes about half as far as the shin.
+    hip.quaternion.copy(pelvis).multiply(first).multiply(rest[0]!)
+    const home = turn.copy(first).multiply(rest[0]!).invert()
+    knee.quaternion.copy(home).multiply(second).multiply(rest[1]!)
+    cap.quaternion.copy(home).multiply(between.slerpQuaternions(first, second, .47)).multiply(rest[2]!)
+    ankle.quaternion.copy(turn.copy(second).multiply(rest[1]!).invert()).multiply(rock).multiply(rest[3]!)
   }
 }
 

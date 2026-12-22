@@ -2,7 +2,7 @@ import { DataTexture, FloatType, Matrix4, RGBAFormat, MathUtils } from "three"
 import { createStackCompanion } from "../../tools/open-grand/action/scene.mjs"
 import { stateAt, strike } from "../../tools/open-grand/action/action.mjs"
 import { keyMotion, balanceHeight, register, keyLevel, naturalTop, sharpStep } from "../../tools/open-grand/instrument/register.mjs"
-import { trapMotion } from "../../tools/open-grand/instrument/piano/trap-motion.mjs"
+import { sustainStroke, trapMotion } from "../../tools/open-grand/instrument/piano/trap-motion.mjs"
 
 export { trapMotion }
 import { legCut } from "../../tools/open-grand/instrument/stance.mjs"
@@ -20,6 +20,19 @@ export const tops = middles.map((x, i) => (naturalTop + keyLevel(i, x).rise + (i
 export function dipAt(i, z, presses, time) {
   const start = presses[3*i], held = presses[3*i+1] - start, velocity = presses[3*i+2], { pivot, angle } = keyMotion(i)
   return velocity > 0 ? (z - .2 + pivot) * Math.sin(angle * stateAt(i + 21, velocity, time - start, held).key) : 0
+}
+
+/** How far the sustain pedal is down, from 0 to 1. */
+const pedalAt = (presses, time) => {
+  const depth = MathUtils.smoothstep(time - presses[265], 0, .09)
+  return presses[264] > 0 ? depth : 1 - depth
+}
+const lifted = depth => Math.max(0, (depth - .14) / .86)
+
+/** How far the top of the sustain pedal has gone down at a distance from the keyboard's hidden end. */
+export function pedalDrop(z, presses, time) {
+  const depth = pedalAt(presses, time)
+  return (z + .185) * Math.sin(sustainStroke(depth, lifted(depth)).stroke)
 }
 
 // Pose the reconstructed meshes with the original mechanism. A row holds the
@@ -61,9 +74,8 @@ export function mechanism(parts, presses) {
   let previousLift
   // The bottom row carries highlight and wire deflection, leaving xyz affine.
   function update(time) {
-    const depth = MathUtils.smoothstep(time - presses[265], 0, .09)
-    pedal.value = presses[264] > 0 ? depth : 1 - depth
-    const lift = Math.max(0, (pedal.value - .14) / .86)
+    pedal.value = pedalAt(presses, time)
+    const lift = lifted(pedal.value)
     let dirty = false
     for (let i = 0; i < rank.length; i++) {
       const part = rank[i]
