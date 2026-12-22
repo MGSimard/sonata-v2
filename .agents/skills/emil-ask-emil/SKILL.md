@@ -42,12 +42,14 @@ The pieces that sit on the foundation.
 
 - **`/emil-surfaces`** — shadows, borders, gradients, elevation, and the dark-mode versions of all four. Cards, modals, dropdowns, images.
 - **`/emil-component-design`** — the *props API* of a component other people will reuse: composition over configuration, compound components, controlled/uncontrolled. Not how it looks.
+- **`/emil-design-system-docs`** — write down the system that already exists, from the code: which component, which variant, which tokens. Reach for it once the design has settled, or when an agent keeps inventing variants and hardcoding colors.
 
 ## Refine
 
 The screen works. Now it has to feel built.
 
 - **`/emil-animations`** — whether to animate at all, then easing, duration, springs, enter/exit. Motion that looks *wrong*.
+- **`/emil-find-animation-opportunities`** — sweep the interface for places that don't move but should, with exact values for each. It **proposes, it doesn't build**: hand the picks to `/emil-animations`.
 - **`/emil-ui-polish`** — the invisible pass: font rendering, tabular numbers, layout shift, hover/focus/pressed states, hit areas, truncation, stacking. Motion that looks *unfinished*.
 - **`/emil-performance`** — virtualization, preloading, GPU compositing, layout stability. Anything measured in frames, milliseconds, or scroll jank.
 - **`/emil-touch-and-accessibility`** — tap targets, hover vs touch, focus management, aria, reduced motion, iOS Safari quirks. This is a floor, not a refinement — if it fails here it ships broken for someone, so run it even when the screen already looks finished.
@@ -56,6 +58,8 @@ The screen works. Now it has to feel built.
 ## Check
 
 - **`/emil-ui-review`** — point it at a diff, a generated component, or a PR and get findings ranked by how much they hurt. It **reports, it doesn't fix**. Reach for it after an agent builds UI, which is the case it exists for: models produce interfaces that look right in a screenshot and fall apart under a real cursor.
+- **`/emil-review-animations`** — the same idea for motion code only, against a stricter bar. It **reports, it doesn't fix**.
+- **`/emil-break-ui`** — feed a component its worst realistic data (long names, zero items, huge counts, emoji) behind a toggle, then report what broke and the fix for each.
 
 ## Overlaps
 
@@ -66,6 +70,9 @@ The routes that get confused. Each pair is one question, not two skills to read.
 | `emil-design-foundations` / `emil-ui-polish` | Is the layout itself wrong, or right but unfinished? | Wrong → foundations. Unfinished → polish. |
 | `emil-ui-polish` / `emil-ui-review` | Do you want it fixed, or told what's wrong? | Fixed → polish. Told → review. |
 | `emil-animations` / `emil-performance` | Does it look wrong, or does it drop frames? | Looks wrong → animations. Drops frames → performance. |
+| `emil-animations` / `emil-find-animation-opportunities` | Do you know what should move? | Yes → animations. No → find-animation-opportunities. |
+| `emil-ui-review` / `emil-review-animations` | The whole interface, or only its motion? | Whole → ui-review. Motion → review-animations. |
+| `emil-ui-review` / `emil-break-ui` | Is the design in question, or what real data does to it? | Design → ui-review. Data → break-ui. |
 | `emil-color` / `emil-surfaces` | Is it the value, or what's built from it? | Palette, contrast, dark-mode values → color. Shadow, border, gradient, elevation → surfaces. |
 | `emil-typography` / `emil-design-foundations` | Is the text the subject, or one element in a layout? | Subject → typography. Element → foundations. |
 | `emil-component-design` / everything visual | Is the problem the props, or the pixels? | Props → component-design. Pixels → the matching visual skill. |
@@ -80,6 +87,7 @@ Real work runs two or three in sequence, never in parallel.
 
 - **New screen** → `/emil-design-foundations`, then the material skill for whatever it's made of, then `/emil-ui-review` before it ships.
 - **New component** → `/emil-prototype` if undecided → build → `/emil-animations` if it moves → `/emil-touch-and-accessibility`.
+- **Motion across the app** → `/emil-find-animation-opportunities` → `/emil-animations` for the picks → `/emil-review-animations`.
 - **"Feels cheap"** → `/emil-ui-polish` first. It's the highest hit rate on that complaint. Only escalate to `/emil-design-foundations` if the polish pass finds the structure is the problem.
 - **"Feels slow"** → `/emil-performance`, not `/emil-animations`. Slowness is measured; motion taste is judged.
 - **"Feels off on my phone"** → `/emil-mobile-native`. Only move on to `/emil-animations` or `/emil-performance` once the platform tells are gone and it still feels wrong.
