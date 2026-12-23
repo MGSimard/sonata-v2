@@ -1,10 +1,8 @@
 // Finds the translated shaders and links them.
 import { keyOf, variantOf } from "./key"
-import translated from "./shaders.json"
+import { parts, shaders, texts, type Shader } from "virtual:webgl-shaders"
 
 type GL = WebGL2RenderingContext
-interface Shader { text: number; pictures: (string | number)[][]; blocks: (string | number)[][]; covering?: boolean }
-const { texts, shaders } = translated as unknown as { texts: string[]; shaders: Record<string, Shader> }
 const NOTHING = "#version 300 es\nprecision highp float;\nvoid main() {}"
 
 /** `sampler` is where the sampler that goes with a picture is bound, if it has one. */
@@ -30,14 +28,14 @@ export function linker(gl: GL, reached: () => Promise<void>) {
     const known = compiled.get(text)
     if (known) return known
     const shader = gl.createShader(stage)!
-    gl.shaderSource(shader, text < 0 ? NOTHING : texts[text]!)
+    gl.shaderSource(shader, text < 0 ? NOTHING : texts[text]!.map(part => parts[part]).join("\n\n"))
     gl.compileShader(shader)
     compiled.set(text, shader)
     return shader
   }
   function find(stage: Stage, kind: "vertex" | "fragment") {
     const name = nameOf(stage, kind), shader = shaders[name]
-    if (!shader) throw new Error(`${name} has no WebGL2 version. Run node tools/webgl-shaders.mjs.`)
+    if (!shader) throw new Error(`${name} has no WebGL2 version, because tools/webgl/collect.ts never came across it.`)
     return shader
   }
 

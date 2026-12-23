@@ -1,7 +1,7 @@
-// Turns WGSL into the GLSL that WebGL2 reads. Takes a list of { code, stage, entry, constants } on stdin and answers in the same order.
+// Turns WGSL into the GLSL that WebGL2 reads. Takes a list of { code, stage, entry, constants } as JSON and answers in the same order.
+// tools/webgl/translate.wasm is this file, built with: cargo build --release --target wasm32-unknown-unknown
 use naga::{back::glsl, front::wgsl, proc::BoundsCheckPolicies, valid, ShaderStage};
 use serde_json::{json, Value};
-use std::io::Read;
 
 fn translate(job: &Value) -> Result<Value, String> {
     let code = job["code"].as_str().unwrap();
@@ -33,10 +33,20 @@ fn translate(job: &Value) -> Result<Value, String> {
     Ok(json!({ "glsl": text, "pictures": pictures, "blocks": blocks }))
 }
 
-fn main() {
-    let mut input = String::new();
-    std::io::stdin().read_to_string(&mut input).unwrap();
-    let jobs: Vec<Value> = serde_json::from_str(&input).unwrap();
+/// Makes room for the question.
+#[no_mangle]
+pub extern "C" fn room(size: usize) -> *mut u8 {
+    Box::leak(vec![0u8; size].into_boxed_slice()).as_mut_ptr()
+}
+
+/// Reads a question of that size and returns where the answer is: its length in four bytes, then its text.
+#[no_mangle]
+pub extern "C" fn answer(at: *mut u8, size: usize) -> *const u8 {
+    let input = unsafe { Vec::from_raw_parts(at, size, size) };
+    let jobs: Vec<Value> = serde_json::from_slice(&input).unwrap();
     let answers: Vec<Value> = jobs.iter().map(|job| translate(job).unwrap_or_else(|error| json!({ "error": error }))).collect();
-    println!("{}", serde_json::to_string(&answers).unwrap());
+    let text = serde_json::to_vec(&answers).unwrap();
+    let mut out = (text.len() as u32).to_le_bytes().to_vec();
+    out.extend(text);
+    Box::leak(out.into_boxed_slice()).as_ptr()
 }

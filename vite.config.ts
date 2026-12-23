@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import solid from "@solidjs/vite-plugin"
 import { defineConfig } from "vitest/config"
 import { collection } from "./tools/collection.ts"
+import { webglShaders } from "./tools/webgl/shaders.ts"
 
 /** The site-wide headers of public/_headers, so `vite preview` behaves like the deployed site. */
 const headers = Object.fromEntries(
@@ -15,10 +16,10 @@ const headers = Object.fromEntries(
 const { "Content-Security-Policy": _, ...devHeaders } = headers
 
 export default defineConfig({
-  plugins: [solid(), collection()],
+  plugins: [solid(), collection(), webglShaders()],
   optimizeDeps: { exclude: ["@ui-sdk/core"] },
   build: { target: ["chrome120", "edge120", "firefox120", "safari17"], assetsInlineLimit: 0 },
-  worker: { format: "es" },
+  worker: { format: "es", plugins: () => [webglShaders()] },
   server: { headers: devHeaders },
   preview: { headers },
   test: { include: ["{src,tools}/**/*.test.ts"], environment: "node" },
