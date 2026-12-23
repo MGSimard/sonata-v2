@@ -28,12 +28,15 @@ export class Glow {
   readonly #gpu: Gpu
   readonly #made: Awaited<ReturnType<typeof glowPipes>>
   readonly #tints: Tints
+  readonly #sunny: () => boolean
   #targets!: ReturnType<Glow["makeTargets"]>
 
-  constructor(gpu: Gpu, made: Awaited<ReturnType<typeof glowPipes>>, tints: Tints) {
+  /** `sunny` says whether a sun is in view, whose rays it adds. */
+  constructor(gpu: Gpu, made: Awaited<ReturnType<typeof glowPipes>>, tints: Tints, sunny = () => false) {
     this.#gpu = gpu
     this.#made = made
     this.#tints = tints
+    this.#sunny = sunny
   }
 
   /** `picture` is what it reads. */
@@ -67,28 +70,27 @@ export class Glow {
     }
   }
 
-  /** `sunny` adds the rays of a sun in view. */
-  draw(film: Film, sunny: boolean) {
+  draw(film: Film) {
     const { steps, shafts, groups } = this.#targets
     for (const { to, pipe, group } of steps) {
       const on = film.pass([fresh(to)])
       film.fill(on, pipe, group)
       on.end()
     }
-    if (!sunny) return
+    if (!this.#sunny()) return
     const on = film.pass([fresh(shafts)])
     film.fill(on, this.#made.pipes.shafts, groups.shafts)
     on.end()
   }
 
-  finish(film: Film, on: GPURenderPassEncoder, sunny: boolean) {
-    film.fill(on, this.#made.pipes[sunny ? "sunny" : "shady"], this.#targets.groups.finish)
+  finish(film: Film, on: GPURenderPassEncoder) {
+    film.fill(on, this.#made.pipes[this.#sunny() ? "sunny" : "shady"], this.#targets.groups.finish)
   }
 
   /** Finishes the picture into a copy that later frames can show again. */
-  keep(film: Film, sunny: boolean) {
+  keep(film: Film) {
     const on = film.pass([fresh(this.#targets.shown)])
-    this.finish(film, on, sunny)
+    this.finish(film, on)
     on.end()
   }
 

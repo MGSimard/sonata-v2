@@ -1,4 +1,5 @@
 import type { Point } from "../graphics/space"
+import { UNIFORM, type Gpu } from "./gpu"
 
 export const NEAR = .05
 const SUN: Point = [-.8697, .042, -.4919]
@@ -24,8 +25,12 @@ function halton(i: number, base: number) {
 /** Where the eye is and what it sees, as the numbers the shaders share: the frame, then four cameras 256 bytes apart. */
 export class Lens {
   readonly data = new Float32Array(320)
+  /** The same numbers on the graphics card. */
+  readonly buffer: GPUBuffer
   /** How much light the eye lets in. */
   exposure = 1
+  /** Whether the music lights anything. */
+  showing = false
   eye: Point = [0, 1, 10]
   /** The part of the picture the moving parts can cover: left, top, width and height in pixels. */
   readonly rect = this.data.subarray(40, 44)
@@ -33,6 +38,12 @@ export class Lens {
   readonly below = this.data.subarray(56, 60)
   readonly #plain = new Float32Array(16)
   #size: readonly [number, number] = [1, 1]
+  readonly #queue: GPUQueue
+
+  constructor({ room, queue }: Gpu) {
+    this.buffer = room(this.data.byteLength, UNIFORM)
+    this.#queue = queue
+  }
 
   get sunInView() { return this.data[38]! > 0 }
   /** How far down the picture the horizon lies, from 0 to 1. The camera never rolls, so it is level. */
@@ -92,14 +103,21 @@ export class Lens {
   }
 
   /** Readies the cameras. A parked picture is an average of many `turn`s, each a fraction of a pixel aside from the others. */
-  aim(time: number, showing: boolean, turn: number) {
+  aim(time: number, turn: number) {
     this.data[19] = time
-    this.data.set([this.exposure, showing ? 1 : 0, 0, NEAR, turn], 44)
+    this.data.set([this.exposure, this.showing ? 1 : 0, 0, NEAR, turn], 44)
     const x = turn ? halton(turn, 2) * 2 - 1 : 0, y = turn ? halton(turn, 3) * 2 - 1 : 0
     this.#aside(VIEW.straight, 0, 0, 1)
     this.#aside(VIEW.still, x, y, 1)
     this.#aside(VIEW.mirror, x, y, -1)
     this.#aside(VIEW.water, 0, 0, -1)
+    this.#queue.writeBuffer(this.buffer, 0, this.data)
+  }
+
+  /** Moves only the time on. */
+  tick(time: number) {
+    this.data[19] = time
+    this.#queue.writeBuffer(this.buffer, 76, this.data, 19, 1)
   }
 
   /** Readies one camera, up to a pixel aside. In the mirrored ones the world is upside down. */

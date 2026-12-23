@@ -3,14 +3,14 @@ import { DAYLIGHT } from "../../graphics/after-hours-place"
 import { AfterHoursSong, SLOTS } from "../../graphics/after-hours-song"
 import { smooth } from "../../graphics/palette"
 import type { Quality } from "../../graphics/protocol"
-import { depthOf, Film, fresh } from "../film"
+import { depthOf, Film } from "../film"
+import { Frame, type Scene } from "../frame"
 import { Glow, type Tints } from "../glow"
 import { DEPTH, HDR, INDEX, STORAGE, UNIFORM, type Gpu } from "../gpu"
-import { inView, sides, type Run } from "../groups"
 import type { Instrument } from "../instrument"
-import { Lens, VIEW } from "../lens"
-import { Still } from "../still"
-import type { SceneView, Sight } from "../view"
+import { Lens } from "../lens"
+import { Plain, type Seen, type Standing } from "../picture"
+import type { Sight } from "../view"
 import { furnish, type Room } from "./furnish"
 import { lightRoom, makeLight, roomCameras, type Light } from "./light"
 import { buildPipelines, commonLayout, SPARKS, type Built } from "./pipelines"
@@ -28,24 +28,18 @@ export async function openAfterHours(opening: Promise<Gpu>, _quality: Quality, p
     return { gpu, layout, built: await gpu.once("after-hours", () => buildPipelines(gpu, layout)) }
   })
   const [{ gpu, layout, built }, piano, room] = await Promise.all([building, playing, furnish(opening)])
-  return new AfterHours(gpu, layout, built, room, piano)
+  return new Frame(gpu, new AfterHours(gpu, layout, built, room, piano))
 }
 
-/** Draws the listening room. A moving camera and the sunrise draw everything anew. Otherwise the room is kept, and only the rain on the window and what moves are drawn over it. */
-export class AfterHours implements SceneView {
+/** The listening room. While it is kept, the rain on the window is still drawn in every frame. */
+class AfterHours implements Scene {
   onMoment: (moment: Moment) => void = () => {}
   readonly #gpu: Gpu
   readonly #built: Built
   readonly #room: Room
-  readonly #piano: Instrument
-  readonly #film: Film
-  readonly #glow: Glow
-  readonly #still: Still
-  readonly #lens = new Lens()
+  readonly piano; readonly lens; readonly film; readonly glow; readonly pictures: readonly [Plain]
   readonly #song = new AfterHoursSong()
-  readonly #common: GPUBindGroup
   readonly #kept: GPUBindGroup
-  readonly #shared: GPUBuffer
   /** The Stems' colour, how far the sun has risen, how much of the lamps is left, and that this is no measurement. */
   readonly #state = new Float32Array(8)
   readonly #lights: GPUBuffer
@@ -55,9 +49,8 @@ export class AfterHours implements SceneView {
   readonly #stemIndex: GPUBuffer
   /** Draws the Pianist's shadow in the sun, or clears it. */
   readonly #shadow: (cast: boolean) => void
-  #targets!: ReturnType<AfterHours["makeTargets"]>
-  #size: [number, number] = [0, 0]
-  #sight: Sight | undefined
+  /** Stems in the air. */
+  #flying = 0
   #dawn = -1
   #cast = false
   #rain = -1
@@ -68,8 +61,8 @@ export class AfterHours implements SceneView {
     this.#gpu = gpu
     this.#built = built
     this.#room = room
-    this.#piano = piano
-    this.#shared = gpu.room(this.#lens.data.byteLength, UNIFORM)
+    this.piano = piano
+    this.lens = new Lens(gpu)
     this.#lights = gpu.room(32, UNIFORM)
     this.#stemData = gpu.room(this.#stems.byteLength, STORAGE)
     this.#stemGroup = bind(built.groups.stems, { buffer: this.#stemData })
@@ -79,17 +72,16 @@ export class AfterHours implements SceneView {
     const tiled = device.createSampler({ ...linear, addressModeU: "repeat", addressModeV: "repeat", maxAnisotropy: 8 }), edge = device.createSampler(linear), exact = device.createSampler()
     const cube = (texture: GPUTexture) => texture.createView({ dimension: "cube" }), none = { flat: target(1, 1, HDR).createView(), cube: cube(target(1, 1, HDR, 1, { layers: 6 })), depth: target(1, 1, DEPTH).createView(), volume: volume([1, 1, 1]) }
     /** What is being drawn can't be read, so each step of the preparation sees only what is finished. */
-    const common = (views: GPUBuffer, lights: GPUBuffer, { photos, bulb, sun, player, bounces, field, strings }: Partial<Light>) => bind(layout, { buffer: this.#shared, size: 256 }, { buffer: views, size: 128 }, { buffer: lights }, tiled, edge,
+    const common = (views: GPUBuffer, lights: GPUBuffer, { photos, bulb, sun, player, bounces, field, strings }: Partial<Light>) => bind(layout, { buffer: this.lens.buffer, size: 256 }, { buffer: views, size: 128 }, { buffer: lights }, tiled, edge,
       photos ? cube(photos[0]) : none.cube, photos ? cube(photos[1]) : none.cube, bulb ? cube(bulb) : none.cube, sun?.createView() ?? none.depth, player?.createView() ?? none.depth, bounces?.[0] ?? none.volume, bounces?.[1] ?? none.volume,
       exact, strings?.[0].createView() ?? none.flat, strings?.[1].createView() ?? none.flat, field ?? none.volume, room.contact, { buffer: room.paints })
     /** Lamps on at night and off in the morning. */
     const state = (dawn: number, survey: number) => buffer(Float32Array.of(...this.#song.colour, dawn, 1 - dawn, survey, ...room.size), UNIFORM)
     const both = (make: (dawn: number) => GPUBindGroup): [GPUBindGroup, GPUBindGroup] => [make(0), make(1)], { bulb, sun, bounces, photos, field } = light
     const kept = this.#kept = bind(built.groups.kept, light.sharp.createView(), light.soft.createView()), blind = common(fixed, state(0, 0), {})
-    this.#common = common(this.#shared, this.#lights, light)
-    const film = this.#film = new Film(gpu, this.#common)
-    this.#glow = new Glow(gpu, built.glow, TINTS)
-    this.#still = new Still(gpu, built.still)
+    const film = this.film = new Film(gpu, common(this.lens.buffer, this.#lights, light))
+    this.glow = new Glow(gpu, built.glow, TINTS)
+    this.pictures = [new Plain(gpu, this, built.still)]
 
     const player = light.player.createView()
     this.#shadow = cast => {
@@ -107,46 +99,18 @@ export class AfterHours implements SceneView {
     done()
   }
 
-  get timer() { return this.#film.timer }
   press(id: number, place: number, time: number) { this.#song.press(id, place, time) }
   release(id: number, time: number) { this.#song.release(id, time) }
 
-  resize(width: number, height: number) {
-    if (this.#size[0]) for (const texture of this.#targets.textures) this.#gpu.drop(texture)
-    this.#size = [width, height]
-    const { canvas } = this.#gpu.context
-    canvas.width = width
-    canvas.height = height
-    const { raw, depth, picture } = this.#targets = this.makeTargets(width, height)
-    this.#glow.resize(width, height, picture)
-    this.#still.resize(width, height, raw, depth)
-    this.#sight = undefined
-  }
-
-  private makeTargets(width: number, height: number) {
-    const { target } = this.#gpu, textures = [target(width, height, HDR, 4), target(width, height, DEPTH, 4), target(width, height, HDR)] as const
-    const [raw, depth, picture] = textures.map(texture => texture.createView()) as [GPUTextureView, GPUTextureView, GPUTextureView]
-    return { textures, raw, depth, picture }
-  }
-
-  /** Whether the view changed since the last picture. */
-  #look(sight: Sight) {
-    const old = this.#sight
-    if (old && old.visible === sight.visible && old.firstPerson === sight.firstPerson && sight.eye.every((v, i) => v === old.eye[i]) && sight.target.every((v, i) => v === old.target[i])) return false
-    this.#sight = sight
-    this.#lens.look(sight.eye, sight.target, this.#size, sight.visible, sight.firstPerson)
-    return true
-  }
-
   /** The eye closes faster than it opens again. Close to the curtains the narrow window fills more of the view than from across the room. */
   #squint(dawn: number, elapsed: number) {
-    const lens = this.#lens, [x, y, z] = lens.eye, to = [DAYLIGHT.x - x, 1.34 - y, DAYLIGHT.z - z] as const, far = Math.hypot(...to)
+    const { lens } = this, [x, y, z] = lens.eye, to = [DAYLIGHT.x - x, 1.34 - y, DAYLIGHT.z - z] as const, far = Math.hypot(...to)
     const facing = to.reduce((sum, v, i) => sum + v / far * lens.data[52 + i]!, 0), bright = smooth(.63, .99, facing) * Math.min(1, 3 / far)
     const exposure = 1 / (1 + dawn * (.12 + bright * 1.8))
     lens.exposure += (exposure - lens.exposure) * (1 - Math.exp(-elapsed / (exposure < lens.exposure ? .35 : 1.4)))
   }
 
-  /** Puts the Stems in the air next to each other and returns how many there are. */
+  /** Puts the Stems in the air next to each other. */
   #gather(time: number) {
     const { notes, times, freeAt } = this.#song, stems = this.#stems
     let count = 0
@@ -156,14 +120,11 @@ export class AfterHours implements SceneView {
       stems.set([times[slot * 2]!, times[slot * 2 + 1]!, slot], count++ * 8 + 4)
     }
     if (count) this.#gpu.queue.writeBuffer(this.#stemData, 0, stems, 0, count * 8)
-    return count
+    this.#flying = count
   }
 
-  draw(time: number, sight: Sight, lively: number) {
-    const film = this.#film, { queue } = this.#gpu, piano = this.#piano, lens = this.#lens, still = this.#still, song = this.#song, room = this.#room, { pipes } = this.#built
-    if (film.busy) return false
-    const moved = this.#look(sight)
-    piano.update(time)
+  update(time: number, { firstPerson }: Sight) {
+    const song = this.#song
     song.update(time)
     const dawn = song.light, rain = Math.round(100 * (1 - smooth(0, .85, dawn))) / 100
     if (rain !== this.#rain) {
@@ -172,64 +133,46 @@ export class AfterHours implements SceneView {
     }
     this.#squint(dawn, Math.max(0, time - this.#last))
     this.#last = time
-
-    film.begin()
     // In the sun the Pianist's moving shadow falls on the room.
-    const cast = dawn > 0 && !sight.firstPerson, anew = moved || dawn !== this.#dawn || cast || this.#cast
+    const cast = dawn > 0 && !firstPerson, relit = dawn !== this.#dawn || cast || this.#cast
     if (cast || this.#cast) this.#shadow(cast)
     this.#dawn = dawn
     this.#cast = cast
-    if (anew) still.turns = 0
     this.#state.set([...song.colour, dawn, 1 - smooth(.12, .94, dawn)])
-    queue.writeBuffer(this.#lights, 0, this.#state)
-    piano.send()
-    if (!sight.firstPerson) piano.play(time, lively)
-    lens.aim(time, false, anew || still.done ? 0 : still.turns)
-    queue.writeBuffer(this.#shared, 0, lens.data)
-    const stems = this.#gather(time), { raw, depth, picture } = this.#targets
+    this.#gpu.queue.writeBuffer(this.#lights, 0, this.#state)
+    this.#gather(time)
+    return { relit, busy: true }
+  }
 
-    if (!anew && !still.done) {
-      const on = film.pass([fresh(raw)], depthOf(depth))
-      this.#drawStanding(on, VIEW.still, inView(piano.still, sides(lens.camera(VIEW.still))), pipes.hole)
-      on.end()
-      still.settle(film)
-    }
-    const on = film.pass([fresh(raw, picture)], depthOf(depth))
-    if (anew) this.#drawStanding(on, VIEW.straight, inView([...piano.still, ...sight.firstPerson ? [] : piano.pianist, ...piano.action], sides(lens.camera(VIEW.straight))))
-    else {
-      still.show(film, on)
+  stand({ planes, kept, solids }: Seen): Standing {
+    const { pipes, finishes } = this.#built, room = this.#room
+    return { draw: on => {
       on.setBindGroup(2, this.#kept)
-      room.pane(on, pipes.rain)
-      piano.draw(on, pipes.solid, piano.moving(sight.firstPerson))
-    }
-    if (dawn > 0) {
+      this.piano.draw(on, pipes.solid, solids)
+      room.outline(on, pipes, { planes })
+      room.dress(on, finishes, planes, kept ? pipes.hole : undefined)
+    } }
+  }
+
+  live(on: GPURenderPassEncoder, { solids }: Seen) {
+    const { pipes } = this.#built
+    on.setBindGroup(2, this.#kept)
+    this.#room.pane(on, pipes.rain)
+    this.piano.draw(on, pipes.solid, solids)
+  }
+
+  loose(on: GPURenderPassEncoder) {
+    const { pipes } = this.#built, flying = this.#flying
+    if (this.#dawn > 0) {
       on.setPipeline(pipes.dust)
       on.draw(4, DUST)
     }
-    if (stems) {
-      on.setBindGroup(1, this.#stemGroup)
-      on.setPipeline(pipes.stem)
-      on.setIndexBuffer(this.#stemIndex, "uint16")
-      on.drawIndexed(STEM.length, stems)
-      on.setPipeline(pipes.spark)
-      on.draw(4, stems * SPARKS)
-    }
-    on.end()
-    this.#glow.draw(film, false)
-    const last = film.pass([fresh(this.#gpu.context.getCurrentTexture().createView())], undefined, true)
-    this.#glow.finish(film, last, false)
-    last.end()
-    film.submit()
-    return true
-  }
-
-  /** The room with the piano in it. `hole` stands in for the window's pane. */
-  #drawStanding(on: GPURenderPassEncoder, view: number, solids: Run[], hole?: GPURenderPipeline) {
-    const { pipes, finishes } = this.#built, planes = sides(this.#lens.camera(view))
-    on.setBindGroup(0, this.#common, [view])
-    on.setBindGroup(2, this.#kept)
-    this.#piano.draw(on, pipes.solid, solids)
-    this.#room.outline(on, pipes, { planes })
-    this.#room.dress(on, finishes, planes, hole)
+    if (!flying) return
+    on.setBindGroup(1, this.#stemGroup)
+    on.setPipeline(pipes.stem)
+    on.setIndexBuffer(this.#stemIndex, "uint16")
+    on.drawIndexed(STEM.length, flying)
+    on.setPipeline(pipes.spark)
+    on.draw(4, flying * SPARKS)
   }
 }

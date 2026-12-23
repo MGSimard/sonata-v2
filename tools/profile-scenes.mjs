@@ -2,11 +2,12 @@
 // with a dev server on port 5311, or URL=http://localhost:4173 for a preview of the build. About 30 seconds a Scene.
 // PASSES=0 leaves out each pass's own time, FOLDER=<folder> saves a picture of every situation, VIEW=near|seated|above moves the camera,
 // WITHOUT="needles;settled;needles,settled" times each situation again with those shaders' drawing left out, and lists all of them with their triangles,
+// AGAINST=<url> compares with another version: the other, this one, this one, the other, so that a card that warms up favours neither.
 // CAPPED=1 keeps the screen's own frame rate, SAVE=<file> keeps the numbers. The clock is run ahead to wake a Scene, so a minute of music takes seconds.
 import { mkdirSync, writeFileSync } from "node:fs"
 import { chromium } from "playwright-core"
 
-const { URL: url = "http://localhost:5311", PASSES = "1", FOLDER, VIEW, CAPPED, SAVE, ONLY, WITHOUT } = process.env
+const { URL: url = "http://localhost:5311", PASSES = process.env.AGAINST ? "0" : "1", AGAINST, FOLDER, VIEW, CAPPED, SAVE, ONLY, WITHOUT } = process.env
 const available = ["horizon", "winter", "after-hours"], scenes = process.argv.slice(2)
 if (scenes.some(scene => !available.includes(scene))) throw Error(`Choose from ${available.join(", ")}`)
 
@@ -136,73 +137,87 @@ const views = { near: { distance: 1.9 }, seated: { firstPerson: true }, above: {
 const browser = await chromium.launch({ channel: "chrome", args }), kept = {}
 if (FOLDER) mkdirSync(FOLDER, { recursive: true })
 const mean = list => list.reduce((sum, one) => sum + one, 0) / list.length, late = list => [...list].sort((a, b) => a - b)[Math.floor(list.length * .99)]
-try {
-  for (const scene of scenes.length ? scenes : available) {
-    const page = await browser.newPage({ viewport: { width: 2560, height: 1440 } })
-    await page.addInitScript(scene => localStorage.setItem("sonata", JSON.stringify({ scene, quality: "high" })), scene)
-    page.on("pageerror", error => console.error(error.message))
-    const said = new Set()
-    page.on("console", message => { const text = message.text().slice(0, 600); if (message.type() === "error" && !said.has(text) && said.size < 5) console.error([...said.add(text)].at(-1)) })
-    await page.route(/render\/worker\.ts|assets\/worker-/, async route => {
-      const response = await route.fetch()
-      await route.fulfill({ response, body: `(${patch})();\n${await response.text()}` })
-    })
-    await page.goto(url, { waitUntil: "domcontentloaded" })
-    await page.getByText("Play in window", { exact: true }).click({ timeout: 60000 })
-    const worker = page.workers().find(one => /render\/worker\.ts|assets\/worker-/.test(one.url()))
-    const set = what => worker.evaluate(what => Object.assign(self.profile, what), what), wait = ms => page.waitForTimeout(ms)
-    await set({ view: views[VIEW] ?? {} })
-    await worker.evaluate(() => self.onmessage({ data: { type: "measure", on: true } }))
-    await wait(1500)
-    for (const music of ["silent", "playing", "awake"]) {
-      if (music !== "silent") {
-        // Runs the clock ahead, 6 seconds for hands that are well under way and 75 for a Scene that has woken.
-        const seconds = music === "awake" ? 75 : 6, waking = music === "awake" && (!ONLY || "waking, turning".includes(ONLY))
-        const from = await worker.evaluate(waking => { Object.assign(self.profile, { playing: true, skip: 50, ...waking ? { turning: true, frames: [], mode: "whole" } : {} }); return performance.now() }, waking)
-        await worker.evaluate(([from, seconds]) => new Promise(done => { const look = () => performance.now() - from > seconds * 1000 ? done() : setTimeout(look, 10); look() }), [from, seconds])
-        await set({ skip: 0 })
-        if (waking) {
-          // The dearest 20 frames in a row on the way, when the old light and the new are both there.
-          const frames = await worker.evaluate(() => { self.profile.mode = "off"; return self.profile.frames }), runs = frames.map((_, i) => mean(frames.slice(i, i + 20))).slice(0, -20), worst = Math.max(...runs)
-          console.log(`\n${scene}: waking, turning | GPU at most ${worst.toFixed(2)}, ${Math.round(runs.indexOf(worst) / frames.length * 100)}% of the way`)
-        }
-      }
-      for (const turning of [false, true]) {
-        const name = `${music}, ${turning ? "turning" : "parked"}`
-        if (ONLY && !name.includes(ONLY)) continue
-        await set({ turning })
-        await wait(700)
-        await worker.evaluate(() => Object.assign(self.profile, { cpu: [], frames: [], passes: new Map(), stamped: 0, mode: "whole" }))
-        await wait(1300)
-        const { cpu, frames } = await worker.evaluate(() => ({ cpu: self.profile.cpu, frames: self.profile.frames }))
-        const line = { fps: frames.length / 1.3, gpu: mean(frames), gpuLate: late(frames), gpuLeast: [...frames].sort((a, b) => a - b).slice(0, Math.ceil(frames.length / 20)).at(-1), cpu: mean(cpu), cpuLate: late(cpu), passes: [] }
-        if (PASSES !== "0") {
-          await set({ mode: "off" }); await wait(60); await set({ mode: "passes", stamped: 0 })
-          await wait(900)
-          line.passes = await worker.evaluate(() => [...self.profile.passes].map(([name, { ms, times, before }]) => ({ name, ms: ms / self.profile.stamped, before: before / self.profile.stamped, often: times / self.profile.stamped })))
-        }
-        await set({ mode: "off" })
-        if (WITHOUT) {
-          const from = await worker.evaluate(() => { Object.assign(self.profile, { drawn: new Map(), counting: true }); return self.profile.sent })
-          await wait(300)
-          line.drawn = await worker.evaluate(from => { self.profile.counting = false; const many = self.profile.sent - from; return [...self.profile.drawn].map(([name, { draws, triangles }]) => ({ name, draws: Math.round(draws / many), triangles: Math.round(triangles / many) })) }, from)
-          line.without = {}
-          for (const some of WITHOUT.split(";")) {
-            await set({ without: some.split(","), mode: "off" }); await wait(150)
-            await worker.evaluate(() => Object.assign(self.profile, { frames: [], mode: "whole" })); await wait(700)
-            line.without[some] = mean(await worker.evaluate(() => self.profile.frames))
-          }
-          await set({ without: [], mode: "off" })
-        }
-        kept[`${scene}: ${name}`] = line
-        console.log(`\n${scene}: ${name} | GPU ${line.gpu.toFixed(2)} (fastest 5% ${line.gpuLeast.toFixed(2)}, slowest 1% ${line.gpuLate.toFixed(2)}) | CPU ${line.cpu.toFixed(2)} (${line.cpuLate.toFixed(2)}) | ${Math.round(line.fps)} fps`)
-        for (const { name, ms, before, often } of line.passes.sort((a, b) => b.ms - a.ms).filter(one => one.ms > .02 || one.before > .02)) console.log(`   ${ms.toFixed(3)}  ${name}${before > .02 ? `  after a wait of ${before.toFixed(3)}` : ""}${often < .98 ? `  in ${Math.round(often * 100)}% of frames` : ""}`)
-        for (const { name, draws, triangles } of (line.drawn ?? []).sort((a, b) => b.triangles - a.triangles).filter(one => one.triangles > 500)) console.log(`   ${String(triangles).padStart(8)} triangles in ${draws} draws  ${name}`)
-        for (const [some, gpu] of Object.entries(line.without ?? {})) console.log(`   ${gpu.toFixed(2)} without ${some}, so ${(line.gpu - gpu).toFixed(2)}`)
-        if (FOLDER) await page.screenshot({ path: `${FOLDER}/${scene}-${name.replace(", ", "-")}.png` })
+const say = (...what) => { if (!AGAINST) console.log(...what) }
+async function profile(scene, url, kept) {
+  const page = await browser.newPage({ viewport: { width: 2560, height: 1440 } })
+  await page.addInitScript(scene => localStorage.setItem("sonata", JSON.stringify({ scene, quality: "high" })), scene)
+  page.on("pageerror", error => console.error(error.message))
+  const said = new Set()
+  page.on("console", message => { const text = message.text().slice(0, 600); if (message.type() === "error" && !said.has(text) && said.size < 5) console.error([...said.add(text)].at(-1)) })
+  await page.route(/render\/worker\.ts|assets\/worker-/, async route => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: `(${patch})();\n${await response.text()}` })
+  })
+  await page.goto(url, { waitUntil: "domcontentloaded" })
+  await page.getByText("Play in window", { exact: true }).click({ timeout: 60000 })
+  const worker = page.workers().find(one => /render\/worker\.ts|assets\/worker-/.test(one.url()))
+  const set = what => worker.evaluate(what => Object.assign(self.profile, what), what), wait = ms => page.waitForTimeout(ms)
+  await set({ view: views[VIEW] ?? {} })
+  await worker.evaluate(() => self.onmessage({ data: { type: "measure", on: true } }))
+  await wait(1500)
+  for (const music of ["silent", "playing", "awake"]) {
+    if (music !== "silent") {
+      // Runs the clock ahead, 6 seconds for hands that are well under way and 75 for a Scene that has woken.
+      const seconds = music === "awake" ? 75 : 6, waking = music === "awake" && (!ONLY || "waking, turning".includes(ONLY))
+      const from = await worker.evaluate(waking => { Object.assign(self.profile, { playing: true, skip: 50, ...waking ? { turning: true, frames: [], mode: "whole" } : {} }); return performance.now() }, waking)
+      await worker.evaluate(([from, seconds]) => new Promise(done => { const look = () => performance.now() - from > seconds * 1000 ? done() : setTimeout(look, 10); look() }), [from, seconds])
+      await set({ skip: 0 })
+      if (waking) {
+        // The dearest 20 frames in a row on the way, when the old light and the new are both there.
+        const frames = await worker.evaluate(() => { self.profile.mode = "off"; return self.profile.frames }), runs = frames.map((_, i) => mean(frames.slice(i, i + 20))).slice(0, -20), worst = Math.max(...runs)
+        kept[`${scene}: waking, turning`] = { gpu: worst, gpuLate: worst, cpu: 0 }
+        say(`\n${scene}: waking, turning | GPU at most ${worst.toFixed(2)}, ${Math.round(runs.indexOf(worst) / frames.length * 100)}% of the way`)
       }
     }
-    await page.close()
+    for (const turning of [false, true]) {
+      const name = `${music}, ${turning ? "turning" : "parked"}`
+      if (ONLY && !name.includes(ONLY)) continue
+      await set({ turning })
+      await wait(700)
+      await worker.evaluate(() => Object.assign(self.profile, { cpu: [], frames: [], passes: new Map(), stamped: 0, mode: "whole" }))
+      await wait(1300)
+      const { cpu, frames } = await worker.evaluate(() => ({ cpu: self.profile.cpu, frames: self.profile.frames }))
+      const line = { fps: frames.length / 1.3, gpu: mean(frames), gpuLate: late(frames), gpuLeast: [...frames].sort((a, b) => a - b).slice(0, Math.ceil(frames.length / 20)).at(-1), cpu: mean(cpu), cpuLate: late(cpu), passes: [] }
+      if (PASSES !== "0") {
+        await set({ mode: "off" }); await wait(60); await set({ mode: "passes", stamped: 0 })
+        await wait(900)
+        line.passes = await worker.evaluate(() => [...self.profile.passes].map(([name, { ms, times, before }]) => ({ name, ms: ms / self.profile.stamped, before: before / self.profile.stamped, often: times / self.profile.stamped })))
+      }
+      await set({ mode: "off" })
+      if (WITHOUT) {
+        const from = await worker.evaluate(() => { Object.assign(self.profile, { drawn: new Map(), counting: true }); return self.profile.sent })
+        await wait(300)
+        line.drawn = await worker.evaluate(from => { self.profile.counting = false; const many = self.profile.sent - from; return [...self.profile.drawn].map(([name, { draws, triangles }]) => ({ name, draws: Math.round(draws / many), triangles: Math.round(triangles / many) })) }, from)
+        line.without = {}
+        for (const some of WITHOUT.split(";")) {
+          await set({ without: some.split(","), mode: "off" }); await wait(150)
+          await worker.evaluate(() => Object.assign(self.profile, { frames: [], mode: "whole" })); await wait(700)
+          line.without[some] = mean(await worker.evaluate(() => self.profile.frames))
+        }
+        await set({ without: [], mode: "off" })
+      }
+      kept[`${scene}: ${name}`] = line
+      say(`\n${scene}: ${name} | GPU ${line.gpu.toFixed(2)} (fastest 5% ${line.gpuLeast.toFixed(2)}, slowest 1% ${line.gpuLate.toFixed(2)}) | CPU ${line.cpu.toFixed(2)} (${line.cpuLate.toFixed(2)}) | ${Math.round(line.fps)} fps`)
+      for (const { name, ms, before, often } of line.passes.sort((a, b) => b.ms - a.ms).filter(one => one.ms > .02 || one.before > .02)) say(`   ${ms.toFixed(3)}  ${name}${before > .02 ? `  after a wait of ${before.toFixed(3)}` : ""}${often < .98 ? `  in ${Math.round(often * 100)}% of frames` : ""}`)
+      for (const { name, draws, triangles } of (line.drawn ?? []).sort((a, b) => b.triangles - a.triangles).filter(one => one.triangles > 500)) say(`   ${String(triangles).padStart(8)} triangles in ${draws} draws  ${name}`)
+      for (const [some, gpu] of Object.entries(line.without ?? {})) say(`   ${gpu.toFixed(2)} without ${some}, so ${(line.gpu - gpu).toFixed(2)}`)
+      if (FOLDER) await page.screenshot({ path: `${FOLDER}/${scene}-${name.replace(", ", "-")}.png` })
+    }
+  }
+  await page.close()
+}
+try {
+  for (const scene of scenes.length ? scenes : available) {
+    if (!AGAINST) { await profile(scene, url, kept); continue }
+    const runs = []
+    for (const version of [AGAINST, url, url, AGAINST]) { const run = {}; await profile(scene, version, run); runs.push(run) }
+    const shown = (a, b, key) => `${((a[key] + b[key]) / 2).toFixed(2)} (${a[key].toFixed(2)}, ${b[key].toFixed(2)})`.padEnd(22)
+    console.log(`\n${scene.padEnd(20)}${["GPU other", "GPU this", "slowest 1% other", "slowest 1% this", "CPU other", "CPU this"].map(name => name.padEnd(22)).join("")}`)
+    for (const name of Object.keys(runs[0])) {
+      const [a, b, c, d] = runs.map(run => run[name])
+      kept[name] = { other: [a, d], this: [b, c] }
+      console.log(`${name.slice(scene.length + 2).padEnd(20)}${["gpu", "gpuLate", "cpu"].flatMap(key => [shown(a, d, key), shown(b, c, key)]).join("")}`)
+    }
   }
 } finally {
   await browser.close()

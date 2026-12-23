@@ -38,10 +38,13 @@ export class Film {
     })
   }
 
+  /** Draws from one of the lens's cameras. */
+  from(on: GPURenderPassEncoder, view: number) { on.setBindGroup(0, this.#common, [view]) }
+
   /** Runs a shader over the whole target. */
   fill(on: GPURenderPassEncoder, pipe: GPURenderPipeline, group: GPUBindGroup) {
     on.setPipeline(pipe)
-    on.setBindGroup(0, this.#common, [VIEW.straight])
+    this.from(on, VIEW.straight)
     on.setBindGroup(1, group)
     on.draw(3)
   }
