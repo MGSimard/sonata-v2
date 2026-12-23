@@ -7,6 +7,7 @@ import BRONZE from "../shaders/bronze.wgsl?raw"
 import LAMPLIGHT from "../shaders/lamplight.wgsl?raw"
 import OUTDOORS from "../shaders/outdoors.wgsl?raw"
 import SOLID from "../shaders/solid.wgsl?raw"
+import { photoPipes } from "../photo"
 import { stillPipes } from "../picture"
 import { only, surface } from "../surfaces"
 import { all, back, BLEND, floats, inTurn, mirroredBack, multisample, NEAREST, onHdr, strip, workshop } from "../workshop"
@@ -89,15 +90,12 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
     })
   }
   /** Wood that nothing dissolves needs no fragment shader for its depth. */
-  const spruces = (mirrored: boolean) => {
-    const model = (NEAR: number): Promise<SpruceLooks> => {
-      const dressed = (loose: number) => {
-        const one = (fragment: string, cut?: string) => surface(shop, { module: spruce, ...wooded, mirrored, fragment, first: cut ? { fragment: cut, constants: { NEAR, LOOSE: loose } } : undefined }), wood = loose ? "outline" : undefined
-        return all({ bark: one("bark", wood), settled: one("settled", wood), needles: one("needles", "cutNeedles") })
-      }
-      return all({ whole: dressed(0), loose: dressed(1) })
+  const spruces = (NEAR: number): Promise<SpruceLooks> => {
+    const dressed = (LOOSE: number) => {
+      const one = (fragment: string, cut?: string) => surface(shop, { module: spruce, ...wooded, fragment, first: cut ? { fragment: cut, constants: { NEAR, LOOSE } } : undefined }), wood = LOOSE ? "outline" : undefined
+      return all({ bark: one("bark", wood), settled: one("settled", wood), needles: one("needles", "cutNeedles") })
     }
-    return all({ near: model(1), middle: model(0) })
+    return all({ whole: dressed(0), loose: dressed(1) })
   }
   const snow = (PART: number, { MIRRORS = 1, apart }: { MIRRORS?: number; apart?: "alone" } = {}) => surface(shop, { module: ground, group: groups.three, vertex: "ground", fragment: "snowfield", buffers: placed, constants: { PART, MIRRORS }, apart })
   const outline = (fragment: string) => only(make(spruce, { ...wooded, fragment, depthStencil: nearest, constants: { NEAR: 0 } }))
@@ -107,9 +105,9 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
   const stamp = (fragment: string) => only(make(shadows, { group: groups.shadows, vertex: "plan", fragment, targets: lights, buffers: placed }))
   const screened: GPUBlendComponent = { srcFactor: "one-minus-dst", dstFactor: "one" }
 
-  const [glow, still, pipes] = await Promise.all([glowPipes(gpu, shop), stillPipes(gpu, shop, KEPT), all({
-    solid: surface(shop, instrument), straight: seen(false), mirrored: seen(true), forest: spruces(false), forestInCube: spruces(true),
-    ground: snow(0), groundKept: snow(1), ice: snow(2, { apart: "alone" }), groundInCube: snow(0, { MIRRORS: 0 }),
+  const [glow, still, photo, pipes] = await Promise.all([glowPipes(gpu, shop), stillPipes(gpu, shop, KEPT), photoPipes(gpu, shop), all({
+    solid: surface(shop, instrument), straight: seen(false), mirrored: seen(true), forest: all({ near: spruces(1), middle: spruces(0) }),
+    ground: snow(0), groundKept: snow(1), ice: snow(2, { apart: "alone" }), groundPhotographed: snow(0, { MIRRORS: 0 }),
     heavens: surface(shop, { module: sky, fragment: "heavens", apart: "behind" }), skyAlone: make(sky, { fragment: "heavens", targets: onHdr }),
     curtain: make(aurora, { group: groups.curtains, vertex: "hang", fragment: "shine", targets: [{ format: light, blend: BLEND.add }], multisample }),
     spin: inTurn(() => device.createComputePipelineAsync({ layout: device.createPipelineLayout({ bindGroupLayouts: [common, groups.spinning] }), compute: { module: aurora, entryPoint: "spin" } })),
@@ -120,6 +118,6 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
     byLamp: cast(mirroredBack), byMoon: cast(back), outlines: all({ bark: outline("outline"), settled: outline("outline"), needles: outline("outlineNeedles") }),
     lampShadow: stamp("lampShadow"), farShadow: stamp("farShadow"),
   })])
-  return { groups, pipes, glow, still }
+  return { groups, pipes, glow, still, photo }
 }
 export type Built = Awaited<ReturnType<typeof buildPipelines>>

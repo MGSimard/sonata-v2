@@ -1,7 +1,7 @@
 import type { Point } from "../../graphics/space"
 import { KEY, LAMP } from "../../graphics/winter-place"
 import { cross, unit, type Cameras } from "../cameras"
-import { depthOf, type Film, fresh, onto } from "../film"
+import { depthOf, type Film, fresh, onto, side } from "../film"
 import { DEPTH, UNIFORM, type Gpu } from "../gpu"
 import type { Instrument } from "../instrument"
 import { draw, type Surface } from "../surfaces"
@@ -27,7 +27,7 @@ interface Casting {
 }
 /** Traces the clearing's shadows onto `map`, a picture of its ground from above. Returns what to call once that is submitted. */
 export function traceShadows(gpu: Gpu, { groups, pipes }: Built, film: Film, map: GPUTexture, { cameras, at, common, piano, rocks, forest, snow }: Casting) {
-  const { device, target, buffer, bind } = gpu, large = map.createView({ baseMipLevel: 0, mipLevelCount: 1 })
+  const { device, target, buffer, bind } = gpu, large = side(map)
   const near = target(1024, 1024, DEPTH, 1, { layers: 6 }), far = target(map.width, map.width, DEPTH), farView = far.createView()
   const cast = (view: GPUTextureView, camera: number, { solid, rock }: typeof pipes.byLamp, trees = false) => {
     const on = film.pass([], depthOf(view))
@@ -41,7 +41,7 @@ export function traceShadows(gpu: Gpu, { groups, pipes }: Built, film: Film, map
     draw(on, [snow(surface, bind(groups.shadows, { buffer: buffer(light, UNIFORM) }, device.createSampler(), near.createView({ dimension: "cube" }), farView))])
     on.end()
   }
-  for (let face = 0; face < 6; face++) cast(near.createView({ dimension: "2d", baseArrayLayer: face, arrayLayerCount: 1 }), at.lamp + face, pipes.byLamp)
+  for (let i = 0; i < 6; i++) cast(side(near, i), at.lamp + i, pipes.byLamp)
   stamp(pipes.lampShadow, new Float32Array(24), true)
   FAR.forEach(({ haze, into }, i) => {
     const camera = at.far[i]!

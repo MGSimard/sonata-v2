@@ -3,10 +3,6 @@ struct Away { @builtin(position) at: vec4f, @location(0) world: vec3f }
 @vertex fn fromLamp(@location(0) position: vec3f) -> Away { return Away(view.vp * vec4f(position, 1.), position); }
 @fragment fn away(i: Away) -> @location(0) vec4f { return vec4f(distance(i.world, view.eye.xyz)); }
 
-@group(1) @binding(0) var photographed: texture_2d<f32>;
-/** The sides of a cube are held mirrored. */
-@fragment fn turned(i: Screen) -> @location(0) vec4f { let wide = i32(textureDimensions(photographed).x); return textureLoad(photographed, vec2i(wide - 1 - i32(i.at.x), i32(i.at.y)), 0); }
-
 @group(1) @binding(0) var surfaces: texture_cube<f32>;
 @group(1) @binding(1) var gathered: texture_storage_3d<rgba16float, write>;
 fn axis(i: u32) -> vec3f { var a = vec3f(0.); a[i % 3u] = select(-1., 1., i < 3u); return a; }
@@ -36,10 +32,11 @@ fn axis(i: u32) -> vec3f { var a = vec3f(0.); a[i % 3u] = select(-1., 1., i < 3u
 }
 /** Gives a texel of a light map that no surface reached the light of those around it, for the tips of charts. Every surface leaves more than 0 in the last number of its map. */
 override SOFT: bool = false;
+@group(1) @binding(0) var sparse: texture_2d<f32>;
 fn reached(light: vec4f) -> bool { return select(light.g, light.a, SOFT) > 0.; }
 @fragment fn patched(i: Screen) -> @location(0) vec4f {
-  let at = vec2i(i.at.xy); let own = textureLoad(photographed, at, 0); if (reached(own)) { return own; }
+  let at = vec2i(i.at.xy); let own = textureLoad(sparse, at, 0); if (reached(own)) { return own; }
   var sum = vec4f(0.); var count = 0.;
-  for (var k = 0; k < 9; k++) { let near = textureLoad(photographed, at + vec2i(k % 3, k / 3) - 1, 0); if (reached(near)) { sum += near; count += 1.; } }
+  for (var k = 0; k < 9; k++) { let near = textureLoad(sparse, at + vec2i(k % 3, k / 3) - 1, 0); if (reached(near)) { sum += near; count += 1.; } }
   return sum / max(count, 1.);
 }

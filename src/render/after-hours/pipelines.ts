@@ -3,6 +3,7 @@ import { HDR, type Gpu } from "../gpu"
 import { solidIn, solidLayout } from "../instrument"
 import BRONZE from "../shaders/bronze.wgsl?raw"
 import SOLID from "../shaders/solid.wgsl?raw"
+import { photoPipes } from "../photo"
 import { stillPipes } from "../picture"
 import { only, surface, type Look, type Surface } from "../surfaces"
 import { all, back, BLEND, floats, inTurn, multisample, NEAREST, onHdr, strip, workshop } from "../workshop"
@@ -63,7 +64,7 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
     const one = (primitive: GPUPrimitiveState) => name === "glass" ? dress(name, { closed: true, targets: over, apart: "over" }) : dress(name === "frame" ? "frame_" : name, { first: { ...bare, primitive } }, vertex)
     return [name, all({ closed: one(back), thin: one({}) })]
   })) as { [K in Dressed]: Promise<Finishes[K]> }
-  const [glow, still, finishes, pipes] = await Promise.all([glowPipes(gpu, shop), stillPipes(gpu, shop, KEPT), all(dressed), all({
+  const [glow, still, photo, finishes, pipes] = await Promise.all([glowPipes(gpu, shop), stillPipes(gpu, shop, KEPT), photoPipes(gpu, shop), all(dressed), all({
     solid: surface(shop, lamplit), moving: surface(shop, { ...lamplit, apart: "alone" }),
     hole: dress("hole", { closed: true }), rain: dress("pane", { closed: true, apart: "alone" }),
     stem: make(stems, { group: groups.stems, vertex: "stem", fragment: "shining", targets: over, primitive: back, depthStencil: behind, multisample }),
@@ -77,10 +78,9 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
     keptSharp: only(make(surfaces, { vertex: "laid", fragment: "keepSharp", buffers: buffers.slice(0, 3), targets: [{ format: "rg8unorm" }], depthStencil: nearest })),
     keptSoft: only(make(surfaces, { vertex: "laid", fragment: "keepSoft", buffers: buffers.slice(0, 3), targets: onHdr, depthStencil: nearest, constants: { WIDE: 2 } })),
     patchedSharp: make(bakes, { group: groups.one, fragment: "patched", targets: [{ format: "rg8unorm" }] }), patchedSoft: make(bakes, { group: groups.one, fragment: "patched", targets: onHdr, constants: { SOFT: 1 } }),
-    turned: make(bakes, { group: groups.one, fragment: "turned", targets: onHdr }),
     strings: only(make(solid, { ...piano, fragment: "lamplit", targets: [{ format: "rgba8unorm" }], primitive: back, depthStencil: nearest })),
     gather: compute("gather", groups.gather), field: compute("aroundPiano", groups.field),
   })])
-  return { groups, pipes, finishes, glow, still }
+  return { groups, pipes, finishes, glow, still, photo }
 }
 export type Built = Awaited<ReturnType<typeof buildPipelines>>

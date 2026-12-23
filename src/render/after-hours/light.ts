@@ -1,10 +1,11 @@
 import { BOUNCE_GRID, CEILING, DAYLIGHT, LAMP } from "../../graphics/after-hours-place"
 import { Cameras, PHOTO } from "../cameras"
-import { depthOf, type Film, fresh } from "../film"
+import { depthOf, type Film, fresh, side } from "../film"
 import { DEPTH, HDR, type Gpu } from "../gpu"
 import type { Instrument } from "../instrument"
 import { NEAR } from "../lens"
-import { draw, drawAll } from "../surfaces"
+import { photographer } from "../photo"
+import { draw } from "../surfaces"
 import type { Room } from "./furnish"
 import type { Built } from "./pipelines"
 import { PIANO_GRID, STRINGS, SUN_MAP } from "./plan"
@@ -49,15 +50,13 @@ interface Making {
   groups: { blind: GPUBindGroup; laying: GPUBindGroup; kept: GPUBindGroup; measuring: [GPUBindGroup, GPUBindGroup]; photographing: [GPUBindGroup, GPUBindGroup]; mirrored: [GPUBindGroup, GPUBindGroup] }
 }
 /** Traces the lamp's and the sun's shadows, then photographs the room by night and in the morning: first the light its surfaces send back, then the room itself, then the strings. Returns what to call once that is submitted. */
-export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built, film: Film, { at, light, room, piano, groups: { blind, laying, kept, measuring, photographing, mirrored } }: Making) {
+export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes, photo }: Built, film: Film, { at, light, room, piano, groups: { blind, laying, kept, measuring, photographing, mirrored } }: Making) {
   const { target, bind, shrinker, levelsOf } = gpu, made: GPUTexture[] = [], own = (...options: Parameters<typeof target>) => { const texture = target(...options); made.push(texture); return texture }
-  const face = (texture: GPUTexture, side: number) => texture.createView({ dimension: "2d", baseArrayLayer: side, arrayLayerCount: 1, baseMipLevel: 0, mipLevelCount: 1 })
-  const sides = [0, 1, 2, 3, 4, 5]
 
   const near = own(SHADOW, SHADOW, DEPTH).createView()
-  for (const side of sides) {
-    const on = film.pass([fresh(face(light.bulb, side))], depthOf(near))
-    on.setBindGroup(0, blind, [(at.lamp + side) * 256])
+  for (let i = 0; i < 6; i++) {
+    const on = film.pass([fresh(side(light.bulb, i))], depthOf(near))
+    on.setBindGroup(0, blind, [(at.lamp + i) * 256])
     draw(on, [...room.inLamp(pipes.fromLamp), piano.batch(pipes.pianoFromLamp, piano.alone)])
     on.end()
   }
@@ -93,24 +92,8 @@ export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built,
 
   compute(pipes.field, measuring[0], bind(layouts.field, light.field), PIANO_GRID)
 
-  const survey = own(PICTURE, PICTURE, HDR, 1, { layers: 6, levels: levelsOf(PICTURE) }), samples = own(PICTURE, PICTURE, HDR, 4).createView(), depths = own(PICTURE, PICTURE, DEPTH, 4).createView()
-  const straight = own(PICTURE, PICTURE, HDR).createView(), turning = bind(layouts.one, straight), over = own(...PLATE, DEPTH).createView()
-  const photograph = (into: GPUTexture, common: GPUBindGroup) => {
-    for (const side of sides) {
-      drawAll(room.look(finishes, kept), (shading, cleared) => {
-        const on = film.pass(shading ? [{ ...fresh(samples, straight), clearValue: BEHIND }] : [], depthOf(depths, cleared ? "clear" : "load"))
-        on.setBindGroup(0, common, [(at.photo + side) * 256])
-        return on
-      }).end()
-      const on = film.pass([fresh(face(into, side))])
-      on.setPipeline(pipes.turned)
-      on.setBindGroup(0, common, [0])
-      on.setBindGroup(1, turning)
-      on.draw(3)
-      on.end()
-    }
-    shrinker(into)(film.encoder)
-  }
+  const survey = own(PICTURE, PICTURE, HDR, 1, { layers: 6, levels: levelsOf(PICTURE) }), over = own(...PLATE, DEPTH).createView()
+  const { take, done } = photographer(gpu, film, photo, PICTURE), photograph = (into: GPUTexture, common: GPUBindGroup) => take(into, common, at.photo, () => room.look(finishes, kept), BEHIND)
   for (const when of [1, 0] as const) {
     photograph(survey, measuring[when])
     compute(pipes.gather, measuring[when], bind(layouts.gather, survey.createView({ dimension: "cube" }), light.bounces[when]), [BOUNCE_GRID[0] * 6, BOUNCE_GRID[1], BOUNCE_GRID[2]])
@@ -121,5 +104,5 @@ export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built,
     on.end()
     shrinker(plate)(film.encoder)
   }
-  return () => made.forEach(gpu.drop)
+  return () => { made.forEach(gpu.drop); done() }
 }

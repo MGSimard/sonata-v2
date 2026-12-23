@@ -6,6 +6,8 @@ export const fresh = (view: GPUTextureView, resolveTarget?: GPUTextureView, stor
 export const onto = (view: GPUTextureView): GPURenderPassColorAttachment => ({ view, loadOp: "load", storeOp: "store" })
 /** Depth runs from 1 at the lens to 0 at infinity. */
 export const depthOf = (view: GPUTextureView, depthLoadOp: GPULoadOp = "clear"): GPURenderPassDepthStencilAttachment => ({ view, depthLoadOp, depthClearValue: 0, depthStoreOp: "store" })
+/** One side of a cube, or a flat picture, at its full size. */
+export const side = (texture: GPUTexture, baseArrayLayer = 0) => texture.createView({ dimension: "2d", baseArrayLayer, arrayLayerCount: 1, baseMipLevel: 0, mipLevelCount: 1 })
 
 /** Records the passes of one frame after another, and times them. */
 export class Film {

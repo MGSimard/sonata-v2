@@ -3,14 +3,15 @@ import type { Quality } from "../../graphics/protocol"
 import { noise } from "../../graphics/noise"
 import { PULSES, type Pulse, type SkyState, WinterMusic } from "../../graphics/winter-music"
 import { PHOTO, Cameras } from "../cameras"
-import { depthOf, Film, fresh } from "../film"
+import { Film, fresh, side } from "../film"
 import { Frame, type Scene } from "../frame"
 import { Glow, type Tints } from "../glow"
-import { DEPTH, HDR, INDEX, STORAGE, UNIFORM, type Gpu } from "../gpu"
+import { HDR, INDEX, STORAGE, UNIFORM, type Gpu } from "../gpu"
 import type { Instrument } from "../instrument"
-import { Lens } from "../lens"
+import { Lens, NEAR } from "../lens"
+import { photographer } from "../photo"
 import { Plain, type Seen } from "../picture"
-import { draw, drawAll, type Batch } from "../surfaces"
+import { draw, type Batch } from "../surfaces"
 import { inView } from "../groups"
 import { buildPipelines, commonLayout, KEPT_GLOW, KEPT_SKY, type Built } from "./pipelines"
 import { flakes, loadIce, plantForest, layRocks, laySnow, standLantern, viewOf } from "./place"
@@ -73,7 +74,7 @@ class Winter implements Scene {
     this.lens = new Lens(gpu)
     this.#night = room(this.#sky.byteLength, UNIFORM)
 
-    const cameras = new Cameras(), around = cameras.cube(PHOTO), at = shadowCameras(cameras), fixed = cameras.buffer(gpu)
+    const cameras = new Cameras(), around = cameras.cube(PHOTO), out = cameras.cube(PHOTO, NEAR, true), at = shadowCameras(cameras), fixed = cameras.buffer(gpu)
     const cube = (size: number) => target(size, size, HDR, 1, { layers: 6, levels: levelsOf(size) })
     const wide = quality === "low" ? 1024 : 2048, ground = { low: 1024, medium: 1536, high: 2048 }[quality]
     const environment = cube(256), clearing = cube(512), curtains = target(wide, wide, light, 1, { levels: levelsOf(wide) }), shadows = target(ground, ground, HDR, 1, { levels: levelsOf(ground) })
@@ -92,11 +93,10 @@ class Winter implements Scene {
     // The ice always blurs what it mirrors, so half the size is enough.
     this.pictures = [new Plain(gpu, this, built.still, { mirrored: true, scale: .5, levels: MIRROR_LEVELS }), new Plain(gpu, this, built.still, { lights })]
 
-    const face = (texture: GPUTexture, side: number) => texture.createView({ dimension: "2d", baseArrayLayer: side, arrayLayerCount: 1, baseMipLevel: 0, mipLevelCount: 1 })
-    const skySides = Array.from({ length: 6 }, (_, side) => face(environment, side)), shrinkSky = gpu.shrinker(environment), shrinkCurtains = gpu.shrinker(curtains)
+    const skySides = Array.from({ length: 6 }, (_, i) => side(environment, i)), shrinkSky = gpu.shrinker(environment), shrinkCurtains = gpu.shrinker(curtains)
     const drawEnvironment = () => {
-      skySides.forEach((side, i) => {
-        const on = film.pass([fresh(side)])
+      skySides.forEach((into, i) => {
+        const on = film.pass([fresh(into)])
         on.setBindGroup(0, underAurora, [(around + i) * 256])
         on.setPipeline(pipes.skyAlone)
         on.draw(3)
@@ -104,7 +104,7 @@ class Winter implements Scene {
       })
       shrinkSky(film.encoder)
     }
-    const woven = target(wide, wide, light, 4).createView(), curtainSide = face(curtains, 0), state = new Float32Array(4 + PULSES * 4), waves = room(state.byteLength, UNIFORM), [columns, rows] = WEAVE, threads = (columns + 1) * 5, line = { buffer: room(threads * 40, STORAGE) }
+    const woven = target(wide, wide, light, 4).createView(), curtainSide = side(curtains), state = new Float32Array(4 + PULSES * 4), waves = room(state.byteLength, UNIFORM), [columns, rows] = WEAVE, threads = (columns + 1) * 5, line = { buffer: room(threads * 40, STORAGE) }
     const waving = bind(groups.curtains, { buffer: waves }, line), spinning = bind(groups.spinning, { buffer: waves }, line), weave = new Uint32Array(columns * rows * 6)
     for (let i = 0, k = 0; i < columns; i++) for (let j = 0; j < rows; j++, k += 6) {
       const a = i * (rows + 1) + j, b = a + rows + 1
@@ -139,24 +139,14 @@ class Winter implements Scene {
     // The piano and the Pianist mirror the clearing as it stands without them, under a sky with neither moon nor aurora, because those come and go.
     film.begin()
     drawEnvironment()
-    const samples = target(512, 512, HDR, 4), depths = target(512, 512, DEPTH, 4), raw = samples.createView(), depth = depths.createView(), bare = bind(groups.three, things.ice.relief, things.ice.layers, dark.flat)
-    for (let i = 0; i < 6; i++) {
-      const camera = around + i, { rocks, forest, snow } = things, { stone, cap, cards } = pipes.mirrored
-      const seen = [...rocks(stone, cap), ...forest.look(pipes.forestInCube, viewOf(cameras.eyes[camera]!, cameras.matrix(camera))), forest.cards(cards, false), snow(pipes.groundInCube, bare), this.#heavens]
-      drawAll(seen, (shading, cleared) => {
-        const on = film.pass(shading ? [fresh(raw, face(clearing, i))] : [], depthOf(depth, cleared ? "clear" : "load"))
-        on.setBindGroup(0, underSky, [camera * 256])
-        return on
-      }).end()
-    }
-    gpu.shrinker(clearing)(film.encoder)
+    const { take, done } = photographer(gpu, film, built.photo, clearing.width), bare = bind(groups.three, things.ice.relief, things.ice.layers, dark.flat), { rocks, forest, snow } = things, { stone, cap, cards } = pipes.straight
+    take(clearing, underSky, out, camera => [snow(pipes.groundPhotographed, bare), ...forest.look(pipes.forest, viewOf(cameras.eyes[camera]!, cameras.matrix(camera))), forest.cards(cards, false), ...rocks(stone, cap), this.#heavens])
     const traced = traceShadows(gpu, built, film, shadows, { cameras, at, common: blind, ...things })
     // Drawn once now, so its first appearance doesn't stall the picture.
     drawAurora(0, { moon: 0, open: 1, active: 1 }, [])
     film.submit()
     traced()
-    gpu.drop(samples)
-    gpu.drop(depths)
+    done()
   }
 
   press(id: number, place: number, time: number) {
