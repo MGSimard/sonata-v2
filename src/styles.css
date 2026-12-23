@@ -94,6 +94,10 @@
     inset: 0;
     display: flex;
     flex-direction: column;
+  }
+
+  .app,
+  .sheet-popout {
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
@@ -1282,28 +1286,6 @@
     gap: 0.25rem;
   }
 
-  /* Both icons stay mounted, so the swap runs as smoothly either way. */
-  .sheet-copy {
-    display: grid;
-    place-items: center;
-
-    .icon {
-      grid-area: 1 / 1;
-      transition: opacity 130ms var(--ease-out-cubic), scale 160ms var(--ease-out-quart);
-    }
-
-    .icon-copied,
-    &[data-copied] .icon-copy {
-      opacity: 0;
-      scale: 0.85;
-    }
-
-    &[data-copied] .icon-copied {
-      opacity: 1;
-      scale: 1;
-    }
-  }
-
   .visually-hidden {
     position: absolute;
     width: 1px;
@@ -1384,8 +1366,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .sheet-btn,
-    .sheet-copy .icon {
+    .sheet-btn {
       transition: none;
     }
   }
@@ -1602,10 +1583,6 @@
     height: 1px;
     margin-inline: -0.88ch 0.12ch;
     background: currentColor;
-  }
-
-  .stray-prefix {
-    font-size: 0;
   }
 
   .stray.tail::after {

@@ -7,6 +7,8 @@
 
 No autoplay, backend, analytics or trackers, and no assets or services loaded from other sites. A Sheet may link to its song on YouTube.
 
+Never request `virtualpianosheets.com` with any tool or script, or include it in a list of sites to fetch. It's a parked domain that Windows Defender flags as a trojan redirector.
+
 ## Resources
 
 Check `docs/resources/` before searching for an asset, a reference, a tool or documentation. Record each source you use or judge there.

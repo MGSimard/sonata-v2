@@ -13,9 +13,12 @@ See the [README](README.md) for how to use and extend this list.
 
 The help pages of forScore, Newzik, piaScore, Soundslice, MuseScore, Henle, OnSong, SongBook Pro, Ultimate Guitar, PromptSmart, Synthesia, flowkey, Tomplay and Metronaut are linked by topic (page turns, autoscroll, fitting, gestures) in `docs/research/sheet-reader-layout.md`.
 
+How Virtual Piano, Perfect Piano, Online Piano, MidiToVirtualPianoMacro, midi-converter, shhh and roblox-piano-player write sharps and handle other keyboards is in `docs/research/keyboard-symbols.md`, with links.
+
 ## Web platform
 
 - [MDN](https://developer.mozilla.org/) · reference · APIs and CSS properties, with browser support.
+- [Keyboard Map](https://wicg.github.io/keyboard-map/) · draft spec, Chromium only · tells a page what each key types without Shift. Good for letters, not for Shift symbols: `docs/research/keyboard-symbols.md`.
 - [CSS Working Group drafts](https://drafts.csswg.org/) · specs · multi-column, fragmentation and `text-fit` were read for the sheet reader.
 - [Readium CSS](https://readium.org/css/docs/CSS04-multicolumn_layout.html) · reference · how e-readers choose one or two columns.
 
