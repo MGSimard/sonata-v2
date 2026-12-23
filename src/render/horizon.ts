@@ -6,8 +6,9 @@ import type { Quality } from "../graphics/protocol"
 import { noise } from "../graphics/scene"
 import type { Point } from "../graphics/view"
 import { COPY_DST, DEPTH, FrameTimer, HDR, INDEX, STORAGE, UNIFORM, VERTEX, type Gpu } from "./gpu"
-import { grouped, inView, sides, swimmersInView, woodInView, type Group } from "./groups"
+import { grouped, inView, sides, swimmersInView, woodInView, type Group, type Run } from "./groups"
 import { Lens, VIEW } from "./lens"
+import { seatPianist } from "./pianist"
 import { buildPipelines, FACTS, PACKED, type Built, type Look, type SolidPipes } from "./pipelines"
 import COMMON from "./shaders/common.wgsl?raw"
 import GATHER from "./shaders/gather.wgsl?raw"
@@ -27,6 +28,7 @@ const VEIL_CORNERS = 14
 const TINTS = [[.100, .088, .078], [.140, .100, .076], [.125, .074, .050], [.085, .044, .031], [.055, .026, .028], [.034, .0155, .027], [.021, .0120, .031]] as const
 const LEVELS = TINTS.length
 
+/** From the Pianist's own eyes, in first person, there is no Pianist to see. */
 export interface Sight { eye: Point; target: Point; visible: number; firstPerson: boolean }
 
 const fresh = (view: GPUTextureView, resolveTarget?: GPUTextureView): GPURenderPassColorAttachment => ({ view, resolveTarget, loadOp: "clear", storeOp: resolveTarget ? "discard" : "store", clearValue: [0, 0, 0, 0] })
@@ -62,6 +64,8 @@ export class Horizon {
   readonly #action: ReturnType<typeof mechanism>
   readonly #poses: GPUBuffer
   readonly #sent: Float32Array
+  readonly #play: ReturnType<typeof seatPianist>
+  readonly #joints: GPUBuffer
   readonly #gather: (encoder: GPUCommandEncoder, last: boolean) => void
   readonly #embers: { group: GPUBindGroup; count: number; motes: number }
   readonly #sparks: GPUBindGroup
@@ -76,7 +80,6 @@ export class Horizon {
   #treeTurns = 0
   #awake = 0
   #posed = -1
-  #staleLive = true
   #gathered = false
   #lastDrawn = 0
   #waiting = 0
@@ -95,7 +98,9 @@ export class Horizon {
     const pose = this.#action.pose.image.data as Float32Array<ArrayBuffer>
     this.#poses = buffer(pose, STORAGE)
     this.#sent = pose.slice()
-    this.#piano = placeSolids(gpu, world, built.groups.solid, this.#poses)
+    this.#play = seatPianist(world.skeleton, presses)
+    this.#joints = room(world.skeleton.joints.length * 64, STORAGE)
+    this.#piano = placeSolids(gpu, world, built.groups.solid, this.#poses, this.#joints)
 
     const air = noise(), wind = pixels(air.data, air.size), lamps = gpu.volume(GRID)
     const linear = { magFilter: "linear", minFilter: "linear", mipmapFilter: "linear" } as const
@@ -156,23 +161,23 @@ export class Horizon {
       groups: {
         samples: { silent: bind(groups.samples, samples.silent, samples.facts, samples.depth), lit: bind(groups.samples, samples.lit, samples.facts, samples.depth) },
         near: { silent: bind(groups.composeNear, samples.silent, samples.facts, water, samples.depth), lit: bind(groups.composeNear, samples.lit, samples.facts, water, samples.depth) },
-        mirror: bind(groups.kept, kept.mirror, kept.mirrorFacts, kept.mirrorDepth),
-        prime: bind(groups.two, kept.solid, kept.solidDepth),
+        prime: bind(groups.two, kept.solid, kept.solidDepth), primeBelow: bind(groups.two, kept.mirror, kept.mirrorDepth),
         shafts: bind(groups.one, down[2]!), finish: bind(groups.finish, picture, up[0]!, down[4]!, shafts),
         shown: bind(groups.one, shown), petals: bind(groups.two, front, waterDepth),
       },
     }
   }
 
-  /** The moving parts get a picture of their own, only as large as the part of the screen they can cover. */
+  /** What the notes move gets a picture of its own, only as large as the part of the screen it can cover. It must fit both
+   * views before the frame starts, because a texture that the frame already uses can't be replaced. */
   #fitLive() {
-    const [, , width, height] = this.#lens.rect as unknown as [number, number, number, number], old = this.#live
-    if (old && width <= old.size[0] && height <= old.size[1]) return old
+    const { rect, below } = this.#lens, old = this.#live, width = Math.max(rect[2]!, below[2]!), height = Math.max(rect[3]!, below[3]!)
+    if (old && width <= old.size[0] && height <= old.size[1]) return
     old?.textures.forEach(texture => texture.destroy())
     const size: [number, number] = [Math.max(old?.size[0] ?? 0, Math.ceil(width / 128) * 128), Math.max(old?.size[1] ?? 0, Math.ceil(height / 128) * 128)]
     const { target } = this.#gpu, textures = [target(...size, HDR, 4), target(...size, DEPTH, 4), target(...size, HDR)]
     const [raw, depth, picture] = textures.map(texture => texture.createView()) as [GPUTextureView, GPUTextureView, GPUTextureView]
-    return this.#live = { size, textures, raw, depth, picture }
+    this.#live = { size, textures, raw, depth, picture }
   }
 
   #pass(colorAttachments: GPURenderPassColorAttachment[], depthStencilAttachment?: GPURenderPassDepthStencilAttachment, last = false) {
@@ -190,10 +195,8 @@ export class Horizon {
     on.draw(3)
   }
 
-  /** Below the horizon only: above it the water shows nothing. There is room for what a wave can reach. */
-  get #waterFrom() { return Math.min(1, Math.max(0, this.#lens.horizon - .04)) }
   #onlyWater(on: GPURenderPassEncoder) {
-    const [width, height] = this.#size, from = Math.min(height - 1, Math.floor(this.#waterFrom * height))
+    const [width, height] = this.#size, from = Math.min(height - 1, Math.floor(this.#lens.waterFrom * height))
     on.setScissorRect(0, from, width, height - from)
   }
 
@@ -230,30 +233,35 @@ export class Horizon {
   }
 
   /** One more frame for each kept picture that hasn't settled yet. */
-  #drawKept(solids: Group[], everything: Group[]) {
-    const { kept } = this.#targets, { still, mirror, cut } = this.#built.pipes
+  #drawKept() {
+    const { kept } = this.#targets, { still, mirror, cut } = this.#built.pipes, { instrument } = this.#piano
     if (this.#solidTurns < STILL) {
-      this.#drawScene("lit", VIEW.still, still, null, solids)
+      this.#drawScene("lit", VIEW.still, still, null, instrument)
       this.#settle(this.#solidTurns++, kept.solid, null, kept.solidDepth)
     }
     if (this.#treeTurns === STILL) return
     this.#drawScene("lit", VIEW.still, still, cut.still, [])
     this.#settle(this.#treeTurns, kept.tree, kept.treeFacts, kept.treeDepth)
-    if (this.#waterFrom < 1) {
-      this.#drawScene("lit", VIEW.mirror, mirror.lit, cut.mirror, everything)
+    if (this.#lens.waterFrom < 1) {
+      this.#drawScene("lit", VIEW.mirror, mirror.lit, cut.mirror, instrument)
       this.#settle(this.#treeTurns, kept.mirror, kept.mirrorFacts, kept.mirrorDepth)
     }
     this.#treeTurns++
   }
 
-  #drawLive() {
-    const { raw, depth, picture } = this.#fitLive(), [x, y, width, height] = this.#lens.rect as unknown as [number, number, number, number]
+  /** What the notes move over the kept picture, or `below` it in the water. Both use the same targets, one after the other. */
+  #drawLive(below: boolean, firstPerson: boolean) {
+    const { prime, solid } = below ? this.#built.pipes.liveBelow : this.#built.pipes.live, { groups } = this.#targets
+    const [x, y, width, height] = (below ? this.#lens.below : this.#lens.rect) as unknown as [number, number, number, number]
+    if (!width || !height) return
+    const { raw, depth, picture } = this.#live!
     const on = this.#pass([fresh(raw, picture)], depthOf(depth))
     on.setViewport(0, 0, width, height, 0, 1)
     on.setScissorRect(0, 0, width, height)
-    this.#fill(on, this.#built.pipes.prime, this.#targets.groups.prime)
+    this.#fill(on, prime, below ? groups.primeBelow : groups.prime)
+    on.setBindGroup(0, this.#common, [below ? VIEW.water : VIEW.straight])
     on.setViewport(-x, -y, this.#size[0], this.#size[1], 0, 1)
-    this.#piano.draw(on, this.#built.pipes.live, [this.#piano.moving])
+    this.#piano.draw(on, solid, this.#piano.moving(firstPerson))
     on.end()
   }
 
@@ -311,8 +319,8 @@ export class Horizon {
     return true
   }
 
-  /** Draws one frame. Returns false when it left the frame out, because the graphics card is still busy with the last ones. */
-  draw(time: number, sight: Sight) {
+  /** Draws one frame. `lively` is how much the Pianist sways, from 0 to 1. Returns false when it left the frame out, because the graphics card is still busy with the last ones. */
+  draw(time: number, sight: Sight, lively: number) {
     if (this.#waiting > 2) return false
     const now = performance.now(), moved = this.#look(sight), { queue, device } = this.#gpu, { pipes } = this.#built
     this.#action.update(time)
@@ -334,6 +342,7 @@ export class Horizon {
     }
     this.#lastDrawn = now
     if (turned) this.#sendPoses()
+    if (!sight.firstPerson) queue.writeBuffer(this.#joints, 0, this.#play(time, lively))
     this.#lens.aim(time, playing, moved ? 0 : this.#solidTurns < STILL ? this.#solidTurns : this.#treeTurns % STILL)
     queue.writeBuffer(this.#shared, 0, this.#lens.data)
 
@@ -342,23 +351,24 @@ export class Horizon {
     if (burning || this.#gathered) this.#gather(this.#encoder, !burning)
     this.#gathered = burning
     if (moved) this.#tree.sort(this.#encoder, this.#lens.eye)
-    const solids = sight.firstPerson ? this.#piano.instrument : this.#piano.seated, everything = [...solids, ...this.#piano.action]
+    const { instrument, pianist, action } = this.#piano, everything = [...instrument, ...sight.firstPerson ? [] : pianist, ...action]
 
-    const { groups, water, waterDepth, picture, front } = this.#targets, inWater = this.#waterFrom < 1
+    const { groups, water, waterDepth, picture, front } = this.#targets, inWater = this.#lens.waterFrom < 1
     if (moved) { if (inWater) this.#drawScene(look, VIEW.mirror, pipes.mirror[look], pipes.cut.mirror, everything) }
     else {
-      if (settling) this.#drawKept(solids, everything)
-      if (settling || turned || this.#staleLive) this.#drawLive()
+      this.#fitLive()
+      if (settling) this.#drawKept()
+      if (inWater) this.#drawLive(true, sight.firstPerson)
     }
-    this.#staleLive = moved
     if (inWater) {
       const on = this.#pass([fresh(water)], depthOf(waterDepth))
       this.#onlyWater(on)
-      this.#fill(on, moved ? pipes.water[look] : pipes.water.kept, moved ? groups.samples[look] : groups.mirror)
+      this.#fill(on, moved ? pipes.water[look] : pipes.water.kept, moved ? groups.samples[look] : this.#keptMirror())
       this.#drawLoose(on, VIEW.water, playing)
       on.end()
     }
     if (moved) this.#drawScene(look, VIEW.still, pipes.moving[look], pipes.cut.moving, everything)
+    else this.#drawLive(false, sight.firstPerson)
 
     const on = this.#pass([fresh(picture)], depthOf(front))
     this.#fill(on, moved ? pipes.compose[look] : pipes.compose.kept, moved ? groups.near[look] : this.#keptGroup())
@@ -376,7 +386,12 @@ export class Horizon {
 
   #keptGroup() {
     const { kept, water } = this.#targets
-    return this.#gpu.bind(this.#built.groups.composeKept, kept.solid, kept.solidDepth, water, kept.tree, kept.treeFacts, kept.treeDepth, this.#live!.picture)
+    return this.#gpu.bind(this.#built.groups.composeKept, kept.solid, kept.solidDepth, water, kept.tree, kept.treeFacts, kept.treeDepth, this.#live!.picture, this.#live!.depth)
+  }
+
+  #keptMirror() {
+    const { kept } = this.#targets
+    return this.#gpu.bind(this.#built.groups.kept, kept.mirror, kept.mirrorFacts, kept.mirrorDepth, this.#live!.picture, this.#live!.depth)
   }
 
   #drawGlow() {
@@ -416,20 +431,24 @@ export class Horizon {
 }
 
 /** The grand, its bench and the Pianist on the graphics card, in groups. */
-function placeSolids({ buffer, bind, pixels, image }: Gpu, { position, normal, ids, tag, index, palette, porcelain, pinBank, plateRelief, pianistFrom, movingFrom }: World, layout: GPUBindGroupLayout, poses: GPUBuffer) {
+function placeSolids({ buffer, bind, pixels, image }: Gpu, { position, normal, ids, tag, index, palette, porcelain, pinBank, plateRelief, pianistFrom, movingFrom, held }: World, layout: GPUBindGroupLayout, poses: GPUBuffer, joints: GPUBuffer) {
   const inWorld = (x: number, y: number, z: number) => [z, y - .0334, .2 - x] as const, sorted = new Uint32Array(index.length)
-  const part = (from: number, to: number) => {
-    const made = grouped(position, index.subarray(from, to), 6000, inWorld, from / 3)
+  const part = (from: number, to: number, most = 6000) => {
+    const made = grouped(position, index.subarray(from, to), most, inWorld, from / 3)
     sorted.set(made.index, from)
     return made.groups
   }
-  const instrument = part(0, pianistFrom), pianist = part(pianistFrom, movingFrom), action = part(movingFrom, index.length)
+  const instrument = part(0, pianistFrom), pianist = part(pianistFrom, movingFrom, Infinity), action = part(movingFrom, index.length)
+  // The arms reach from one end of the keyboard to the other.
+  for (const group of pianist) group.radius += .8
   const corners = [position, normal, ids, tag].map(data => buffer(data, VERTEX)), indices = buffer(sorted, INDEX)
   const grain = surfaceGrain().image as { data: Uint8Array; width: number }
-  const group = bind(layout, { buffer: poses }, { buffer: buffer(palette, STORAGE) }, pixels(porcelain.data, porcelain.width), pixels(grain.data, grain.width), image(pinBank), image(plateRelief))
+  const group = bind(layout, { buffer: poses }, { buffer: buffer(palette, STORAGE) }, pixels(porcelain.data, porcelain.width), pixels(grain.data, grain.width), image(pinBank), image(plateRelief), { buffer: joints }, { buffer: buffer(held, STORAGE) })
   return {
-    instrument, seated: [...instrument, ...pianist], action, moving: [movingFrom / 3, index.length / 3] as [number, number],
-    draw(on: GPURenderPassEncoder, pipe: GPURenderPipeline, runs: [number, number][]) {
+    instrument, pianist, action,
+    /** What the notes move, with the Pianist or without. */
+    moving: (alone: boolean): Run[] => [[(alone ? movingFrom : pianistFrom) / 3, index.length / 3]],
+    draw(on: GPURenderPassEncoder, pipe: GPURenderPipeline, runs: Run[]) {
       if (!runs.length) return
       on.setPipeline(pipe)
       on.setBindGroup(1, group)

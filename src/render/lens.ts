@@ -2,8 +2,11 @@ import type { Point } from "../graphics/view"
 
 export const NEAR = .05
 const SUN: Point = [-.8697, .042, -.4919]
-/** Every part of the piano that a note moves lies in this box. */
-const MOVING = [[-.68, .68], [.55, 1.04], [-2.05, .2]] as const
+type Box = readonly [readonly [number, number], readonly [number, number], readonly [number, number]]
+/** Every part of the piano that a note moves lies in this box, except the pedal. */
+const ACTION: Box = [[-.68, .68], [.55, 1.04], [-2.05, .2]]
+/** The Pianist's reach, with the pedal under the foot. */
+const FIGURE: Box = [[-.8, .8], [0, 1.5], [-.35, 1.1]]
 
 /** Where each camera starts in the shared numbers, in bytes. */
 export const VIEW = { straight: 256, still: 512, mirror: 768, water: 1024 }
@@ -24,12 +27,16 @@ export class Lens {
   eye: Point = [0, 1, 10]
   /** The part of the picture the moving parts can cover: left, top, width and height in pixels. */
   readonly rect = this.data.subarray(40, 44)
+  /** The same for their mirror image in the water. */
+  readonly below = this.data.subarray(56, 60)
   readonly #plain = new Float32Array(16)
   #size: readonly [number, number] = [1, 1]
 
   get sunInView() { return this.data[38]! > 0 }
   /** How far down the picture the horizon lies, from 0 to 1. The camera never rolls, so it is level. */
   get horizon() { return .5 + this.data[29]! / this.data[25]! * .5 }
+  /** How far down the picture the water starts. Above the horizon it shows nothing, and there is room for what a wave can reach. */
+  get waterFrom() { return Math.min(1, Math.max(0, this.horizon - .04)) }
   camera(view: number) { return this.data.subarray(view / 4, view / 4 + 16) }
 
   /** Looks from one point at another. `visible` is the share of the picture above the Overlay piano. */
@@ -61,23 +68,25 @@ export class Lens {
     data.set(f, 52)
     const ahead = dot(f, SUN), x = dot(r, SUN) / broad / ahead, y = (dot(u, SUN) / ahead - middle) / tall
     data.set([x * .5 + .5, .5 - y * .5, Math.min(1, Math.max(0, (ahead - .1) / .4)), aspect], 36)
-    this.#findMoving()
+    const boxes = firstPerson ? [ACTION] : [ACTION, FIGURE]
+    this.rect.set(this.#around(boxes, 1, 0))
+    this.below.set(this.#around(boxes, -1, Math.floor(this.waterFrom * size[1])))
   }
 
-  #findMoving() {
+  /** The pixels that boxes can cover, or their mirror image if `up` is -1, from the row `first` down. */
+  #around(boxes: Box[], up: 1 | -1, first: number) {
     const m = this.#plain, [width, height] = this.#size
     let left = 1, right = 0, top = 1, bottom = 0
-    for (let i = 0; i < 8; i++) {
-      const p = [MOVING[0][i & 1]!, MOVING[1][i >> 1 & 1]!, MOVING[2][i >> 2]!] as const
+    for (const box of boxes) for (let i = 0; i < 8; i++) {
+      const p = [box[0][i & 1]!, box[1][i >> 1 & 1]! * up, box[2][i >> 2]!] as const
       const row = (k: number) => m[k]! * p[0] + m[4 + k]! * p[1] + m[8 + k]! * p[2] + m[12 + k]!, w = row(3)
       // From the player's seat some of it is beside or behind the eye.
-      if (w < NEAR) { left = top = 0; right = bottom = 1; break }
+      if (w < NEAR) { left = top = 0; right = bottom = 1; continue }
       const x = row(0) / w * .5 + .5, y = .5 - row(1) / w * .5
       left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y)
     }
-    const pixel = (v: number, most: number) => Math.min(most - 1, Math.max(0, Math.floor(v * most)))
-    const x = pixel(left, width), y = pixel(top, height)
-    this.rect.set([x, y, Math.max(1, Math.min(width, Math.ceil(right * width)) - x), Math.max(1, Math.min(height, Math.ceil(bottom * height)) - y)])
+    const x = Math.max(0, Math.floor(left * width)), y = Math.max(first, Math.floor(top * height))
+    return [x, y, Math.max(0, Math.min(width, Math.ceil(right * width)) - x), Math.max(0, Math.min(height, Math.ceil(bottom * height)) - y)]
   }
 
   /** Readies the cameras. A parked picture is an average of many `turn`s, each a fraction of a pixel aside from the others. */

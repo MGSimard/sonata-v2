@@ -9,6 +9,7 @@ struct Frame {
   counts: vec4f,   // unused, whether the music shows, unused, near plane
   jitter: vec4f,   // which of a parked picture's frames this is
   ahead: vec4f,    // the way the lens points, which is not the middle of the picture while the Overlay piano covers some of it
+  below: vec4f,    // the part of the screen their mirror image can cover
 }
 struct View { vp: mat4x4f, eye: vec4f }
 struct Music {

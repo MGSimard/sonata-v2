@@ -1,6 +1,7 @@
 import { HIGHEST_NOTE, LOWEST_NOTE } from "../engine/keymap"
 import { firstPersonView, orbitView } from "../graphics/camera"
 import type { FromWorker, ToWorker } from "../graphics/protocol"
+import { PerformanceMotion } from "../graphics/motion"
 import { AutoResolution } from "../graphics/resolution"
 import { openGpu } from "./gpu"
 import { openHorizon } from "./horizon"
@@ -36,6 +37,7 @@ async function run({ canvas, quality, camera: firstCamera, size: firstSize }: Ex
   let position = viewpoint()
   /** Presses whose key is still down. */
   const held = new Set<number>()
+  const motion = new PerformanceMotion()
 
   function moveCamera(elapsed: number) {
     if (!moving) return
@@ -104,7 +106,8 @@ async function run({ canvas, quality, camera: firstCamera, size: firstSize }: Ex
     }
     moveCamera(seconds)
     const visible = 1 - Math.min(covered / Math.max(1, size.height), 0.8)
-    if (view.draw((now - ORIGIN) / 1000, { ...position, visible, firstPerson: camera.firstPerson })) periodFrames++
+    const time = (now - ORIGIN) / 1000
+    if (view.draw(time, { ...position, visible, firstPerson: camera.firstPerson }, motion.amount(time))) periodFrames++
     cpuTimes.push(performance.now() - now)
   }
 
@@ -120,6 +123,7 @@ async function run({ canvas, quality, camera: firstCamera, size: firstSize }: Ex
       case "start": {
         const { id, note, velocity } = message, time = toSeconds(message.time)
         held.add(id)
+        motion.play(time)
         view.press(id, (note - LOWEST_NOTE) / (HIGHEST_NOTE - LOWEST_NOTE), time)
         presses.set([time, Infinity, velocity], (note - LOWEST_NOTE) * 3)
         return
@@ -128,6 +132,7 @@ async function run({ canvas, quality, camera: firstCamera, size: firstSize }: Ex
         const time = toSeconds(message.time)
         if (!held.delete(message.id)) return
         view.release(message.id, time)
+        if (!held.size) motion.release(time)
         if (message.lifted) presses[(message.note - LOWEST_NOTE) * 3 + 1] = time
         return
       }

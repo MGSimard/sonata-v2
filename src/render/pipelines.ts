@@ -67,10 +67,10 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout, tree:
   })
 
   const groups = {
-    solid: layout("storage", "storage", "picture", "picture", "picture", "picture"), storage: layout("storage"),
-    samples: layout("samples", "samples", "depths"), kept: layout("exact", "exact", "exact"), two: layout("exact", "exact"),
+    solid: layout("storage", "storage", "picture", "picture", "picture", "picture", "storage", "storage"), storage: layout("storage"),
+    samples: layout("samples", "samples", "depths"), kept: layout("exact", "exact", "exact", "exact", "depths"), two: layout("exact", "exact"),
     composeNear: layout("samples", "samples", "picture", "depths"),
-    composeKept: layout("exact", "exact", "picture", "picture", "picture", "exact", "exact"),
+    composeKept: layout("exact", "exact", "picture", "picture", "picture", "exact", "exact", "depths"),
     glow: layout("picture", "picture", "uniform"), finish: layout("exact", "picture", "picture", "picture"), one: layout("picture"),
   }
 
@@ -112,17 +112,20 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout, tree:
   const point = (module: GPUShaderModule, vertex: string, fragment: string, targets: GPUColorTargetState[]) => make(module, { group: groups.storage, vertex, fragment, targets, primitive: strip, depthStencil: behind })
 
   const near = code(RELIT, COMPOSE, COMPOSE_NEAR), kept = code(RELIT, COMPOSE, COMPOSE_KEPT), waterNear = code(RELIT, WATER, WATER_NEAR), waterKept = code(RELIT, WATER, WATER_KEPT)
-  const settle = code(SETTLE), glow = code(GLOW), finish = code(FINISH), onHdr = [{ format: HDR } as const], onGlow = [{ format: light }], onScreen = [{ format: screen }]
+  const prime = code(PRIME), settle = code(SETTLE), glow = code(GLOW), finish = code(FINISH), onHdr = [{ format: HDR } as const], onGlow = [{ format: light }], onScreen = [{ format: screen }]
   const finished = (SUNNY: number) => make(finish, { group: groups.finish, fragment: "finish", targets: onScreen, constants: { SUNNY } })
+
+  const primed = (fragment: string) => make(prime, { group: groups.two, fragment, targets: onHdr, depthStencil: filled, multisample })
+  const moved = (primitive: GPUPrimitiveState) => make(solid, { group: groups.solid, vertex: "solid", fragment: "plain", targets: onHdr, buffers: solidIn, primitive, depthStencil: nearest, multisample })
 
   const pipes = await all({
     cut: all({ moving: cut(true, back), still: cut(false, back), mirror: cut(false, mirroredBack) }),
     moving: all({ silent: shade("silent", true, back), lit: shade("lit", true, back) }),
     still: shade("lit", false, back),
     mirror: all({ silent: shade("silent", false, mirroredBack), lit: shade("lit", false, mirroredBack) }),
-    /** The parts a note moves, over a kept picture of the rest. */
-    live: make(solid, { group: groups.solid, vertex: "solid", fragment: "plain", targets: onHdr, buffers: solidIn, primitive: back, depthStencil: nearest, multisample }),
-    prime: make(code(PRIME), { group: groups.two, fragment: "prime", targets: onHdr, depthStencil: filled, multisample }),
+    /** What the notes move, over a kept picture of the rest, and the same for the water. */
+    live: all({ prime: primed("prime"), solid: moved(back) }),
+    liveBelow: all({ prime: primed("primeBelow"), solid: moved(mirroredBack) }),
     settle: make(settle, { group: groups.samples, fragment: "settle", targets: [averaged(HDR), averaged(FACTS)] }),
     settleSolid: make(settle, { group: groups.samples, fragment: "settleSolid", targets: [averaged(HDR)] }),
     depth: make(settle, { group: groups.samples, fragment: "depth", targets: [{ format: "r32float" }] }),

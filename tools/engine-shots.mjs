@@ -3,10 +3,16 @@ import { chromium } from "playwright-core"
 const [folder, which = "engine", port = 5311] = process.argv.slice(2)
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] })
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } }), said = new Set()
-page.on("console", message => { if (["error", "warning"].includes(message.type())) said.add(message.text().slice(0, 1500)) })
+let stop
+const stopped = new Promise((_, reject) => { stop = reject })
+stopped.catch(() => {})
+page.on("console", message => {
+  if (["error", "warning"].includes(message.type())) said.add(message.text().slice(0, 1500))
+  if (message.text().includes("3D view stopped")) stop(new Error("The 3D view stopped"))
+})
 page.on("pageerror", error => said.add("page: " + error.message))
 const shot = async name => { await page.waitForTimeout(900); await page.screenshot({ path: `${folder}/${name}-${which}.png` }) }
-try {
+async function pictures() {
   await page.goto(`http://localhost:${port}/${which === "engine" ? "?engine" : ""}`)
   const play = page.getByRole("button", { name: /play|start|begin/i }).first()
   await play.waitFor({ timeout: 60000 })
@@ -23,6 +29,7 @@ try {
   for (const key of ["t", "u", "o"]) await page.keyboard.up(key)
   for (let i = 0; i < 8; i++) { await page.mouse.move(960, 300); await page.mouse.wheel(0, -240) }
   await shot("seated")
-} catch (error) { console.log("STOPPED", error.message.slice(0, 600)); await page.screenshot({ path: `${folder}/stopped-${which}.png` }) }
+}
+try { await Promise.race([pictures(), stopped]) } catch (error) { console.log("STOPPED", error.message.slice(0, 600)); await page.screenshot({ path: `${folder}/stopped-${which}.png` }) }
 console.log(which, said.size ? [...said].join("\n---\n") : "no errors")
 await browser.close()

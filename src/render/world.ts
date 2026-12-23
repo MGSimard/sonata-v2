@@ -10,7 +10,7 @@ const MOST = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535, 5125: 1, 5126: 1 
 type Matrix = ArrayLike<number>
 /** Red, green, blue, roughness, metal. */
 type Finish = [number, number, number, number, number]
-interface Node { name: string; mesh?: number; children?: number[]; matrix?: number[]; rotation?: number[]; scale?: number[]; translation?: number[]; extras?: { parts: string[]; palette: Finish[] } }
+interface Node { name?: string; mesh?: number; children?: number[]; matrix?: number[]; rotation?: number[]; scale?: number[]; translation?: number[]; extras?: { parts: string[]; palette: Finish[] } }
 interface Piece { attributes: Record<string, number>; indices: number; material: number }
 interface Material { pbrMetallicRoughness: { baseColorFactor?: number[]; roughnessFactor?: number; metallicFactor?: number }; normalTexture?: { extensions: { KHR_texture_transform: { offset: number[]; scale: number[] } } } }
 interface Gltf {
@@ -81,6 +81,7 @@ class Mesh {
   palette: Finish[] = []
   #count = 0
 
+  get vertices() { return this.#count }
   get indices() { return this.index.reduce((sum, part) => sum + part.length, 0) }
 
   /** Adds triangles that stand in the world, turned into the grand's space. */
@@ -149,16 +150,24 @@ function addBench(mesh: Mesh, file: File) {
     }
     for (const child of children) walk(child, matrix)
   }
-  for (const root of json.scenes[0]!.nodes) walk(root, poses[json.nodes[root]!.name] ?? still)
+  for (const root of json.scenes[0]!.nodes) walk(root, poses[json.nodes[root]!.name ?? ""] ?? still)
 }
 
-/** The Pianist in the pose he was exported in. There every joint undoes the packing the same way, so one matrix serves all. */
+/** The Pianist in the pose of the export. There every joint undoes the packing the same way, so one matrix serves all. */
 function addPianist(mesh: Mesh, file: File) {
   const { json, read, view } = file, skin = json.skins[0]!, parent = new Map<number, number>()
   json.nodes.forEach((node, i) => node.children?.forEach(child => parent.set(child, i)))
   const world = (i: number): Matrix => parent.has(i) ? times(world(parent.get(i)!), local(json.nodes[i]!)) : local(json.nodes[i]!)
   const seated = times(world(skin.joints[0]!), read(skin.inverseBindMatrices).subarray(0, 16))
-  for (const { attributes: { POSITION, NORMAL, TEXCOORD_0 }, indices, material: which } of json.meshes[0]!.primitives) {
+  const { primitives } = json.meshes[0]!, held = new Uint8Array(8 + primitives.reduce((sum, { attributes }) => sum + json.accessors[attributes.POSITION!]!.count, 0) * 8)
+  let at = 8
+  new Uint32Array(held.buffer, 0, 1)[0] = mesh.vertices
+  for (const { attributes: { POSITION, NORMAL, TEXCOORD_0, JOINTS_0, WEIGHTS_0 }, indices, material: which } of primitives) {
+    const joints = read(JOINTS_0!), weights = read(WEIGHTS_0!)
+    for (let i = 0; i < joints.length; i += 4, at += 8) for (let k = 0; k < 4; k++) {
+      held[at + k] = joints[i + k]!
+      held[at + 4 + k] = Math.round(weights[i + k]! * 255)
+    }
     const material = json.materials[which]!
     let uv: ArrayLike<number> | undefined
     if (TEXCOORD_0 !== undefined) {
@@ -167,10 +176,13 @@ function addPianist(mesh: Mesh, file: File) {
     }
     mesh.add(read(POSITION!), read(NORMAL!), read(indices), seated, finishOf(material), FIGURE, uv)
   }
-  return Promise.all(json.textures.map(texture => {
-    const { bufferView, mimeType } = json.images[texture.extensions.EXT_texture_webp.source]!
-    return createImageBitmap(new Blob([view(bufferView) as BlobPart], { type: mimeType }), { colorSpaceConversion: "none", premultiplyAlpha: "none" })
-  }))
+  return {
+    skeleton: { nodes: json.nodes, joints: skin.joints, root: json.scenes[0]!.nodes[0]! }, held,
+    pictures: Promise.all(json.textures.map(texture => {
+      const { bufferView, mimeType } = json.images[texture.extensions.EXT_texture_webp.source]!
+      return createImageBitmap(new Blob([view(bufferView) as BlobPart], { type: mimeType }), { colorSpaceConversion: "none", premultiplyAlpha: "none" })
+    })),
+  }
 }
 
 function pixelsOf(image: ImageBitmap) {
@@ -189,16 +201,18 @@ export async function loadWorld() {
   const [grand, bench, pianist, pinBank, plateRelief] = await Promise.all([open("/piano/grand.glb"), open("/piano/bench.glb"), open("/pianist/pianist.glb"), plate("pin-bank"), plate("plate-relief")])
   const mesh = new Mesh(), { parts, moving } = addGrand(mesh, grand)
   addBench(mesh, bench)
-  const pianistFrom = mesh.indices, pictures = await addPianist(mesh, pianist), movingFrom = mesh.indices
+  const pianistFrom = mesh.indices, { skeleton, held, pictures } = addPianist(mesh, pianist), movingFrom = mesh.indices
   mesh.index.push(moving)
 
   // The carving's slopes, the distance to the gold, and where the gold is worn off, in one picture.
-  const [carving, gold] = pictures.map(pixelsOf) as [Uint8ClampedArray, Uint8ClampedArray], width = pictures[1]!.width
+  const glaze = await pictures, [carving, gold] = glaze.map(pixelsOf) as [Uint8ClampedArray, Uint8ClampedArray], width = glaze[1]!.width
   const porcelain = new Uint8Array(width * width * 4)
   for (let i = 0; i < porcelain.length; i += 4) porcelain.set([carving[i]!, carving[porcelain.length + i]!, gold[i]!, gold[i + 1]!], i)
 
   return {
-    parts, porcelain: { data: porcelain, width }, pinBank, plateRelief, pianistFrom, movingFrom,
+    parts, porcelain: { data: porcelain, width }, pinBank, plateRelief, pianistFrom, movingFrom, skeleton,
+    /** The Pianist's first vertex, then for each vertex which four joints carry it and how much. */
+    held,
     palette: Float32Array.from(mesh.palette.flatMap(([r, g, b, rough, metal]) => [r, g, b, rough, metal, 0, 0, 0])),
     position: joined(Float32Array, mesh.position), normal: joined(Int16Array, mesh.normal),
     ids: joined(Uint16Array, mesh.ids), tag: joined(Float32Array, mesh.tag), index: joined(Uint32Array, mesh.index),

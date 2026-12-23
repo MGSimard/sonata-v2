@@ -5,6 +5,7 @@
 @group(1) @binding(4) var treeFacts: texture_2d<f32>;
 @group(1) @binding(5) var treeDepth: texture_2d<f32>;
 @group(1) @binding(6) var live: texture_2d<f32>;
+@group(1) @binding(7) var liveDepth: texture_depth_multisampled_2d;
 /** The kept tree, swayed by bending the picture of it. */
 fn bent(uv: vec2f, ray: vec3f) -> vec2f {
   let far = dot(TREE + vec3f(0., 6., 0.) - frame.eye.xyz, frame.ahead.xyz); let p = frame.eye.xyz + ray * far; let t = frame.eye.w;
@@ -16,7 +17,7 @@ fn bent(uv: vec2f, ray: vec3f) -> vec2f {
 @fragment fn kept(i: Screen) -> Composed {
   let pixel = vec2i(i.at.xy); let ray = rayAt(i.uv);
   var front = textureLoad(still, pixel, 0); var depth = textureLoad(stillDepth, pixel, 0).r; let corner = i.at.xy - frame.rect.xy;
-  if (all(corner >= vec2f(0.)) && all(corner < frame.rect.zw)) { front = textureLoad(live, vec2i(corner), 0); }
+  if (all(corner >= vec2f(0.)) && all(corner < frame.rect.zw)) { front = textureLoad(live, vec2i(corner), 0); depth = textureLoad(liveDepth, vec2i(corner), 0); }
   front = vec4f(shownAs(front), front.a); var object = front.a * .2;
   let from_ = bent(i.uv, ray); var crown = textureSampleLevel(tree, edge, from_, 0.);
   if (crown.a > .003) {
