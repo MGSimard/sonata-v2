@@ -21,7 +21,7 @@ export const tailShift=z=>-rake*(z-1000*datum); // mm on the keystick drawing
 export const liftPivot=.7474259012314066;
 export const shiftPivot=.155;
 export const blade=[.646,.741];
-const contact=.717543798423; // (.715,.699) rotated by trayRest
+export const contact=.717543798423; // (.715,.699) rotated by trayRest
 export const pitman=[bankX(contact,.088),.697990148843];
 export const socketZ=bankZ(contact,.088);
 export const crankZ=bankZ(blade[0]+.009*Math.cos(Math.PI/6),-.351);

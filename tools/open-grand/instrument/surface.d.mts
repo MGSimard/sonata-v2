@@ -1,1 +1,1 @@
-export function surfaceGrain(): import("three").DataTexture
+export function surfaceGrain(): { data: Uint8Array<ArrayBuffer>; width: number }

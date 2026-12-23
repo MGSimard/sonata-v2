@@ -23,13 +23,14 @@ export class Instrument {
   readonly #index: GPUBuffer
   readonly #group: GPUBindGroup
   readonly #ends: [pianist: number, action: number, end: number]
-  #posed = -1
+  /** Whether the graphics card has the poses as they are. */
+  #posed = false
 
   constructor(gpu: Gpu, world: World, layout: GPUBindGroupLayout, presses: Float32Array) {
     const { buffer, bind, pixels, image } = gpu, { position, normal, ids, tag, index, palette, porcelain, pinBank, plateRelief, pianistFrom, movingFrom, held } = world
     this.#gpu = gpu
     this.#mechanism = mechanism(world.parts, presses)
-    const pose = this.#mechanism.pose.image.data as Float32Array<ArrayBuffer>
+    const { pose } = this.#mechanism
     this.#poses = buffer(pose, STORAGE)
     this.#sent = pose.slice()
     this.#play = seatPianist(world.skeleton, presses)
@@ -49,21 +50,21 @@ export class Instrument {
     this.#ends = [pianistFrom / 3, movingFrom / 3, index.length / 3]
     this.#corners = [position, normal, ids, tag].map(data => buffer(data, VERTEX))
     this.#index = buffer(sorted, INDEX)
-    const grain = surfaceGrain().image as { data: Uint8Array; width: number }
+    const grain = surfaceGrain()
     this.#group = bind(layout, { buffer: this.#poses }, { buffer: buffer(palette, STORAGE) }, pixels(porcelain.data, porcelain.width), pixels(grain.data, grain.width),
       image(pinBank), image(plateRelief), { buffer: this.#joints }, { buffer: buffer(held, STORAGE) })
   }
 
   /** Moves the keys and hammers. Returns whether any of them turned since the last `send`. */
   update(time: number) {
-    this.#mechanism.update(time)
-    return this.#posed !== this.#mechanism.pose.version
+    if (this.#mechanism.update(time)) this.#posed = false
+    return !this.#posed
   }
 
   /** Sends the poses that changed since the last time, in runs of parts. */
   send() {
-    if (this.#posed === this.#mechanism.pose.version) return
-    const pose = this.#mechanism.pose.image.data as Float32Array<ArrayBuffer>, sent = this.#sent, parts = pose.length / 16
+    if (this.#posed) return
+    const { pose } = this.#mechanism, sent = this.#sent, parts = pose.length / 16
     let from = -1
     for (let part = 0; part <= parts; part++) {
       let changed = false
@@ -71,7 +72,7 @@ export class Instrument {
       if (changed) { if (from < 0) from = part }
       else if (from >= 0) { this.#gpu.queue.writeBuffer(this.#poses, from * 64, pose, from * 16, (part - from) * 16); from = -1 }
     }
-    this.#posed = this.#mechanism.pose.version
+    this.#posed = true
   }
 
   /** Moves the Pianist. `lively` is how much the body sways, from 0 to 1. */

@@ -3,10 +3,10 @@ import {
   CubeCamera, CubeTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, Scene,
   WebGLCubeRenderTarget, WebGLRenderer,
 } from "three"
-import { cherryTree } from "../src/graphics/cherry-tree"
-import { loadFaces } from "../src/graphics/horizon"
-import { PLACE } from "../src/graphics/reflection"
-import { buildScene } from "../src/graphics/scene"
+import { cherryTree } from "./old-renderer/cherry-tree"
+import { loadFaces } from "./old-renderer/horizon"
+import { PLACE } from "./old-renderer/reflection"
+import { buildScene } from "./old-renderer/scene"
 
 const SIZE = 512
 /** Photographed this many times larger, then averaged down. */

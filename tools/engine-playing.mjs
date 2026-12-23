@@ -1,6 +1,6 @@
-// Pictures of the Pianist playing, in today's app or in the new engine: node tools/engine-playing.mjs <folder> [engine|today] [close] [port], with SCENE=winter for another Scene
+// Pictures of the Pianist playing, in any version that runs on a port: node tools/engine-playing.mjs <folder> [name] [close] [port], with SCENE=winter for another Scene
 import { chromium } from "playwright-core"
-const [folder, which = "engine", from = "", port = 5311] = process.argv.slice(2), close = from === "close"
+const [folder, which = "new", from = "", port = 5311] = process.argv.slice(2), close = from === "close"
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] })
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }), said = new Set()
 const scene = process.env.SCENE ?? "horizon"
@@ -22,7 +22,7 @@ const drag = async (dx, dy, during) => {
   await page.mouse.up()
 }
 async function pictures() {
-  await page.goto(`http://localhost:${port}/${which === "engine" ? "?engine" : ""}`)
+  await page.goto(`http://localhost:${port}/`)
   await page.getByRole("button", { name: /play|start|begin/i }).first().click({ timeout: 30000 })
   await page.waitForFunction(() => document.querySelector("canvas"), null, { timeout: 15000 })
   await page.waitForTimeout(1500)

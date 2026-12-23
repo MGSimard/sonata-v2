@@ -1,7 +1,7 @@
 import type { Moment } from "../audio/ambience"
 import { MUSIC } from "../graphics/music"
 import type { Quality } from "../graphics/protocol"
-import { noise } from "../graphics/scene"
+import { noise } from "../graphics/noise"
 import { depthOf, Film, fresh, onto } from "./film"
 import { Glow, type Tints } from "./glow"
 import { COPY_DST, DEPTH, HDR, STORAGE, UNIFORM, type Gpu } from "./gpu"

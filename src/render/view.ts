@@ -1,5 +1,5 @@
 import type { Moment } from "../audio/ambience"
-import type { Point } from "../graphics/view"
+import type { Point } from "../graphics/space"
 import type { FrameTimer } from "./gpu"
 
 /** From the Pianist's own eyes, in first person, there is no Pianist to see. */

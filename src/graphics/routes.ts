@@ -1,9 +1,9 @@
-import { CatmullRomCurve3, DataTexture, FloatType, NearestFilter, RGBAFormat, Vector3 } from "three"
 import { jitter, mix } from "./palette"
+import { Vector3 } from "./space"
 import { at } from "./stage"
 
 // Everything the music sets loose follows a route through the air. The graphics card reads the
-// routes from a texture, and the conductor follows the same ones to light what they pass.
+// routes from a buffer, and the conductor follows the same ones to light what they pass.
 
 const POINTS = 128
 const UP = new Vector3(0, 1, 0)
@@ -30,52 +30,71 @@ export class Route {
   }
 }
 
+type Curve = (t: number) => Vector3
+
+/** A smooth curve through every one of these points, from 0 to 1. It bends where the points are close, and never loops back on itself. */
+function smoothCurve(points: Vector3[]): Curve {
+  const last = points.length - 1, beyond = (a: Vector3, b: Vector3) => a.clone().sub(b).add(a)
+  const all = [beyond(points[0]!, points[1]!), ...points, beyond(points[last]!, points[last - 1]!)]
+  return t => {
+    const i = Math.min(last - 1, Math.floor(t * last)), w = t * last - i
+    const [a, b, c, d] = all.slice(i, i + 4) as [Vector3, Vector3, Vector3, Vector3]
+    const q = b.distanceTo(c) ** .5 || 1, p = a.distanceTo(b) ** .5 || q, r = c.distanceTo(d) ** .5 || q
+    const along = (k: "x" | "y" | "z") => {
+      const from = ((b[k] - a[k]) / p - (c[k] - a[k]) / (p + q) + (c[k] - b[k]) / q) * q, to = ((c[k] - b[k]) / q - (d[k] - b[k]) / (q + r) + (d[k] - c[k]) / r) * q
+      return b[k] + w * (from + w * (3 * (c[k] - b[k]) - 2 * from - to + w * (2 * (b[k] - c[k]) + from + to)))
+    }
+    return new Vector3(along("x"), along("y"), along("z"))
+  }
+}
+
+/** Points at equal distances along a curve, and its length. */
+function evenly(curve: Curve, count: number, steps: number) {
+  const lengths = [0]
+  let before = curve(0)
+  for (let i = 1; i <= steps; i++) {
+    const p = curve(i / steps)
+    lengths.push(lengths[i - 1]! + p.distanceTo(before))
+    before = p
+  }
+  const length = lengths[steps]!
+  let k = 0
+  const points = Array.from({ length: count }, (_, i) => {
+    const wanted = length * i / (count - 1)
+    while (k < steps - 1 && lengths[k + 1]! < wanted) k++
+    return curve(Math.min(1, (k + (wanted - lengths[k]!) / (lengths[k + 1]! - lengths[k]!)) / steps))
+  })
+  return { points, length }
+}
+
+/** Numbers per route: every point with a fourth number to spare, then the up direction at each. */
+export const ROW = POINTS * 8
+
 export class Routes {
-  #data: Float32Array
-  readonly texture: DataTexture
+  readonly data: Float32Array<ArrayBuffer>
+  /** The rows that were written since somebody emptied this list. */
+  readonly written: number[] = []
 
   constructor(rows: number) {
-    this.#data = new Float32Array(POINTS * rows * 2 * 4)
-    this.texture = new DataTexture(this.#data, POINTS, rows * 2, RGBAFormat, FloatType)
-    this.texture.minFilter = this.texture.magFilter = NearestFilter
-    this.texture.needsUpdate = true
+    this.data = new Float32Array(rows * ROW)
   }
 
   /** `upright` keeps the up direction near the world's, for things with a back and a belly. */
   write(row: number, through: Vector3[], upright = 0): Route {
-    const curve = new CatmullRomCurve3(through, false, "centripetal")
-    curve.arcLengthDivisions = through.length * 40
-    const points = curve.getSpacedPoints(POINTS - 1)
-    const start = row * 2 * POINTS * 4
-    let normal = upright ? UP.clone() : new Vector3(.2, 1, .1)
+    const { points, length } = evenly(smoothCurve(through), POINTS, through.length * 40), start = row * ROW
+    const normal = upright ? UP.clone() : new Vector3(.2, 1, .1)
     for (let i = 0; i < POINTS; i++) {
       const p = points[i]!
       const way = points[Math.min(POINTS - 1, i + 1)]!.clone().sub(points[Math.max(0, i - 1)]!).normalize()
       if (upright) normal.addScaledVector(UP, upright * (1 - Math.abs(way.y)))
-      normal = normal.addScaledVector(way, -normal.dot(way)).normalize()
-      this.#data.set([p.x, p.y, p.z, 1], start + i * 4)
-      this.#data.set([normal.x, normal.y, normal.z, 0], start + (POINTS + i) * 4)
+      normal.addScaledVector(way, -normal.dot(way)).normalize()
+      this.data.set([p.x, p.y, p.z, 1], start + i * 4)
+      this.data.set([normal.x, normal.y, normal.z, 0], start + (POINTS + i) * 4)
     }
-    // Three uploads one row of the texture per range.
-    this.texture.addUpdateRange(start, POINTS * 4)
-    this.texture.addUpdateRange(start + POINTS * 4, POINTS * 4)
-    this.texture.needsUpdate = true
-    return new Route(points, curve.getLength())
+    this.written.push(row)
+    return new Route(points, length)
   }
 }
-
-export const ROUTE = `
-uniform highp sampler2D uRoutes;
-vec3 stop(int i, int row) { return texelFetch(uRoutes, ivec2(clamp(i, 0, ${POINTS - 1}), row), 0).xyz; }
-// Place, direction of travel and up, at a distance along a route.
-void route(float row, float distance, float total, out vec3 p, out vec3 way, out vec3 up) {
-  int r = int(row + .5) * 2; float x = clamp(distance / total, 0., 1.) * ${(POINTS - 1).toFixed(1)}; int i = min(int(x), ${POINTS - 2}); float w = x - float(i);
-  vec3 a = stop(i - 1, r), b = stop(i, r), c = stop(i + 1, r), d = stop(i + 2, r);
-  p = .5 * (2. * b + w * (c - a + w * (2. * a - 5. * b + 4. * c - d + w * (3. * b - a - 3. * c + d))));
-  way = normalize(c - a + w * (2. * (2. * a - 5. * b + 4. * c - d) + w * 3. * (3. * b - a - 3. * c + d)));
-  p += way * (distance - clamp(distance, 0., total));
-  up = mix(stop(i, r + 1), stop(i + 1, r + 1), w); up = normalize(up - way * dot(up, way));
-}`
 
 type Stop = readonly [right: number, up: number, away: number]
 

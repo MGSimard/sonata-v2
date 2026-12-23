@@ -1,5 +1,5 @@
-import { Vector3 } from "three"
 import type { Quality } from "./protocol"
+import { Vector3 } from "./space"
 
 // The sakura of the reference painting, grown from outlines traced off it.
 // Traced numbers are pixels of the painting, which is 2000 wide.
@@ -228,7 +228,7 @@ export function growSakura(quality: Quality): SakuraShape {
       points.push(p)
       if (depth && (i === 2 || i === 3)) {
         const turn = (i === 2 ? .5 : -.5) * (random() > .5 ? 1 : -1)
-        root(p.clone(), heading + turn, length * .55, radius * (1 - t) * .8, depth - 1, points.at(-2)!.clone().setY(p.y - .04))
+        root(p.clone(), heading + turn, length * .55, radius * (1 - t) * .8, depth - 1, new Vector3(points.at(-2)!.x, p.y - .04, points.at(-2)!.z))
       }
     }
     if (inside) points.unshift(inside)

@@ -1,4 +1,3 @@
-import { Group, Vector3 } from "three"
 import type { Moment } from "../audio/ambience"
 import { MAX_LAMPS, MAX_RINGS, MUSIC, SAPS } from "./music"
 import { GOLD, ICE, IRIS, PEARL, ROSE, between, blend, clamp01, jitter, linear, mix, smooth, type Tint } from "./palette"
@@ -6,8 +5,8 @@ import { fuseRoute, koiRoute, noteRoute, ribbonRoute, Routes, strings, whaleRout
 import { RIBBONS, Silk, THREADS, type Cloth } from "./silk"
 import { GLOW, Sparks, STAR } from "./sparks"
 import { girth, SHOAL, Spirits, type Spirit } from "./spirits"
+import { Vector3 } from "./space"
 import { SAKURA, at, crown, inTree } from "./stage"
-import type { Surroundings } from "./translucent"
 
 // Decides what the music sets loose. A note is a thread of silk. A run weaves a ribbon. When the
 // music has gone on long enough, a ribbon dives into the roots: the tree ignites, night bursts
@@ -72,14 +71,12 @@ const crownPoint = () => {
 }
 
 export class Conductor {
-  readonly group = new Group()
+  readonly routes = new Routes(WHALE_ROW + 1)
+  readonly silk = new Silk()
+  readonly sparks = new Sparks()
+  readonly spirits = new Spirits()
   /** Told when something happens that can be heard. */
   onMoment: (moment: Moment) => void = () => {}
-  #routes = new Routes(WHALE_ROW + 1)
-  #silk: Silk
-  #sparks: Sparks
-  #spirits: Spirits
-
   #notes: Note[] = []
   #held = new Map<number, Note>()
   #lamps: Lamp[] = []
@@ -101,13 +98,6 @@ export class Conductor {
   #last = 0
   #spill = 0
 
-  constructor(around: Surroundings) {
-    this.#silk = new Silk(this.#routes, around)
-    this.#sparks = new Sparks(around)
-    this.#spirits = new Spirits(this.#routes, around)
-    this.group.add(this.#silk.group, this.#spirits.group, this.#sparks.mesh)
-  }
-
   // ----- What the player does ------------------------------------------------
 
   press(id: number, place: number, time: number) {
@@ -119,7 +109,7 @@ export class Conductor {
       this.#forget(oldest)
       row = oldest.row
     }
-    const route = this.#routes.write(row, noteRoute(place)), [from, to] = colours(place)
+    const route = this.routes.write(row, noteRoute(place)), [from, to] = colours(place)
     const note: Note = {
       row, route, total: route.length, place, press: time, release: Infinity, from, to, head: 0, tail: 0,
       width: 0, alpha: 1, seed: Math.random(), burnt: 0, dusted: 0, lamped: 0, cinders: 0,
@@ -133,11 +123,11 @@ export class Conductor {
     const p = strings(place)
     if (together === CHORD.notes && time - this.#chordAt > .3) {
       this.#chordAt = time
-      for (let i = 0; i < 4; i++) this.#sparks.curl(strings(.5), new Vector3(jitter(.7), 1, jitter(.7)), 1.7, 46, blend(from, PEARL, .3), { petals: .12 })
+      for (let i = 0; i < 4; i++) this.sparks.curl(strings(.5), new Vector3(jitter(.7), 1, jitter(.7)), 1.7, 46, blend(from, PEARL, .3), { petals: .12 })
     }
-    this.#sparks.flash(p, .85, from, .6, .75 * crowd, GLOW)
-    this.#sparks.flash(p, .55, blend(from, PEARL, .5), .5, mix(.4, 1, crowd))
-    for (let i = 0; i < 3; i++) this.#sparks.curl(p, new Vector3(jitter(.5), 1, jitter(.5)), .9, Math.round(34 * crowd) + 8, from, { petals: 0, size: .8, life: 1.6 })
+    this.sparks.flash(p, .85, from, .6, .75 * crowd, GLOW)
+    this.sparks.flash(p, .55, blend(from, PEARL, .5), .5, mix(.4, 1, crowd))
+    for (let i = 0; i < 3; i++) this.sparks.curl(p, new Vector3(jitter(.5), 1, jitter(.5)), .9, Math.round(34 * crowd) + 8, from, { petals: 0, size: .8, life: 1.6 })
 
     if (time - this.#lastNote < 2) this.#passage += time - this.#lastNote
     this.#lastNote = time
@@ -159,19 +149,20 @@ export class Conductor {
 
   // ----- Every frame ----------------------------------------------------------
 
+  /** Moves everything on. Returns the runs of sparks it wrote. */
   update(time: number) {
     const step = Math.min(.1, time - this.#last)
     this.#last = time
     if (time - this.#lastNote > NIGHT.silence) this.#passage = Math.max(0, this.#passage - step * 3)
-    this.#sparks.begin(time)
+    this.sparks.begin(time)
     for (const note of [...this.#notes]) this.#moveNote(note, time, step)
     for (const ribbon of [...this.#ribbons]) this.#moveRibbon(ribbon, time, step)
     this.#awakening(time, step)
     for (const being of [...this.#beings]) this.#moveBeing(being, time, step)
-    this.#silk.draw(this.#notes, this.#ribbons)
-    this.#spirits.draw(this.#beings.filter(being => !being.whale), this.#beings.filter(being => being.whale))
-    this.#sparks.end()
+    this.silk.draw(this.#notes, this.#ribbons)
+    this.spirits.draw(this.#beings.filter(being => !being.whale), this.#beings.filter(being => being.whale))
     this.#light(time)
+    return this.sparks.end()
   }
 
   #forget(note: Note) {
@@ -191,7 +182,7 @@ export class Conductor {
     const span = note.head - note.tail, burning = 1.5 + Math.min(2.4, span * .2)
     note.burnt = 1.22 * clamp01((since - .25) / burning) ** 1.15
 
-    const p = new Vector3(), way = new Vector3(), sparks = this.#sparks
+    const p = new Vector3(), way = new Vector3(), sparks = this.sparks
     const alive = smooth(1.22, .95, note.burnt)
     note.route.at(note.head, p)
     sparks.ride(p, .5, note.to, .8 * note.alpha * alive, GLOW)
@@ -241,7 +232,7 @@ export class Conductor {
   #weave(time: number, fuse: boolean) {
     if (this.#ribbons.length >= RIBBONS) this.#ribbons.shift()
     const row = this.#ribbons.some(ribbon => ribbon.row === RIBBON_ROW) ? RIBBON_ROW + 1 : RIBBON_ROW
-    const route = this.#routes.write(row, fuse ? fuseRoute() : ribbonRoute())
+    const route = this.routes.write(row, fuse ? fuseRoute() : ribbonRoute())
     this.#ribbonAt = time
     if (fuse) this.onMoment({ kind: "fuse" })
     this.#ribbons.push({
@@ -249,12 +240,12 @@ export class Conductor {
       seed: Math.random(), burnt: 0, dusted: 0, lamped: 0, landed: false,
     })
     this.#ring(0, -.6, time, 1, [1, .72, .70], 3)
-    this.#sparks.flash(strings(.5), 1.3, GOLD, 1.1, 1, GLOW)
-    this.#sparks.flash(strings(.5), .9, PEARL, .9)
+    this.sparks.flash(strings(.5), 1.3, GOLD, 1.1, 1, GLOW)
+    this.sparks.flash(strings(.5), .9, PEARL, .9)
   }
 
   #moveRibbon(ribbon: Ribbon, time: number, step: number) {
-    const age = time - ribbon.start, L = ribbon.total, sparks = this.#sparks, p = new Vector3()
+    const age = time - ribbon.start, L = ribbon.total, sparks = this.sparks, p = new Vector3()
     // The fuse gathers speed; the other slows as it reaches the open sky.
     const reach = ribbon.fuse
       ? (t: number) => L * clamp01(t / FUSE) ** 1.45
@@ -315,7 +306,7 @@ export class Conductor {
     this.#dawn = undefined
     this.#released = 0
     this.#passage = 0
-    const foot = at(5, .3, 4.2), sparks = this.#sparks
+    const foot = at(5, .3, 4.2), sparks = this.sparks
     sparks.flash(foot, 5, [1, .70, .44], 1.5, 1, GLOW)
     sparks.flash(foot, 3.4, [1, .90, .78], 1.2)
     for (let i = 0; i < 3; i++) this.#ring(ROOT.x, ROOT.z, time + i * .35, 1.7 - i * .35, [1, .66, .50], 7 - i)
@@ -334,7 +325,7 @@ export class Conductor {
 
   #awakening(time: number, step: number) {
     if (this.#woke === undefined) return
-    const t = time - this.#woke, sparks = this.#sparks
+    const t = time - this.#woke, sparks = this.sparks
     const playing = time - this.#lastNote < NIGHT.silence
     if (this.#dawn === undefined && t > NIGHT.least && (!playing || t > NIGHT.most)) {
       this.#dawn = time
@@ -396,7 +387,7 @@ export class Conductor {
     let row = KOI_ROW
     while (taken.has(row)) row++
     if (row >= WHALE_ROW) return
-    const route = this.#routes.write(row, koiRoute(kind), .12)
+    const route = this.routes.write(row, koiRoute(kind), .12)
     const coats: [Tint, Tint][] = [[PEARL, [1, .44, .38]], [[.82, .89, 1], [.44, .50, 1]], [PEARL, GOLD], [PEARL, ROSE], [[.82, .92, 1], [.36, .86, .95]]]
     const [from, to] = coats[Math.floor(Math.random() * coats.length)]!
     this.#beings.push({
@@ -408,7 +399,7 @@ export class Conductor {
 
   #whale(time: number) {
     if (this.#beings.some(being => being.whale)) return
-    const route = this.#routes.write(WHALE_ROW, whaleRoute(), .06)
+    const route = this.routes.write(WHALE_ROW, whaleRoute(), .06)
     this.#beings.push({
       row: WHALE_ROW, route, total: route.length, whale: true, start: time, speed: 3.5, nose: 14, length: 15.5, from: IRIS, to: [.62, .72, 1],
       seed: .31, burnt: 0, alpha: 1, roll: .42, stroke: 0, burnAt: 48, surfaced: false, left: false, lamped: 0,
@@ -416,7 +407,7 @@ export class Conductor {
   }
 
   #moveBeing(being: Being, time: number, step: number) {
-    const { whale, length: L, route } = being, sparks = this.#sparks, p = new Vector3()
+    const { whale, length: L, route } = being, sparks = this.sparks, p = new Vector3()
     const age = time - being.start
     // A leap out of the water, then an easier pace.
     const speed = being.speed * (whale ? 1 + .55 * smooth(4.5, 1, age) : 1 + 1.1 * smooth(2.4, .3, age))

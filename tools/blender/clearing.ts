@@ -1,5 +1,5 @@
 import type { Texture } from "three"
-import type { Stand } from "../../src/graphics/spruces"
+import type { Stand } from "../old-renderer/spruces"
 import { forest } from "./distance"
 
 export function placedForest(sky: Texture, trees: Stand[]) {

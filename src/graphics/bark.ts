@@ -1,5 +1,3 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from "three"
-
 const SIZE = 512
 
 /**
@@ -59,14 +57,7 @@ export function barkTexture() {
     pixels[i * 4 + 2] = height[i]! * 255
     pixels[i * 4 + 3] = open[i]! * 255
   }
-  const texture = new DataTexture(pixels, SIZE, SIZE)
-  texture.wrapS = texture.wrapT = RepeatWrapping
-  texture.magFilter = LinearFilter
-  texture.minFilter = LinearMipmapLinearFilter
-  texture.generateMipmaps = true
-  texture.anisotropy = 8
-  texture.needsUpdate = true
-  return texture
+  return { data: pixels, width: SIZE }
 }
 
 /** Steps of colour per unit of slope. The shader divides it out again. */

@@ -1,11 +1,12 @@
-import { DataTexture, FloatType, Matrix4, RGBAFormat, MathUtils } from "three"
-import { createStackCompanion } from "../../tools/open-grand/action/scene.mjs"
+import { companion } from "../../tools/open-grand/action/companion.mjs"
 import { stateAt, strike } from "../../tools/open-grand/action/action.mjs"
 import { keyMotion, balanceHeight, register, keyLevel, naturalTop, sharpStep } from "../../tools/open-grand/instrument/register.mjs"
-import { sustainStroke, trapMotion } from "../../tools/open-grand/instrument/piano/trap-motion.mjs"
-
-export { trapMotion }
+import { sustainStroke } from "../../tools/open-grand/instrument/piano/trap-motion.mjs"
+import { trapwork, underlever } from "../../tools/open-grand/instrument/piano/trapwork.mjs"
 import { legCut } from "../../tools/open-grand/instrument/stance.mjs"
+import { smooth } from "./palette.ts"
+import { Matrix4 } from "./space.ts"
+
 export { legCut }
 
 // Where the keys are for a hand, in the Scene's metres. `middles` and `tops` run from A0, at rest. The sharps end in front at
@@ -24,7 +25,7 @@ export function dipAt(i, z, presses, time) {
 
 /** How far the sustain pedal is down, from 0 to 1. */
 const pedalAt = (presses, time) => {
-  const depth = MathUtils.smoothstep(time - presses[265], 0, .09)
+  const depth = smooth(0, .09, time - presses[265])
   return presses[264] > 0 ? depth : 1 - depth
 }
 const lifted = depth => Math.max(0, (depth - .14) / .86)
@@ -35,61 +36,73 @@ export function pedalDrop(z, presses, time) {
   return (z + .185) * Math.sin(sustainStroke(depth, lifted(depth)).stroke)
 }
 
+/** What the reconstruction calls one of a note's bodies. */
+function nameOf(body, i) {
+  const pad = n => String(n).padStart(3, "0")
+  if (body === "head") return i < 20 ? "bass head " + pad(i + 1) : "hammer head " + pad(i - 19)
+  return body.startsWith("spring") ? `spring ${pad(i + 1)}${body.slice(6)}` : `${body} ${pad(i + 1)}`
+}
+
+const TRAPS = { 3: "pedal", 4: "rod", 5: "lever", 6: "pitman", 8: "tray", 14: "spring" }
+/** The part that a vertex belongs to by its negative tag, which names a piece of the pedal's mechanism. Undefined if Sonata never moves it. */
+export function trapPart(tag) {
+  const mode = Math.floor(-tag / 128), which = -tag % 128
+  if (mode === 9) return "Underlever " + which
+  if (mode === 10 || mode === 12) return "Post " + which
+  return mode === 8 || which === 2 ? TRAPS[mode] : undefined
+}
+/** What the pedal moves apart from the grand's own list of parts. */
+export const trapParts = [...Object.values(TRAPS), ...Array.from({ length: 71 }, (_, i) => ["Underlever " + (i + 21), "Post " + (i + 21)]).flat()]
+
 // Pose the reconstructed meshes with the original mechanism. A row holds the
 // change from the assembled rest transform, in the instrument's native frame.
 export function mechanism(parts, presses) {
-  const data = new Float32Array(parts.length * 16)
-  const pose = new DataTexture(data, 4, parts.length, RGBAFormat, FloatType)
-  const notes = new Float32Array(88 * 4)
-  const pedal = { value: 0 }
-  const stack = createStackCompanion()
+  const pose = new Float32Array(parts.length * 16)
   const rows = new Map(parts.map((name, i) => [name, i * 16]))
   const matrix = new Matrix4()
-  for (const offset of rows.values()) matrix.toArray(data, offset)
+  for (const offset of rows.values()) matrix.toArray(pose, offset)
   function row(name) {
     const offset = rows.get(name)
     if (offset === undefined) throw Error("Missing reconstructed part " + name)
     return offset
   }
-  const pad = n => String(n).padStart(3, "0")
   const rank = Array.from({length: 88}, (_, i) => {
-    const midi = i + 21
+    const midi = i + 21, pad = String(midi).padStart(3, "0")
     const { transform, headWidth } = register(i)
     const { pivot, angle } = keyMotion(i)
-    stack.head.scale.x = headWidth
-    stack.update(midi, stateAt(midi, 80, -1))
-    const joints = [...stack.root.children, stack.head].map(anchor => {
-      let name = anchor.name.toLowerCase() + " " + pad(i + 1)
-      if (anchor.name === "Spring") name += anchor === stack.root.children.find(a => a.name === "Spring") ? " A" : " B"
-      if (anchor === stack.head) name = i < 20 ? "bass head " + pad(i+1) : "hammer head " + pad(i-19)
-      const inverse = new Matrix4().multiplyMatrices(transform, anchor.matrixWorld).invert()
-      return { anchor, inverse, offset: row("Action " + name) }
-    })
-    const key = row(parts.find(n => n.startsWith("Key " + pad(midi) + " ")))
-    const damper = rows.get(parts.find(n => n.startsWith("Damper " + pad(midi) + " ")))
+    const joints = Object.entries(companion(midi, stateAt(midi, 80, -1), headWidth)).map(([body, rest]) =>
+      ({ body, inverse: rest.premultiply(transform).invert(), offset: row("Action " + nameOf(body, i)) }))
+    const key = row(parts.find(n => n.startsWith("Key " + pad + " ")))
+    const damper = rows.get(parts.find(n => n.startsWith("Damper " + pad + " ")))
     const wires = parts.filter(n => n.endsWith(" MIDI " + midi)).map(row)
-    return { midi, transform, headWidth, joints, key, pivot, angle, damper, wires, previous: null,
+    const lever = rows.get("Underlever " + midi), post = rows.get("Post " + midi)
+    return { midi, transform, headWidth, joints, key, pivot, angle, damper, lever, post, wires, previous: null,
       restingSince: Infinity, start: 0, held: 0, velocity: 0 }
   })
-  let previousLift
+  let previousLift, previousDepth
   // The bottom row carries highlight and wire deflection, leaving xyz affine.
   function update(time) {
-    pedal.value = pedalAt(presses, time)
-    const lift = lifted(pedal.value)
-    let dirty = false
+    const depth = pedalAt(presses, time), lift = lifted(depth)
+    let moved = depth !== previousDepth
+    if (moved) for (const [name, trap] of Object.entries(trapwork(depth, lift))) trap.toArray(pose, row(name))
+    previousDepth = depth
     for (let i = 0; i < rank.length; i++) {
       const part = rank[i]
       const start = presses[3*i], held = presses[3*i+1] - start, velocity = presses[3*i+2]
       if (time >= part.restingSince && lift === previousLift &&
           start === part.start && held === part.held && velocity === part.velocity) continue
-      const { midi, key, damper, pivot, angle, transform, joints, wires, previous } = part
+      const { midi, key, damper, lever, post, pivot, angle, transform, joints, wires, previous } = part
       const elapsed = time - start
       const state = stateAt(midi, velocity || 80, velocity > 0 ? elapsed : -1, held, lift)
-      notes[4*i+1] = state.damper
       if (damper !== undefined) {
         const height = Math.fround(.005 * state.damper)
-        if (data[damper+13] !== height) dirty = true
-        data[damper+13] = height
+        if (pose[damper+13] !== height) {
+          moved = true
+          pose[damper+13] = height
+          const under = underlever(state.damper)
+          under.lever.toArray(pose, lever)
+          under.post.toArray(pose, post)
+        }
       }
       let resting = velocity <= 0
       if (velocity > 0) {
@@ -101,8 +114,8 @@ export function mechanism(parts, presses) {
         resting = t >= 0 && state.phase === "Rest" && amplitude < 2 ** -26
         for (const [j, offset] of wires.entries()) {
           const displacement = resting ? 0 : Math.fround(amplitude * Math.sin(t * (113 + i*2 + j*3)))
-          if (data[offset+7] !== displacement) dirty = true
-          data[offset+7] = displacement
+          if (pose[offset+7] !== displacement) moved = true
+          pose[offset+7] = displacement
         }
       }
       part.restingSince = resting ? time : Infinity
@@ -111,18 +124,16 @@ export function mechanism(parts, presses) {
       part.velocity = velocity
       if (previous && previous.key === state.key && previous.hammer === state.hammer && previous.jackHold === state.jackHold) continue
       part.previous = state
-      dirty = true
+      moved = true
       const q = angle * state.key, c = Math.cos(q), s = Math.sin(q)
-      matrix.makeRotationZ(q).setPosition(pivot*(1-c)+balanceHeight*s, balanceHeight*(1-c)-pivot*s, 0).toArray(data,key)
-      data[key+3] = state.key
-      stack.head.scale.x = part.headWidth
-      stack.update(midi,state)
-      for (const {anchor, inverse, offset} of joints)
-        matrix.multiplyMatrices(transform,anchor.matrixWorld).multiply(inverse).toArray(data,offset)
+      matrix.makeRotationZ(q).setPosition(pivot*(1-c)+balanceHeight*s, balanceHeight*(1-c)-pivot*s, 0).toArray(pose,key)
+      pose[key+3] = state.key
+      const bodies = companion(midi, state, part.headWidth)
+      for (const { body, inverse, offset } of joints) bodies[body].premultiply(transform).multiply(inverse).toArray(pose, offset)
     }
     previousLift = lift
-    if (dirty) pose.needsUpdate = true
+    return moved
   }
   update(0)
-  return { pose, notes, pedal, update }
+  return { pose, update }
 }

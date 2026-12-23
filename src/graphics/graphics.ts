@@ -3,14 +3,10 @@ import type { Moment } from "../audio/ambience"
 import type { Ears } from "../audio/hearing"
 import { enterFirstPerson, firstPersonView, followPointers, orbitView, rigFor, startCamera } from "./camera"
 import type { CameraPlace, FromWorker, GraphicsReadout, Quality, SceneId, ToWorker } from "./protocol"
-import EngineWorker from "../render/worker?worker"
-import GraphicsWorker from "./worker?worker"
+import GraphicsWorker from "../render/worker?worker"
 
 /** Sharpness limit per quality, in device pixels per CSS pixel. */
 const MAX_PIXEL_RATIO: Record<Quality, number> = { low: 1, medium: 1.5, high: 3 }
-
-/** ?engine in the address draws with Sonata's own engine. */
-const onEngine = () => new URLSearchParams(location.search).has("engine")
 
 const supported = () => "transferControlToOffscreen" in HTMLCanvasElement.prototype
 
@@ -56,7 +52,7 @@ export class Graphics {
     this.#stopFollowing = followPointers(canvas, (update) => this.#moveCamera(update), rigFor(this.#scene))
 
     const offscreen = canvas.transferControlToOffscreen()
-    this.#worker = onEngine() ? new EngineWorker() : new GraphicsWorker()
+    this.#worker = new GraphicsWorker()
     this.#worker.onerror = (event) => this.#fail(event.message)
     this.#worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if (data.type === "failed") this.#fail(data.reason)

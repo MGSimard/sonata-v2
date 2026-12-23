@@ -1,8 +1,8 @@
 // Books in an open walnut grid round the corner of the record wall (docs/scenes/after-hours/record-wall.md#library).
 // Built in unrolled wall coordinates, like the record wall beside it, and cut into the same walnut.
-import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, type Material, Matrix4, Mesh, Quaternion, Vector3 } from "three"
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { CEILING, CORNER, LIBRARY, NICHE, wallPoint } from "./after-hours-place"
+import { box, type Piece, ribbon as strip } from "./shape"
+import { Matrix4, Quaternion, Vector3 } from "./space"
 import { seeded } from "./winter-place"
 
 const { x: bend, radius } = CORNER
@@ -13,36 +13,17 @@ const turnAt = (u: number) => Math.max(0, bend - u) / radius
 const at = (u: number, y: number, d: number) => new Vector3(...wallPoint(u, y, d))
 
 type Point = [u: number, y: number, d: number]
-type Finishes = Record<"panel" | "shadow" | "liner" | "wood" | "books", Material>
+type Finishes<F> = Record<"panel" | "shadow" | "liner" | "wood" | "books", F>
 
 /** The books stand this far behind the face of the grid, pulled toward the front of each cubby. */
 export const BOOK_SETBACK = .05
 
-export function library(material: Finishes) {
-  const group = new Group()
-  // Strips that share a finish are drawn as one mesh.
-  const strips = new Map<Material, BufferGeometry[]>()
-  // Each pair of points spans a strip. Its face points along (sample direction) × (second − first).
+export function library<F>(material: Finishes<F>) {
+  const pieces: Piece<F>[] = []
   // The walnut's grain follows uv.x; `upright` turns it to run up the strip instead of along the wall.
-  function ribbon(surface: Material, samples: number[], section: (s: number) => [Point, Point], upright = false) {
-    const vertices: number[] = [], uv: number[] = [], index: number[] = []
-    samples.forEach((s, i) => {
-      for (const p of section(s)) {
-        vertices.push(...wallPoint(...p))
-        if (upright) uv.push(p[1] + p[2], p[0])
-        else uv.push(p[0], p[1] + p[2])
-      }
-      const j = i * 2
-      if (i) index.push(j - 2, j, j + 1, j - 2, j + 1, j - 1)
-    })
-    const geometry = new BufferGeometry()
-    geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3))
-    geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2))
-    geometry.setIndex(index)
-    geometry.computeVertexNormals()
-    strips.set(surface, [...strips.get(surface) ?? [], geometry])
-  }
-  const face = (surface: Material, a: number, b: number, low: number, high: number, d = 0, upright = false) =>
+  const ribbon = (finish: F, samples: number[], section: (s: number) => [Point, Point], upright = false) =>
+    pieces.push({ finish, shape: strip(samples, section, ([u, y, d]) => upright ? [y! + d!, u!] : [u!, y! + d!], ([u, y, d]) => wallPoint(u!, y!, d!)) })
+  const face = (surface: F, a: number, b: number, low: number, high: number, d = 0, upright = false) =>
     ribbon(surface, span(a, b), u => [[u, low, d], [u, high, d]], upright)
 
   const { from, to, cells, at: cell, boards, depth, thickness, divider } = LIBRARY
@@ -122,9 +103,6 @@ export function library(material: Finishes) {
       if (b - a - width > .3 && random() < .6) pile(floor, fromLeft ? (e + b) / 2 + .02 : (a + s) / 2 - .02)
     }
   }
-  for (const [surface, parts] of strips) group.add(new Mesh(mergeGeometries(parts), surface))
-  const mesh = new InstancedMesh(new BoxGeometry(), material.books, books.length)
-  books.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
-  group.add(mesh)
-  return group
+  pieces.push({ finish: material.books, shape: box(), places: books })
+  return pieces
 }

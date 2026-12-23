@@ -19,12 +19,12 @@ async function measure(mode, round) {
   page.on("console",m=>{if(m.type()==="error")errors.push(m.text())})
   await page.goto(url)
   const app = await page.evaluateHandle(async mode=>{
-    const { WinterView } = await import("/src/graphics/winter.ts")
-    const { buildScene } = await import("/src/graphics/scene.ts")
+    const { WinterView } = await import("/tools/old-renderer/winter.ts")
+    const { buildScene } = await import("/tools/old-renderer/scene.ts")
     const { startCamera, orbitView, firstPersonView } = await import("/src/graphics/camera.ts")
     const { initial } = await import("/src/graphics/groves.ts")
     const { placedForest } = await import("./clearing.ts")
-    const { spruceForest } = await import("/src/graphics/spruces.ts")
+    const { spruceForest } = await import("/tools/old-renderer/spruces.ts")
     const { treeline } = await import("./treeline.ts")
     const { Group } = await import("three")
     const trees = initial(281).trees

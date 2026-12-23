@@ -1,6 +1,6 @@
-// Takes the same pictures of today's app and of the new engine: node tools/engine-shots.mjs <folder> [engine|today] [port], with SCENE=winter for another Scene
+// Takes the same pictures of any version that runs on a port, for comparing them: node tools/engine-shots.mjs <folder> [name] [port], with SCENE=winter for another Scene
 import { chromium } from "playwright-core"
-const [folder, which = "engine", port = 5311] = process.argv.slice(2)
+const [folder, which = "new", port = 5311] = process.argv.slice(2)
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] })
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } }), said = new Set()
 const scene = process.env.SCENE ?? "horizon"
@@ -15,7 +15,7 @@ page.on("console", message => {
 page.on("pageerror", error => said.add("page: " + error.message))
 const shot = async name => { await page.waitForTimeout(900); await page.screenshot({ path: `${folder}/${name}-${which}.png` }) }
 async function pictures() {
-  await page.goto(`http://localhost:${port}/${which === "engine" ? "?engine" : ""}`)
+  await page.goto(`http://localhost:${port}/`)
   const play = page.getByRole("button", { name: /play|start|begin/i }).first()
   await play.waitFor({ timeout: 60000 })
   await page.waitForFunction(() => document.querySelector("canvas"), null, { timeout: 30000 })

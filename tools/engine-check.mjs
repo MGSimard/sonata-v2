@@ -1,7 +1,7 @@
-// Looks for errors in the new engine where a picture alone won't show them: node tools/engine-check.mjs <folder> wake|change|aurora|sunrise [engine|today] [port]
+// Looks for errors where a picture alone won't show them: node tools/engine-check.mjs <folder> wake|change|aurora|sunrise [name] [port]
 // The aurora takes 75 seconds and the sunrise 55, because they only come to someone who plays for half a minute.
 import { chromium } from "playwright-core"
-const [folder, what, which = "engine", port = 5311] = process.argv.slice(2)
+const [folder, what, which = "new", port = 5311] = process.argv.slice(2)
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] })
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }), said = new Set()
 page.on("console", message => { if (["error", "warning"].includes(message.type())) said.add(message.text().slice(0, 1200)) })
@@ -18,7 +18,7 @@ const play = async (seconds, together = 1) => {
   }
 }
 try {
-  await page.goto(`http://localhost:${port}/${which === "engine" ? "?engine" : ""}`)
+  await page.goto(`http://localhost:${port}/`)
   await page.getByRole("button", { name: "Play in window" }).or(page.getByRole("button", { name: "Play" })).first().click({ timeout: 40000 })
   await page.waitForTimeout(1500)
   if (what === "wake") {

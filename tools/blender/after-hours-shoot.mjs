@@ -122,8 +122,8 @@ try {
   }))
   await page.goto("http://localhost:5173/seat-study")
   await page.evaluate(async () => {
-    const { AfterHoursView } = await import("/src/graphics/after-hours.ts")
-    const { buildScene } = await import("/src/graphics/scene.ts")
+    const { AfterHoursView } = await import("/tools/old-renderer/after-hours.ts")
+    const { buildScene } = await import("/tools/old-renderer/scene.ts")
     const canvas = document.querySelector("canvas")
     const view = new AfterHoursView(canvas, buildScene("high", "after-hours"), "high")
     await view.ready

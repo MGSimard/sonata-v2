@@ -1,6 +1,7 @@
-import { Euler, MathUtils, Matrix4, type Object3D, Quaternion, Vector3 } from "three"
 import { Fingering, type Hand } from "./fingering"
 import { dipAt, isSharp, middles, pedalDrop, sharpFront, tops } from "./grand.mjs"
+import { mix, smooth } from "./palette"
+import { type Bone, clamp, Quaternion, Vector3 } from "./space"
 
 // The Pianist's body follows the notes. He sits with every fingertip on a natural, and everything here is a change from that.
 // `fingering.ts` picks a finger for each note, the hand travels until that finger is over its key, and the fingertip rides the
@@ -14,8 +15,6 @@ const SHARP_TOUCH = .088
 /** How fast a joint of a finger can turn, in radians a second. */
 const QUICKEST = 14
 
-const spot = (joint: Object3D) => joint.getWorldPosition(new Vector3())
-const turned = (joint: Object3D) => joint.getWorldQuaternion(new Quaternion())
 const undo = (q: Quaternion) => q.clone().invert()
 
 /** A value that is pulled to its goal without overshooting. `pull` is how hard, per second. */
@@ -29,28 +28,27 @@ class Drawn {
   }
 }
 
-const frame = new Matrix4()
 /** The turn whose first axis runs `along` and whose second is as near `across` as it can be. */
 function facing(along: Vector3, across: Vector3, out = new Quaternion()) {
   const x = along.clone().normalize(), z = x.clone().cross(across).normalize()
-  return out.setFromRotationMatrix(frame.makeBasis(x, z.clone().cross(x), z))
+  return out.setFromBasis(x, z.clone().cross(x), z)
 }
 
 /** Bends one finger from its knuckle until the middle of its pad reaches a point in the hand's own frame, as he sits. */
-function finger(joints: Object3D[], pad: Object3D, wrist: Vector3, hand: Quaternion, up: Vector3, isThumb: boolean) {
-  const [a, b, c] = joints.map(joint => spot(joint).sub(wrist)) as [Vector3, Vector3, Vector3], tip = spot(pad).sub(wrist)
-  const [qa, qb, qc] = joints.map(turned) as [Quaternion, Quaternion, Quaternion], home = undo(hand)
+function finger(joints: Bone[], pad: Bone, wrist: Vector3, hand: Quaternion, up: Vector3, isThumb: boolean) {
+  const [a, b, c] = joints.map(joint => joint.spot().sub(wrist)) as [Vector3, Vector3, Vector3], tip = pad.spot().sub(wrist)
+  const [qa, qb, qc] = joints.map(joint => joint.turn()) as [Quaternion, Quaternion, Quaternion], home = undo(hand)
   const reach = tip.clone().sub(a), swing = new Quaternion(), bend = new Quaternion(), way = new Vector3(), out = new Vector3()
   if (isThumb) {
     // The thumb swings whole from its root. It keeps the height and the key it is asked for, and gives way along the key.
     const long = reach.length(), from = reach.clone().normalize(), side = new Vector3()
     return (target: Vector3, keyboard: Vector3, dt: number) => {
       way.subVectors(target, a)
-      const high = MathUtils.clamp(way.dot(up), -long * .95, long * .95), level = Math.sqrt(long * long - high * high)
+      const high = clamp(way.dot(up), -long * .95, long * .95), level = Math.sqrt(long * long - high * high)
       side.copy(keyboard).addScaledVector(up, -keyboard.dot(up))
       const flat = side.length()
-      side.divideScalar(flat)
-      const beside = MathUtils.clamp((way.dot(keyboard) - high * keyboard.dot(up)) / flat, -level * .98, level * .98)
+      side.multiplyScalar(1 / flat)
+      const beside = clamp((way.dot(keyboard) - high * keyboard.dot(up)) / flat, -level * .98, level * .98)
       out.crossVectors(up, side)
       const deep = Math.sqrt(level * level - beside * beside) * (Math.sign(out.dot(way)) || 1)
       way.copy(up).multiplyScalar(high).addScaledVector(side, beside).addScaledVector(out, deep)
@@ -68,7 +66,7 @@ function finger(joints: Object3D[], pad: Object3D, wrist: Vector3, hand: Quatern
   const FOLLOW = .65  // how much of the middle joint's bend the last one shares
   let curl = 0, bent = 0, lifted = 0, spread = 0
   /** Turns a joint towards an angle, as fast as a finger can. */
-  const move = (from: number, to: number, dt: number) => from + MathUtils.clamp(to - from, -dt * QUICKEST, dt * QUICKEST)
+  const move = (from: number, to: number, dt: number) => from + clamp(to - from, -dt * QUICKEST, dt * QUICKEST)
   const chain = (t: number) => {
     const u = t * (1 + FOLLOW)
     return [ax + bx * Math.cos(t) - by * Math.sin(t) + cx * Math.cos(u) - cy * Math.sin(u),
@@ -85,18 +83,18 @@ function finger(joints: Object3D[], pad: Object3D, wrist: Vector3, hand: Quatern
     deep.crossVectors(up, side)
     if (deep.dot(ahead) < 0) deep.negate()
     const most = Math.sqrt(longest * longest - high * high), least = Math.sqrt(Math.max(0, shortest * shortest - high * high))
-    const aside = MathUtils.clamp(way.dot(side), -most * .9, most * .9)
-    const long = MathUtils.clamp(Math.hypot(aside, Math.max(0, way.dot(deep))), Math.max(least, Math.abs(aside) * 1.25), most), far = Math.hypot(long, high)
+    const aside = clamp(way.dot(side), -most * .9, most * .9)
+    const long = clamp(Math.hypot(aside, Math.max(0, way.dot(deep))), Math.max(least, Math.abs(aside) * 1.25), most), far = Math.hypot(long, high)
     out.copy(deep).multiplyScalar(Math.sqrt(long * long - aside * aside)).addScaledVector(side, aside)
     for (let i = 0; i < 5; i++) {
       const [x, y] = chain(curl), [x2, y2] = chain(curl + .001)
       const now = Math.hypot(x, y), slope = (Math.hypot(x2, y2) - now) / .001
-      curl = MathUtils.clamp(curl + (far - now) / (Math.abs(slope) < .01 ? .01 : slope), CURLED, straight)
+      curl = clamp(curl + (far - now) / (Math.abs(slope) < .01 ? .01 : slope), CURLED, straight)
     }
     bent = move(bent, curl, dt)
     const [x, y] = chain(bent)
     lifted = move(lifted, Math.atan2(high, long) - Math.atan2(y, x), dt)
-    spread = move(spread, MathUtils.clamp(Math.atan2(-out.dot(hinge), out.dot(ahead)), -.8, .8), dt)
+    spread = move(spread, clamp(Math.atan2(-out.dot(hinge), out.dot(ahead)), -.8, .8), dt)
     joints[0]!.quaternion.copy(home).multiply(swing.setFromAxisAngle(up, spread))
       .multiply(bend.setFromAxisAngle(hinge, lifted)).multiply(qa)
     joints[1]!.quaternion.copy(undo(qa)).multiply(bend.setFromAxisAngle(hinge, bent)).multiply(qb)
@@ -105,45 +103,45 @@ function finger(joints: Object3D[], pad: Object3D, wrist: Vector3, hand: Quatern
 }
 
 /** His whole upper body. Give it the figure as he sits, and call it every frame. */
-export function playing(figure: Object3D, presses: Float32Array) {
+export function playing(figure: Bone, presses: Float32Array) {
   const right = playingHand(figure, "R", presses), left = playingHand(figure, "L", presses)
   const who = new Fingering(left.places, right.places), foot = pedalling(figure, presses)
   // How much of the back's lean, nod and turn each part takes. The head stays nearly level and looks to the hand that plays.
   const parts = ([["waist", .5, .5, 0], ["chest", .5, .5, .25], ["neck", -.3, -.2, .3], ["head", -.4, -.2, .45]] as const).map(([name, lean, nod, look]) => {
-    const bone = figure.getObjectByName(name)!, above = turned(bone.parent!)
+    const bone = figure.find(name)!, above = bone.parent!.turn()
     return { bone, lean, nod, look, above, rest: above.clone().multiply(bone.quaternion), back: undo(above) }
   })
-  const chest = figure.getObjectByName("chest")!, turn = new Quaternion(), angles = new Euler(), leaning = new Drawn(0), looking = new Drawn(0), turning = new Drawn(0)
+  const chest = figure.find("chest")!, turn = new Quaternion(), leaning = new Drawn(0), looking = new Drawn(0), turning = new Drawn(0)
   let before: number | undefined
   return (time: number, lively: number) => {
-    const dt = MathUtils.clamp(time - (before ?? time), 0, .05), phase = time * Math.PI * 2
+    const dt = clamp(time - (before ?? time), 0, .05), phase = time * Math.PI * 2
     before = time
     who.follow(time, presses)
     foot(time)
     const r = who.right.at - right.places[2]!, l = who.left.at - left.places[2]!, degree = Math.PI / 180
     // He leans after a hand that goes far out, and brings the shoulder round when it crosses his body.
-    const across = MathUtils.smoothstep(l, .3, .75) - MathUtils.smoothstep(-r, .3, .75)
-    const lean = leaning.to(7 * MathUtils.clamp(MathUtils.smoothstep(r, .05, .42) - MathUtils.smoothstep(-l, .05, .42) + across, -1, 1), 7, dt) + (.25 + lively) * Math.sin(phase / 6)
+    const across = smooth(.3, .75, l) - smooth(.3, .75, -r)
+    const lean = leaning.to(7 * clamp(smooth(.05, .42, r) - smooth(.05, .42, -l) + across, -1, 1), 7, dt) + (.25 + lively) * Math.sin(phase / 6)
     const round = turning.to(16 * across, 8, dt)
-    const nod = (.3 + .7 * lively) * Math.sin(phase / 4.5), look = looking.to(16 * MathUtils.clamp((who.right.struck > who.left.struck ? who.right.at : who.left.at) * (lively > .05 ? 1.2 : 0), -.6, .6), 4, dt)
+    const nod = (.3 + .7 * lively) * Math.sin(phase / 4.5), look = looking.to(16 * clamp((who.right.struck > who.left.struck ? who.right.at : who.left.at) * (lively > .05 ? 1.2 : 0), -.6, .6), 4, dt)
     for (const part of parts) {
-      angles.set(-nod * part.nod * degree, -(look * part.look + round * part.nod) * degree, -lean * part.lean * degree, "ZYX")
-      part.bone.quaternion.copy(part.back).multiply(turn.setFromEuler(angles)).multiply(part.rest)
+      turn.setFromAngles(-nod * part.nod * degree, -(look * part.look + round * part.nod) * degree, -lean * part.lean * degree)
+      part.bone.quaternion.copy(part.back).multiply(turn).multiply(part.rest)
     }
-    chest.updateWorldMatrix(true, false)
+    chest.reach()
     right.play(time, chest, who.right, who.over === "right" ? left.x() : undefined)
     left.play(time, chest, who.left, who.over === "left" ? right.x() : undefined)
   }
 }
 
 /** His right foot, which lies on the sustain pedal and rocks on its heel as the pedal goes down and up. The knee gives way. */
-function pedalling(figure: Object3D, presses: Float32Array) {
-  figure.updateWorldMatrix(true, true)
-  const part = (name: string) => figure.getObjectByName(name + "R")!
-  const [hip, knee, cap, ankle] = ["hip", "knee", "kneecap", "ankle"].map(part) as [Object3D, Object3D, Object3D, Object3D]
-  const root = spot(hip), bent = spot(knee), foot = spot(ankle), heel = spot(part("heel")), sole = spot(part("sole"))
+function pedalling(figure: Bone, presses: Float32Array) {
+  figure.settle()
+  const part = (name: string) => figure.find(name + "R")!
+  const [hip, knee, cap, ankle] = ["hip", "knee", "kneecap", "ankle"].map(part) as [Bone, Bone, Bone, Bone]
+  const root = hip.spot(), bent = knee.spot(), foot = ankle.spot(), heel = part("heel").spot(), sole = part("sole").spot()
   const upper = root.distanceTo(bent), lower = bent.distanceTo(foot), long = Math.hypot(sole.y - heel.y, sole.z - heel.z)
-  const slope = Math.asin((sole.y - heel.y) / long), pelvis = undo(turned(hip.parent!)), rest = [hip, knee, cap, ankle].map(turned)
+  const slope = Math.asin((sole.y - heel.y) / long), pelvis = undo(hip.parent!.turn()), rest = [hip, knee, cap, ankle].map(joint => joint.turn())
   const thigh = bent.clone().sub(root).normalize(), shin = foot.clone().sub(bent).normalize(), X = new Vector3(1, 0, 0)
   const at = new Vector3(), way = new Vector3(), out = new Vector3(), middle = new Vector3()
   const rock = new Quaternion(), first = new Quaternion(), second = new Quaternion(), between = new Quaternion(), turn = new Quaternion()
@@ -156,9 +154,9 @@ function pedalling(figure: Object3D, presses: Float32Array) {
     at.copy(foot).sub(heel).applyQuaternion(rock).add(heel)
     way.subVectors(at, root)
     const far = way.length(), along = (upper * upper - lower * lower + far * far) / (2 * far)
-    way.divideScalar(far)
+    way.multiplyScalar(1 / far)
     out.copy(bent).sub(root)
-    out.addScaledVector(way, -out.dot(way)).setLength(Math.sqrt(Math.max(0, upper * upper - along * along)))
+    out.addScaledVector(way, -out.dot(way)).normalize().multiplyScalar(Math.sqrt(Math.max(0, upper * upper - along * along)))
     middle.copy(root).addScaledVector(way, along).add(out)
     first.setFromUnitVectors(thigh, way.subVectors(middle, root).normalize())
     second.setFromUnitVectors(shin, way.subVectors(at, middle).normalize())
@@ -172,11 +170,11 @@ function pedalling(figure: Object3D, presses: Float32Array) {
 }
 
 /** One arm. */
-function playingHand(figure: Object3D, side: "L" | "R", presses: Float32Array) {
-  figure.updateWorldMatrix(true, true)
-  const part = (name: string) => figure.getObjectByName(name + side)!
-  const [shoulder, elbow, twist, cap, hand] = ["shoulder", "elbow", "twist", "elbowcap", "hand"].map(part) as [Object3D, Object3D, Object3D, Object3D, Object3D]
-  const root = spot(shoulder), bent = spot(elbow), wrist = spot(hand), handRest = turned(hand), chestBack = new Quaternion()
+function playingHand(figure: Bone, side: "L" | "R", presses: Float32Array) {
+  figure.settle()
+  const part = (name: string) => figure.find(name + side)!
+  const [shoulder, elbow, twist, cap, hand] = ["shoulder", "elbow", "twist", "elbowcap", "hand"].map(part) as [Bone, Bone, Bone, Bone, Bone]
+  const root = shoulder.spot(), bent = elbow.spot(), wrist = hand.spot(), handRest = hand.turn(), chestBack = new Quaternion()
   const upper = root.distanceTo(bent), lower = bent.distanceTo(wrist), outward = side === "R" ? 1 : -1
   /** Where the elbow falls: down and back, or up and out of the way when this arm passes over the other. */
   const low = new Vector3(.25 * outward, -1, 1), over = new Vector3(.7 * outward, .3, .7), hint = low.clone()
@@ -186,7 +184,7 @@ function playingHand(figure: Object3D, side: "L" | "R", presses: Float32Array) {
     .sort((p, q) => Math.abs(q.y) - Math.abs(p.y))[0]!
   if (up.y < 0) up.negate()
 
-  const tips = FINGERS.map(name => spot(part(name + "pad")))
+  const tips = FINGERS.map(name => part(name + "pad").spot())
   const solve = FINGERS.map((name, f) => finger([1, 2, 3].map(k => part(name + k)), part(name + "pad"), wrist, handRest, up, f === 0))
   /** The key each fingertip rests on as he sits, and how thick the finger is under the middle of its pad. */
   const keyUnder = (x: number) => middles.reduce((best, m, i) => !isSharp(i) && Math.abs(m - x) < Math.abs(middles[best]! - x) ? i : best, 0)
@@ -205,7 +203,7 @@ function playingHand(figure: Object3D, side: "L" | "R", presses: Float32Array) {
     const down = middle.clone().sub(root), on = target.clone().sub(middle)
     return [facing(down, across), facing(on, across), facing(on, UP)] as const
   }
-  const rest = bendTo(wrist), kept = [shoulder, elbow, twist].map((bone, k) => undo(rest[k]!).multiply(turned(bone))) as [Quaternion, Quaternion, Quaternion]
+  const rest = bendTo(wrist), kept = [shoulder, elbow, twist].map((bone, k) => undo(rest[k]!).multiply(bone.turn())) as [Quaternion, Quaternion, Quaternion]
 
   let struck = -Infinity, lifted = -Infinity, down = false, swift = 24, before: number | undefined
   const goal = { x: 0, z: 0 }, x = new Drawn(0), z = new Drawn(0), bob = new Drawn(0), roll = new Drawn(0), rise = new Drawn(0), raised = new Drawn(0), square = new Drawn(0)
@@ -221,7 +219,7 @@ function playingHand(figure: Object3D, side: "L" | "R", presses: Float32Array) {
     while (a >= 0 && holds[a]! < 0) a--
     while (b < 5 && holds[b]! < 0) b++
     if (a === f) return own(f)
-    if (a >= 0 && b < 5) return MathUtils.lerp(own(a), own(b), (f - a) / (b - a))
+    if (a >= 0 && b < 5) return mix(own(a), own(b), (f - a) / (b - a))
     return a >= 0 ? own(a) * .5 ** (f - a) : b < 5 ? own(b) * .5 ** (b - f) : 0
   }
 
@@ -241,18 +239,18 @@ function playingHand(figure: Object3D, side: "L" | "R", presses: Float32Array) {
   pivotZ.at = tips[2]!.z - wrist.z
 
   /** Moves the arm to what `hand` plays. `under` is where the other hand is, if this one passes over it. */
-  function play(time: number, chest: Object3D, played: Hand, under: number | undefined) {
-    const dt = MathUtils.clamp(time - (before ?? time), 0, .05), { holds, last } = played
+  function play(time: number, chest: Bone, played: Hand, under: number | undefined) {
+    const dt = clamp(time - (before ?? time), 0, .05), { holds, last } = played
     before = time
     root.copy(shoulder.position).applyMatrix4(chest.matrixWorld)
-    chest.getWorldQuaternion(chestBack).invert()
+    chest.turn(chestBack).invert()
 
     const pressing = holds.some(key => key >= 0)
     if (down && !pressing) lifted = time
     down = pressing
     if (goal.x !== played.at - mid.x) {
       goal.x = played.at - mid.x
-      swift = MathUtils.lerp(24, 16, MathUtils.smoothstep(Math.abs(goal.x - x.at), .1, .7))
+      swift = mix(24, 16, smooth(.1, .7, Math.abs(goal.x - x.at)))
     }
     if (pressing) {
       const sharp = holds.findIndex(key => key >= 0 && isSharp(key))
@@ -260,7 +258,7 @@ function playingHand(figure: Object3D, side: "L" | "R", presses: Float32Array) {
     }
     if (played.struck !== struck) {
       // Quick notes barely move it, so a run or a repeated note doesn't shake the arm.
-      bob.speed -= .1 * MathUtils.smoothstep(played.struck - struck, .1, .5)
+      bob.speed -= .1 * smooth(.1, .5, played.struck - struck)
       struck = played.struck
     }
     x.to(goal.x, swift, dt)
@@ -278,8 +276,8 @@ function playingHand(figure: Object3D, side: "L" | "R", presses: Float32Array) {
     roll.to(count ? side / count * .13 : 0, count ? 18 : 4, dt)
     // Over the other hand it goes high to get past, and stays a little raised on the far side.
     const wrong = under === undefined ? -1 : (under - mid.x - x.at) * outward
-    const past = under === undefined ? 0 : 1 - MathUtils.smoothstep(Math.abs(wrong), .06, .19), crossed = MathUtils.smoothstep(wrong, 0, .12)
-    rise.to(Math.max(past * .09 * (pressing ? .35 + .65 * MathUtils.smoothstep(far, .01, .08) : 1), crossed * .028), 30, dt)
+    const past = under === undefined ? 0 : 1 - smooth(.06, .19, Math.abs(wrong)), crossed = smooth(0, .12, wrong)
+    rise.to(Math.max(past * .09 * (pressing ? .35 + .65 * smooth(.01, .08, far) : 1), crossed * .028), 30, dt)
     hint.lerpVectors(low, over, raised.to(Math.max(crossed, past * .7), 12, dt))
 
     // Move the hand, then turn it some of the way with the arm about the fingertip that plays.
@@ -289,11 +287,11 @@ function playingHand(figure: Object3D, side: "L" | "R", presses: Float32Array) {
     at.z += z.at
     // A chord squares the hand to the keys, the more the wider it is.
     const outer = holds.findLastIndex(key => key >= 0), wide = outer < 0 ? 0 : (outer - holds.findIndex(key => key >= 0)) / 4
-    place.setFromAxisAngle(UP, MathUtils.clamp(-.5 * (bearing(at) - bearing(wrist)), -.5, .5) * (1 - .85 * square.to(wide, 22, dt)))
+    place.setFromAxisAngle(UP, clamp(-.5 * (bearing(at) - bearing(wrist)), -.5, .5) * (1 - .85 * square.to(wide, 22, dt)))
       .multiply(pitch.setFromAxisAngle(X, -(bob.at + rise.at) / .17)).multiply(tilt.setFromAxisAngle(Z, -roll.at))
     at.add(pivot).sub(touch.copy(pivot).applyQuaternion(place))
     at.y = wrist.y + bob.at + rise.at + hop * .8 + (tips[last]!.x - mid.x) * Math.sin(roll.at) * .7
-      + (goal.z < -.005 ? .01 : 0) * MathUtils.clamp(z.at / Math.min(goal.z, -.005), 0, 1)
+      + (goal.z < -.005 ? .01 : 0) * clamp(z.at / Math.min(goal.z, -.005), 0, 1)
     back.copy(place).invert()
     keyboard.copy(X).applyQuaternion(back)
 
@@ -304,12 +302,12 @@ function playingHand(figure: Object3D, side: "L" | "R", presses: Float32Array) {
       touch.x += aside[f]!.to(reachOf(f, holds), 26, dt)
       touch.sub(wrist).applyQuaternion(place).add(at)
       const off = middles[was[f]!]! - touch.x
-      const near = closes[f]!.to(key >= 0 ? 1 - MathUtils.smoothstep(far, .004, .03) : 0, key >= 0 ? 60 : 14, dt) * (1 - MathUtils.smoothstep(Math.abs(off), .02, .05))
+      const near = closes[f]!.to(key >= 0 ? 1 - smooth(.004, .03, far) : 0, key >= 0 ? 60 : 14, dt) * (1 - smooth(.02, .05, Math.abs(off)))
       if (near > 0) {
         touch.x += off * near
         // Anywhere along the key will do, short of its ends.
         const [deep, front] = isSharp(was[f]!) ? [.05, .095] : [sharpFront + .009, .157]
-        touch.z += (MathUtils.clamp(touch.z, deep, front) - touch.z) * near
+        touch.z += (clamp(touch.z, deep, front) - touch.z) * near
       }
       if (key >= 0) {
         const top = tops[key]! - dipAt(key, touch.z, presses, time) + thick[f]!

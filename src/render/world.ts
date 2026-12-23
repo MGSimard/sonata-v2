@@ -1,6 +1,7 @@
 // Reads the grand, the bench and the Pianist into one vertex format in the grand's own space, so one shader draws them all.
-import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
+import { MeshoptDecoder } from "meshoptimizer/decoder"
 import plan from "../graphics/bench.json"
+import { trapPart, trapParts } from "../graphics/grand.mjs"
 
 const LEG_CUT = .0334
 const ARRAYS = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }
@@ -33,10 +34,15 @@ interface Gltf {
   textures: { extensions: { EXT_texture_webp: { source: number } } }[]
 }
 
-export async function open(url: string) {
+async function fetched(url: string) {
   const response = await fetch(url)
-  if (!response.ok) throw new Error(`Could not load ${url}`)
-  const file = await response.arrayBuffer(), long = new DataView(file).getUint32(12, true), start = 28 + long
+  if (!response.ok) throw new Error(`Could not load ${url}: ${response.status}`)
+  return response
+}
+
+export const open = async (url: string) => parse(await (await fetched(url)).arrayBuffer())
+export async function parse(file: ArrayBuffer) {
+  const long = new DataView(file).getUint32(12, true), start = 28 + long
   const json = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 20, long))) as Gltf
   await MeshoptDecoder.ready
   const views = json.bufferViews.map(({ byteOffset = 0, byteLength, byteStride, extensions }) => {
@@ -58,7 +64,7 @@ export async function open(url: string) {
   }
   return { json, read, bytes: (accessor: number) => views[json.accessors[accessor]!.bufferView]!.bytes, view: (index: number) => views[index]!.bytes }
 }
-export type File = Awaited<ReturnType<typeof open>>
+export type File = Awaited<ReturnType<typeof parse>>
 
 const local = ({ matrix, rotation = [0, 0, 0, 1], scale = [1, 1, 1], translation = [0, 0, 0] }: Node): Matrix => {
   if (matrix) return matrix
@@ -122,14 +128,16 @@ function joined<T extends Float32Array | Int16Array | Uint16Array | Uint32Array>
 }
 
 function addGrand(mesh: Mesh, file: File) {
-  const { parts, palette } = file.json.nodes[0]!.extras!, { attributes, indices } = file.json.meshes[0]!.primitives[0]!
+  const { parts: named, palette } = file.json.nodes[0]!.extras!, parts = [...named, ...trapParts], { attributes, indices } = file.json.meshes[0]!.primitives[0]!
   mesh.palette = palette.map(([r, g, b, rough, metal]) => [r, g, b, rough / 255, metal / 255])
   const bytes = (name: string) => file.bytes(attributes[name]!).buffer
-  const ids = new Uint16Array(bytes("_IDS")), index = new Uint32Array(file.bytes(indices).buffer)
+  const ids = new Uint16Array(bytes("_IDS")), tag = new Float32Array(bytes("_TAG")), index = new Uint32Array(file.bytes(indices).buffer)
+  const traps = new Map(trapParts.map((name, i) => [name, named.length + i]))
+  tag.forEach((kind, i) => { if (kind < 0) ids[i * 2] = traps.get(trapPart(kind) ?? "") ?? 0 })
   // Triangles of moving parts go to the end of everything, so what never moves is one range.
   const still: number[] = [], moving: number[] = []
   for (let i = 0; i < index.length; i += 3) (ids[index[i]! * 2] ? moving : still).push(index[i]!, index[i + 1]!, index[i + 2]!)
-  mesh.push(new Float32Array(bytes("POSITION")), new Int16Array(bytes("NORMAL")), ids, new Float32Array(bytes("_TAG")), still)
+  mesh.push(new Float32Array(bytes("POSITION")), new Int16Array(bytes("NORMAL")), ids, tag, still)
   return { parts, moving: Uint32Array.from(moving) }
 }
 
@@ -163,9 +171,7 @@ function addBench(mesh: Mesh, file: File) {
 
 /** A picture's exact pixels, upside down if `imageOrientation` says so, because three.js counts a picture's rows from its bottom. */
 export async function picture(url: string, options: ImageBitmapOptions = {}) {
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`Could not load ${url}: ${response.status}`)
-  return createImageBitmap(await response.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none", ...options })
+  return createImageBitmap(await (await fetched(url)).blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none", ...options })
 }
 
 /** The pictures inside a file, in the order of its textures. */
@@ -209,14 +215,8 @@ function pixelsOf(image: ImageBitmap) {
   return draw.getImageData(0, 0, image.width, image.height).data
 }
 
-async function plate(name: string) {
-  const response = await fetch(`/piano/${name}.png`)
-  if (!response.ok) throw new Error(`Missing piano texture: ${name}`)
-  return createImageBitmap(await response.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" })
-}
-
 export async function loadWorld() {
-  const [grand, bench, pianist, pinBank, plateRelief] = await Promise.all([open("/piano/grand.glb"), open("/piano/bench.glb"), open("/pianist/pianist.glb"), plate("pin-bank"), plate("plate-relief")])
+  const [grand, bench, pianist, pinBank, plateRelief] = await Promise.all([open("/piano/grand.glb"), open("/piano/bench.glb"), open("/pianist/pianist.glb"), picture("/piano/pin-bank.png"), picture("/piano/plate-relief.png")])
   const mesh = new Mesh(), { parts, moving } = addGrand(mesh, grand)
   addBench(mesh, bench)
   const pianistFrom = mesh.indices, { skeleton, held, pictures } = addPianist(mesh, pianist), movingFrom = mesh.indices
@@ -240,7 +240,5 @@ export type World = Awaited<ReturnType<typeof loadWorld>>
 
 /** The six sides of a painted surrounding. */
 export const loadFaces = (folder: string) => Promise.all(["px", "nx", "py", "ny", "pz", "nz"].map(async face => {
-  const response = await fetch(`/${folder}/${face}.webp`)
-  if (!response.ok) throw new Error(`Could not load the Infinite Horizon ${folder} (${face})`)
-  return createImageBitmap(await response.blob(), { premultiplyAlpha: "premultiply" })
+  return createImageBitmap(await (await fetched(`/${folder}/${face}.webp`)).blob(), { premultiplyAlpha: "premultiply" })
 }))

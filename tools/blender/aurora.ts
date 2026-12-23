@@ -1,11 +1,11 @@
 // The moon giving way to the aurora, over the valley layout.
-import type { SkyState } from "../../src/graphics/aurora"
+import type { SkyState } from "../old-renderer/aurora"
 import { enterFirstPerson, firstPersonView, followPointers, orbitView, startCamera } from "../../src/graphics/camera"
 import type { CameraPlace } from "../../src/graphics/protocol"
-import { buildScene } from "../../src/graphics/scene"
-import { WinterView } from "../../src/graphics/winter"
+import { buildScene } from "../old-renderer/scene"
+import { WinterView } from "../old-renderer/winter"
 import { initial } from "../../src/graphics/groves"
-import { spruceForest } from "../../src/graphics/spruces"
+import { spruceForest } from "../old-renderer/spruces"
 import { WinterMusic } from "../../src/graphics/winter-music"
 
 const canvas = document.querySelector<HTMLCanvasElement>("#scene")!

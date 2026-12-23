@@ -1,4 +1,7 @@
-import type { Point } from "../graphics/view"
+import type { Point } from "../graphics/space"
+
+/** Where a Scene is photographed for the piano's reflections, just above the strings. */
+export const PHOTO: Point = [0, 1, -.9]
 import { UNIFORM, type Gpu } from "./gpu"
 import { NEAR } from "./lens"
 

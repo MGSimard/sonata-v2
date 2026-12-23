@@ -1,4 +1,4 @@
-import { Vector3 } from "three"
+import { Vector3 } from "./space"
 
 /** Where the sakura stands on the water, and how many times larger it is than it was traced. */
 export const SAKURA = [-1.8, -8.8] as const

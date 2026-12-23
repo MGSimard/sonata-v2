@@ -1,6 +1,6 @@
-import { Euler, Matrix4, Quaternion, Vector3 } from "three"
 import { initial } from "../../graphics/groves"
 import type { Quality } from "../../graphics/protocol"
+import { Matrix4, Quaternion, Vector3 } from "../../graphics/space"
 import { HAND_LANTERN, ROCKS, ROCK_KINDS, groundHeight, seeded } from "../../graphics/winter-place"
 import { INDEX, VERTEX, type Gpu } from "../gpu"
 import { sides, type Plane } from "../groups"
@@ -75,7 +75,8 @@ export async function layRocks(gpu: Gpu, layout: GPUBindGroupLayout) {
   const kinds = await Promise.all([...ROCK_KINDS].map(async kind => {
     const file = await open(`/winter/rock-${kind}.glb`), pictures = await picturesIn(file), standing = ROCKS.filter(rock => rock.kind === kind)
     const each = Float32Array.from(standing.flatMap(({ x, y, z, size, turn, lean, foot }) => {
-      const m = new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(lean, turn, -lean * .6)), new Vector3(size, size, size)).toArray()
+      const turned = (axis: [number, number, number], angle: number) => new Quaternion().setFromAxisAngle(new Vector3(...axis), angle)
+      const { elements: m } = new Matrix4().compose(new Vector3(x, y, z), turned([1, 0, 0], lean).multiply(turned([0, 1, 0], turn)).multiply(turned([0, 0, 1], -lean * .6)), new Vector3(size, size, size))
       m[15] = foot
       return m
     }))

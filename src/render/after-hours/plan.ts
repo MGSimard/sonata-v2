@@ -7,9 +7,9 @@ import {
   BOUNCE_GRID, CEILING, CONSOLE, CORNER, COVE, COVE_HEIGHT, COVE_STRIPS, DAYLIGHT, DECK, DISPLAY, FRAME, LAMP, LIBRARY, NICHE, PRINT_AT, RUG, STACKS, SUN, TABLE, TEA_TABLE,
   wallPoint, WALLS, WINDOW,
 } from "../../graphics/after-hours-place"
-import { PHOTO } from "../../graphics/after-hours-surfaces"
 import { CONTACT } from "../../graphics/contact-shadows"
 import { BOOK_SETBACK } from "../../graphics/library"
+import { PHOTO } from "../cameras"
 import { SPEED, FADE } from "../../graphics/after-hours-song"
 
 /** The sun's shadow map, across and down the glass. */

@@ -1,10 +1,8 @@
 import type { Moment } from "../../audio/ambience"
-import { PULSES, type Pulse, type SkyState } from "../../graphics/aurora"
 import type { Quality } from "../../graphics/protocol"
-import { PLACE } from "../../graphics/reflection"
-import { noise } from "../../graphics/scene"
-import { WinterMusic } from "../../graphics/winter-music"
-import { Cameras } from "../cameras"
+import { noise } from "../../graphics/noise"
+import { PULSES, type Pulse, type SkyState, WinterMusic } from "../../graphics/winter-music"
+import { PHOTO, Cameras } from "../cameras"
 import { depthOf, Film, fresh, onto } from "../film"
 import { Glow, type Tints } from "../glow"
 import { DEPTH, HDR, INDEX, UNIFORM, type Gpu } from "../gpu"
@@ -75,7 +73,7 @@ export class Winter implements SceneView {
     this.#shared = room(this.#lens.data.byteLength, UNIFORM)
     this.#night = room(this.#sky.byteLength, UNIFORM)
 
-    const cameras = new Cameras(), around = cameras.cube(PLACE as [number, number, number]), at = shadowCameras(cameras), fixed = cameras.buffer(gpu)
+    const cameras = new Cameras(), around = cameras.cube(PHOTO), at = shadowCameras(cameras), fixed = cameras.buffer(gpu)
     const cube = (size: number) => target(size, size, HDR, 1, { layers: 6, levels: levelsOf(size) })
     const wide = quality === "low" ? 1024 : 2048, ground = { low: 1024, medium: 1536, high: 2048 }[quality]
     const environment = cube(256), clearing = cube(512), curtains = target(wide, wide, HDR, 1, { levels: levelsOf(wide) }), shadows = target(ground, ground, HDR, 1, { levels: levelsOf(ground) })

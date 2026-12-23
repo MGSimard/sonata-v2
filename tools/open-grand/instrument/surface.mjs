@@ -1,5 +1,3 @@
-import * as T from 'three'
-
 // Seamless relief in material coordinates. One tile describes 68 mm of
 // sprayed bronze. Red and green hold dH, blue the metallic powder, alpha
 // the slower variation of the binder. The coarse map sets the same
@@ -33,12 +31,5 @@ export function surfaceGrain(){
     data[4*i+2]=128+244*powder[i]
     data[4*i+3]=128+380*coat[i]
   }
-  const texture=new T.DataTexture(new Uint8Array(data.buffer),n,n)
-  texture.wrapS=texture.wrapT=T.RepeatWrapping
-  texture.minFilter=T.LinearMipmapLinearFilter
-  texture.magFilter=T.LinearFilter
-  texture.anisotropy=4
-  texture.generateMipmaps=true
-  texture.needsUpdate=true
-  return texture
+  return {data:new Uint8Array(data.buffer),width:n}
 }

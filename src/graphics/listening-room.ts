@@ -1,10 +1,12 @@
 // The walls of the listening room with everything built into them (docs/scenes/after-hours).
-import { BufferGeometry, Float32BufferAttribute, FrontSide, Group, type Material, Mesh, type Side } from "three"
 import { CEILING, CORNER, corner, GLOW, NOOK, PANEL_FROM, type Plan, SLATS, WALLS, WINDOW } from "./after-hours-place"
-import type { Finish } from "./after-hours-surfaces"
 import doorPlan from "./door.json"
 import { library } from "./library"
 import { recordWall } from "./record-wall"
+import type { Piece, Shape } from "./shape"
+
+/** The finishes of the walls and shelves, by the name a surface asks for. Glossy ones mirror the room; `glow` only shines. */
+export type Finish = "plaster" | "panel" | "dark" | "wood" | "glass" | "display" | "records" | "books" | "glow"
 
 /** Base colours of the finishes, display-encoded. The finishes vary them. */
 export const CLAY = {
@@ -12,11 +14,11 @@ export const CLAY = {
   velvet: "#52232a", wood: "#60412d", records: "#6b5b4c", metal: "#26221f",
 } as const
 
-/** A colour from CLAY (the finish's own unless `tone` names another), any glow, contact shadow, the way wood's grain runs in GLSL, and what the wood is part of. */
-export type Options = { tone?: keyof typeof CLAY, glow?: number[], contact?: boolean, side?: Side, grain?: string, stands?: "shelf" | "library" }
+/** A colour from CLAY (the finish's own unless `tone` names another), any glow, whether both sides show, whether wood's grain runs up, and what the wood is part of. */
+export type Options = { tone?: keyof typeof CLAY, glow?: number[], thin?: boolean, upright?: boolean, stands?: "shelf" | "library" }
 
 /** A strip of wall along a path, from `bottom` to `top`, facing into the room, which lies to the left of the way the path runs. */
-function wall(path: readonly Plan[], bottom: number, top: number, inset = 0, start = 0) {
+function wall(path: readonly Plan[], bottom: number, top: number, inset = 0, start = 0): Shape {
   const position: number[] = [], normal: number[] = [], uv: number[] = []
   const lengths = lengthsAlong(path)
   const inward = path.map((_, i) => {
@@ -33,11 +35,7 @@ function wall(path: readonly Plan[], bottom: number, top: number, inset = 0, sta
     const [u, v] = [start + lengths[i]!, start + lengths[i + 1]!]
     uv.push(u, bottom, v, bottom, v, top, u, bottom, v, top, u, top)
   }
-  const geometry = new BufferGeometry()
-  geometry.setAttribute("position", new Float32BufferAttribute(position, 3))
-  geometry.setAttribute("normal", new Float32BufferAttribute(normal, 3))
-  geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2))
-  return geometry
+  return { position, normal, uv, index: position.slice(0, position.length / 3).map((_, i) => i) }
 }
 
 /** How far along a path each of its points lies, in metres. */
@@ -48,26 +46,21 @@ function lengthsAlong(path: readonly Plan[]) {
 }
 
 /** The walls, the shelves and what stands on them. `finish` makes the surface for each. */
-export function listeningRoom(finish: (kind: Finish, options?: Options) => Material) {
-  const room = new Group()
-  const put = (geometry: BufferGeometry, material: Material) => {
-    const mesh = new Mesh(geometry, material)
-    room.add(mesh)
-    return mesh
-  }
+export function listeningRoom<F>(finish: (kind: Finish, options?: Options) => F) {
+  const room: Piece<F>[] = []
+  const put = (shape: Shape, own: F) => room.push({ shape, finish: own })
 
   // The plaster follows the curve of the banquette up to the ceiling.
-  const inside = { side: FrontSide as Side }
   const { front, back, curtains, shelves } = WALLS
-  const backing = finish("dark", inside)
+  const backing = finish("dark")
   const { left, right, sill, head: lintel } = WINDOW
   put(wall([[front, curtains], [right, curtains]], 0, CEILING), backing)
   put(wall([[left, curtains], [SLATS.start, curtains]], 0, CEILING), backing)
   put(wall([[right, curtains], [left, curtains]], 0, sill), backing)
   put(wall([[right, curtains], [left, curtains]], lintel, CEILING), backing)
-  put(wall(NOOK, 0, CEILING), finish("plaster", inside))
+  put(wall(NOOK, 0, CEILING), finish("plaster"))
   const panelled: Plan[] = [[back, PANEL_FROM], [back, CORNER.z], ...corner().slice(1), [front, shelves], [front, curtains]]
-  const panel = finish("panel", inside)
+  const panel = finish("panel")
   put(wall(panelled.slice(0, 2), 0, CEILING), panel)
   // Cut the opening through the front wall. Keep the grain registered across the lintel.
   const { z, width, height, gap, jamb, undercut } = doorPlan
@@ -75,19 +68,19 @@ export function listeningRoom(finish: (kind: Finish, options?: Options) => Mater
   for (const [a, b, bottom] of [[shelves, z - half, 0], [z - half, z + half, head], [z + half, curtains, 0]] as const) {
     put(wall([[front, a], [front, b]], bottom, CEILING, 0, a - shelves), panel)
   }
-  const shelf = finish("wood", { stands: "shelf" }), liner = finish("wood", { grain: "vUv.yx", tone: "panel", stands: "shelf" })
-  const glass = finish("glass", inside)
-  const shadow = finish("dark")
-  room.add(recordWall({
-    panel, shadow, shelf, liner, glass, display: finish("display", inside),
-    pilot: finish("glow", { glow: [.97, .417, .116], side: FrontSide }),
-    records: finish("records", inside),
+  const shelf = finish("wood", { stands: "shelf", thin: true }), liner = finish("wood", { upright: true, tone: "panel", stands: "shelf", thin: true })
+  const glass = finish("glass")
+  const shadow = finish("dark", { thin: true })
+  room.push(...recordWall({
+    panel, shadow, shelf, liner, glass, display: finish("display"),
+    pilot: finish("glow", { glow: [.97, .417, .116] }),
+    records: finish("records"),
   }))
   // Books round the corner, in walnut that darkens toward the back of each cubby.
-  const wood = finish("wood", { stands: "library" }), lining = finish("wood", { tone: "panel", stands: "library" })
-  room.add(library({ panel, shadow, liner: lining, wood, books: finish("books", inside) }))
+  const wood = finish("wood", { stands: "library", thin: true }), lining = finish("wood", { tone: "panel", stands: "library", thin: true })
+  room.push(...library({ panel, shadow, liner: lining, wood, books: finish("books") }))
   // The cove's glowing slot along the top of the panelling, all the way round to the curtains.
-  put(wall(panelled, CEILING - .012, CEILING, .004), finish("glow", { glow: GLOW.cove, side: FrontSide }))
+  put(wall(panelled, CEILING - .012, CEILING, .004), finish("glow", { glow: GLOW.cove }))
 
   return room
 }

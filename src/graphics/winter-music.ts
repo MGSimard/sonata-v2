@@ -1,8 +1,13 @@
-import { type Pulse, PULSES, type SkyState } from "./aurora"
-
 // What the music does to the Winter Clearing. Nothing shows while a passage builds. When it has gone on long enough, a strong
 // moment sets it off: the moon dims and the snow hangs still, then the aurora opens down the valley and follows the playing.
 // It leaves when the music does, and the moon comes back.
+
+/** How the sky stands: each from 0 to 1. `moon` is its light, `open` how far the aurora has appeared, `active` how far it has broken from quiet arcs into folds and rays. */
+export interface SkyState { moon: number; open: number; active: number }
+/** A wave of brightness that notes send through the aurora: when it set out, where on the piano from 0 to 1 they lie, and its strength. */
+export interface Pulse { start: number; place: number; power: number }
+/** How many waves can run through it at once. */
+export const PULSES = 5
 
 /** Seconds of steady playing before it may begin, how long it then waits for a strong moment, and how long it rests afterwards. */
 const PASSAGE = 30, PATIENCE = 8, REST = 45

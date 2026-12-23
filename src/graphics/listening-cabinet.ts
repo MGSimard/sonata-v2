@@ -1,7 +1,6 @@
-import {
-  BoxGeometry, type BufferGeometry, Color, CylinderGeometry, InstancedMesh, LatheGeometry, type Material, Matrix4, Vector2,
-} from "three"
 import { DISPLAY, NICHE } from "./after-hours-place"
+import { box as cuboid, cylinder, lathe, type Piece, type Shape } from "./shape"
+import { Matrix4 } from "./space"
 
 const { left, counter, top, boards, thickness } = NICHE
 const width = (DISPLAY.end - left) / DISPLAY.doors
@@ -10,19 +9,13 @@ const brass = 0xb38a51, black = 0x241d19, cream = 0xe3cfaa, silver = 0xb0a699
 const colours = [0x613021, 0x352725, 0x8c6941, 0x343b35, 0x713527, 0x463c32, 0xa89470]
 
 /** Each group sits tangent to the curved wall at its own station. Dimensions in metres. */
-export function cabinetContents(finish: Material, pilot: Material) {
-  const parts: { mesh: InstancedMesh, u: number, y: number, d: number }[] = []
-  const cube = new BoxGeometry(), cylinder = new CylinderGeometry(1, 1, 1, 48)
+export function cabinetContents<F>(finish: F, pilot: F) {
+  const parts: (Required<Piece<F>> & { u: number, y: number, d: number })[] = []
+  const cube = cuboid(), round = cylinder(48)
   function place(u: number, y: number, d: number) {
     const boxes: Matrix4[] = [], colours: number[] = [], knobs: Matrix4[] = [], metal: number[] = []
-    function add(shape: BufferGeometry, matrices: Matrix4[], tints: number[], material = finish) {
-      if (!matrices.length) return
-      const mesh = new InstancedMesh(shape, material, matrices.length)
-      matrices.forEach((m, i) => {
-        mesh.setMatrixAt(i, m)
-        mesh.setColorAt(i, new Color(tints[i]!))
-      })
-      parts.push({ mesh, u, y, d })
+    function add(shape: Shape, places: Matrix4[], tints: number[], own = finish) {
+      if (places.length) parts.push({ finish: own, shape, places, tints, u, y, d })
     }
     function box(x: number, h: number, z: number, w: number, height: number, depth: number, tint: number, angle = 0) {
       const m = new Matrix4().makeRotationZ(angle)
@@ -36,7 +29,7 @@ export function cabinetContents(finish: Material, pilot: Material) {
     }
     function done() {
       add(cube, boxes, colours)
-      add(cylinder, knobs, metal)
+      add(round, knobs, metal)
     }
     return { box, disc, add, done }
   }
@@ -80,7 +73,7 @@ export function cabinetContents(finish: Material, pilot: Material) {
       ? [[0,0],[.43,0],[.45,.13],[.63,.24],[.84,.52],[.97,.83],[1,1],[.96,1],[.81,.63],[.52,.35],[0,.24]]
       : [[0,0],[.58,0],[.59,.04],[.71,.066],[.92,.19],[1,.32],[.99,.45],[.9,.55],[.68,.67],[.38,.76],
          [.31,.805],[.29,.96],[.32,.98],[.32,1],[.25,1],[.24,.80],[0,.7]]
-    const shape = new LatheGeometry(profile.map(([r, v]) => new Vector2(r! * w/2, v! * h)), 56)
+    const shape = lathe(profile.map(([r, v]) => [r! * w/2, v! * h] as const), 56)
     place(u, y, .209).add(shape, [new Matrix4()], [tint])
   }
 

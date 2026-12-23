@@ -1,5 +1,5 @@
 import * as T from "three"
-import { family, HEIGHT, impostors, place, prepare, scaleX, span, updateImpostors, VIEWS, WIDTH, type Stand } from "../../src/graphics/spruces"
+import { family, HEIGHT, impostors, place, prepare, scaleX, span, updateImpostors, VIEWS, WIDTH, type Stand } from "../old-renderer/spruces"
 
 const base = "/assets/winter-clearing/trees/blender/"
 /** The close-up family, or the full export from Blender. Both stay out of the app. */

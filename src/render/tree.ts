@@ -2,7 +2,7 @@ import { barkTexture, SLOPE_RANGE } from "../graphics/bark"
 import { blossomTexture } from "../graphics/blossom"
 import type { Quality } from "../graphics/protocol"
 import { growSakura, type SakuraShape } from "../graphics/sakura-shape"
-import type { Point } from "../graphics/view"
+import type { Point } from "../graphics/space"
 import { COPY_DST, INDEX, STORAGE, UNIFORM, VERTEX, type Gpu } from "./gpu"
 import { grouped, type Run } from "./groups"
 import SORT from "./shaders/sort.wgsl?raw"
@@ -50,7 +50,7 @@ function litBlocks({ sprays: { place, count }, wood: { position } }: SakuraShape
 export function plantTree(gpu: Gpu, quality: Quality) {
   const { device, queue, buffer, room, layout, bind } = gpu
   const shape = growSakura(quality), { place, facing, light, count } = shape.sprays
-  const sprays = blossomTexture().image as { data: Uint8Array; width: number }, bark = barkTexture().image as { data: Uint8Array; width: number }
+  const sprays = blossomTexture(), bark = barkTexture()
   const { index, groups } = grouped(shape.wood.position, shape.wood.index, 3400, grown)
 
   const { position, normal, grain, shelter } = shape.wood

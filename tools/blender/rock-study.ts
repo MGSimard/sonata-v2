@@ -1,10 +1,10 @@
 // The four rocks side by side in the Scene's own light, close enough to judge the stone and the snow's edge.
 import { PerspectiveCamera, Scene, WebGLRenderer } from "three"
-import { NightSky } from "../../src/graphics/night-sky"
-import { rocks } from "../../src/graphics/rocks"
-import { buildScene } from "../../src/graphics/scene"
-import { Shadows } from "../../src/graphics/shadows"
-import { noiseTexture } from "../../src/graphics/view"
+import { NightSky } from "../old-renderer/night-sky"
+import { rocks } from "../old-renderer/rocks"
+import { buildScene } from "../old-renderer/scene"
+import { Shadows } from "../old-renderer/shadows"
+import { noiseTexture } from "../old-renderer/view"
 import { ROCKS } from "../../src/graphics/winter-place"
 
 const renderer = new WebGLRenderer({ canvas: document.querySelector("canvas")!, antialias: true, preserveDrawingBuffer: true })

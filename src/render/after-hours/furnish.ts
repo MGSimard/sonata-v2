@@ -1,12 +1,12 @@
-import { BufferGeometry, Color, Euler, FrontSide, InstancedMesh, Material, Matrix4, Mesh, type Object3D, Quaternion, Vector3 } from "three"
 import { DECK, GLOW, NICHE, type Plan, RUG, SLATS, TABLE, WALLS } from "../../graphics/after-hours-place"
-import type { Finish } from "../../graphics/after-hours-surfaces"
 import seatPlan from "../../graphics/banquette.json"
 import { contactShadows } from "../../graphics/contact-shadows"
 import doorPlan from "../../graphics/door.json"
 import tablePlan from "../../graphics/lamp-table.json"
-import { CLAY, listeningRoom, type Options } from "../../graphics/listening-room"
+import { CLAY, type Finish, listeningRoom, type Options } from "../../graphics/listening-room"
 import { displayJacket } from "../../graphics/record-wall"
+import type { Piece } from "../../graphics/shape"
+import { Matrix4, Quaternion, Vector3 } from "../../graphics/space"
 import { INDEX, STORAGE, VERTEX, type Gpu } from "../gpu"
 import { grouped, inView, type Plane, type Run } from "../groups"
 import { open, picture, picturesIn, type GltfMaterial } from "../world"
@@ -30,6 +30,8 @@ interface Batch { as: Dressed; thin: boolean; group: GPUBindGroup; corners: GPUB
 
 /** The Scene's colours are powers of 2.2 of display values, so a file's colours take that curve too. */
 const own = (linear: Rgb) => linear.map(v => (v < .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055) ** 2.2)
+/** A 0xrrggbb colour as light. */
+const light = (hex: number) => [16, 8, 0].map(shift => { const v = (hex >> shift & 255) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 })
 const clay = (tone: keyof typeof CLAY) => [1, 3, 5].map(i => (parseInt(CLAY[tone].slice(i, i + 2), 16) / 255) ** 2.2)
 
 /** Collects the room's triangles in the world, then puts each surface that one shader can draw into one batch. */
@@ -104,37 +106,26 @@ class Workbench {
   }
 }
 
-/** The walls and shelves, whose shapes today's renderer shares. Its materials only carry which finish they ask for. */
-function build(bench: Workbench, root: Object3D) {
-  const looks = new Map<Material, Look>(), at = new Matrix4(), one = new Matrix4(), tint = new Color()
-  root.updateMatrixWorld()
-  root.traverse(part => {
-    if (!(part instanceof Mesh)) return
-    const material = part.material as Material, geometry = part.geometry as BufferGeometry
-    let look = looks.get(material)
-    if (!look) looks.set(material, look = material.userData as Look)
-    const { position, normal, uv } = geometry.attributes as Record<string, { array: ArrayLike<number> }>, count = position!.array.length / 3
-    const put = (matrix: Matrix4, first?: number[], second?: number[]) => bench.add(look, matrix, position!.array, normal!.array, uv?.array, geometry.index?.array, first, second)
-    const corners = (of: (i: number) => number[]) => Array.from({ length: count }, (_, i) => of(i)).flat()
-    if (!(part instanceof InstancedMesh)) return put(part.matrixWorld)
-    for (let i = 0; i < part.count; i++) {
-      part.getMatrixAt(i, one)
-      at.multiplyMatrices(part.matrixWorld, one)
-      const [x, y, z] = [12, 13, 14].map(k => Math.fround(one.elements[k]!)) as [number, number, number], p = position!.array, n = normal!.array
-      if (look.as === "display") { part.getColorAt(i, tint); put(at, corners(() => [tint.r, tint.g, tint.b, 0])) }
-      else if (look.as === "records") put(at, corners(i => [p[i * 3]!, 0, Math.abs(n[i * 3]!), 0]), corners(() => [x, y, z, 0]))
-      else if (look.as === "books") put(at, corners(i => [p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!, [n[i * 3]!, n[i * 3 + 1]!, n[i * 3 + 2]!].findIndex(v => Math.abs(v) > .5) + (n[i * 3]! + n[i * 3 + 1]! + n[i * 3 + 2]! < 0 ? 3 : 0)]), corners(() => [x, y, z, 0]))
-      else put(at)
-    }
-  })
+/** The walls and shelves, and what stands on them. */
+function build(bench: Workbench, pieces: Piece<Look>[]) {
+  const here = new Matrix4()
+  for (const { shape: { position: p, normal: n, uv, index }, finish: look, places = [here], tints } of pieces) {
+    const count = p.length / 3, corners = (of: (i: number) => number[]) => Array.from({ length: count }, (_, i) => of(i)).flat()
+    places.forEach((place, k) => {
+      const [x, y, z] = [12, 13, 14].map(i => Math.fround(place.elements[i]!)) as [number, number, number], put = (first?: number[], second?: number[]) => bench.add(look, place, p, n, uv, index, first, second)
+      if (tints) put(corners(() => [...light(tints[k]!), 0]))
+      else if (look.as === "records") put(corners(i => [p[i * 3]!, 0, Math.abs(n[i * 3]!), 0]), corners(() => [x, y, z, 0]))
+      else if (look.as === "books") put(corners(i => [p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!, [n[i * 3]!, n[i * 3 + 1]!, n[i * 3 + 2]!].findIndex(v => Math.abs(v) > .5) + (n[i * 3]! + n[i * 3 + 1]! + n[i * 3 + 2]! < 0 ? 3 : 0)]), corners(() => [x, y, z, 0]))
+      else put()
+    })
+  }
 }
 
-function builtIn(kind: Finish, { tone, glow, side, grain, stands }: Options = {}): Look {
-  const thin = side !== FrontSide, colour = tone ?? kind in CLAY ? clay(tone ?? kind as keyof typeof CLAY) : undefined
-  if (kind === "wood") return { as: stands === "library" ? "cubby" : "shelf", thin, colour, kind: grain ? 1 : 0 }
+function builtIn(kind: Finish, { tone, glow, thin, upright, stands }: Options = {}): Look {
+  const colour = tone ?? kind in CLAY ? clay(tone ?? kind as keyof typeof CLAY) : undefined
+  if (kind === "wood") return { as: stands === "library" ? "cubby" : "shelf", thin, colour, kind: upright ? 1 : 0 }
   return { as: kind as Dressed, thin, colour, glow }
 }
-const wrapped = (look: Look) => Object.assign(new Material(), { userData: look })
 
 /** What the shaders need to know about one material of a file. */
 type Dress = (source: Source) => Look
@@ -184,24 +175,24 @@ async function stand(gpu: Gpu, bench: Workbench, name: string, [x, z]: Plan, dre
       if (look.as === "leather") {
         const t = read(TANGENT!), v = new Vector3()
         tangent = Array.from(t)
-        for (let i = 0; i < t.length; i += wide) v.fromArray(t, i).transformDirection(matrix).toArray(tangent, i)
+        for (let i = 0; i < t.length; i += wide) tangent.splice(i, 3, ...v.set(t[i]!, t[i + 1]!, t[i + 2]!).transformDirection(matrix).toArray())
       }
       const tinted = look.as === "planks" || look.as === "ceiling" || look.as === "trim" || look.as === "leather"
       bench.add(look, matrix, position, read(NORMAL!), TEXCOORD_0 === undefined ? undefined : read(TEXCOORD_0), read(indices), tinted ? tint ?? new Array<number>(position.length / 3 * wide).fill(1) : undefined, tangent)
-      if (touch) for (let i = 0, p = new Vector3(); i < position.length; i += 3) if (position[i + 1]! <= .01) { p.fromArray(position, i).applyMatrix4(matrix); touch(p.x, p.y, p.z) }
+      if (touch) for (let i = 0, p = new Vector3(); i < position.length; i += 3) if (position[i + 1]! <= .01) { p.set(position[i]!, position[i + 1]!, position[i + 2]!).applyMatrix4(matrix); touch(p.x, p.y, p.z) }
     }
     children.forEach(child => walk(child, matrix))
   }
-  const placed = new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(0, turn, 0)), new Vector3(1, 1, 1))
+  const placed = new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn), new Vector3(1, 1, 1))
   for (const root of json.scenes[0]!.nodes) walk(root, placed)
 }
 
 /** Everything in the room but the piano and the Pianist, ready to draw. */
 export async function furnish(gpu: Gpu, layout: GPUBindGroupLayout) {
   const { image } = gpu, bench = new Workbench(), hems: Plan[] = [], flipped = { imageOrientation: "flipY" } as const
-  build(bench, listeningRoom((kind, options) => wrapped(builtIn(kind, options))))
+  build(bench, listeningRoom(builtIn))
   const [pines, trees] = await Promise.all([picture("/after-hours/pines.webp", flipped), picture("/winter/spruce-far-colour.webp", flipped)]), spruces = image(trees)
-  build(bench, displayJacket(wrapped({ as: "print", pictures: [image(pines, { srgb: true })] }), wrapped(builtIn("dark", { side: FrontSide }))))
+  build(bench, displayJacket<Look>({ as: "print", pictures: [image(pines, { srgb: true })] }, builtIn("dark")))
   const { x, z } = seatPlan
   await Promise.all([
     stand(gpu, bench, "banquette", [x, z], leather, { turn: -seatPlan.start * Math.PI / 180 }),

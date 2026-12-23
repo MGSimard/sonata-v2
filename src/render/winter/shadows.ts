@@ -1,4 +1,4 @@
-import type { Point } from "../../graphics/view"
+import type { Point } from "../../graphics/space"
 import { KEY, LAMP } from "../../graphics/winter-place"
 import { cross, unit, type Cameras } from "../cameras"
 import { depthOf, type Film, fresh, onto } from "../film"

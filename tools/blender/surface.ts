@@ -1,4 +1,4 @@
-import { dress } from "../../src/graphics/spruce-material"
+import { dress } from "../old-renderer/spruce-material"
 import * as T from "three"
 import { models } from "./distance"
 import { KEY, groundHeight } from "../../src/graphics/winter-place"

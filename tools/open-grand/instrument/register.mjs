@@ -1,19 +1,19 @@
 import {rankWidth} from '../action/shift.mjs';
 import {capstan,dip,keyLimit,K,trigger,wippenAngle,extraBore} from '../action/linkage.mjs';
-import * as T from 'three';
-import {course} from './piano/scale.mjs';
+import {Matrix4,Vector3} from '../../../src/graphics/space.ts';
+import {course,smoothstep} from './piano/scale.mjs';
 import {plateLift} from './piano/plate-bores.mjs';
 
 // Align each felt crown with the acoustic strike point. For a widened
 // unison the centre is the mean of the individual string centre lines.
 export function register(i){
   const {x,y,z,end,radius,wound,at}=course(i);
-  const impact=new T.Vector3(x,y,z).lerp(new T.Vector3(...end),at);
+  const impact=new Vector3(x,y,z).lerp(new Vector3(...end),at);
   impact.y+=plateLift-(wound||radius);
-  const transform=new T.Matrix4().makeScale(.001,.001,.001*rankWidth);
+  const transform=new Matrix4().makeScale(.001,.001,.001*rankWidth);
   const stackY=impact.y-.001*extraBore(i+21);
   transform.setPosition(impact.x-.462,stackY-.190,impact.z);
-  return {impact,stackY,transform,at,headWidth:1-.26*T.MathUtils.smoothstep(i,62,87)};
+  return {impact,stackY,transform,at,headWidth:1-.26*smoothstep(i,62,87)};
 }
 
 // The section has a straight key. The full keyboard has a common front

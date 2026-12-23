@@ -1,5 +1,3 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter } from "three"
-
 const SIZE = 1024
 const TAU = 2 * Math.PI
 
@@ -68,11 +66,5 @@ export function blossomTexture() {
     for (let k = 0; k < 3; k++) pixels[i + k] = data[i + k]! * alpha / 255
     pixels[i + 3] = alpha
   }
-  const texture = new DataTexture(pixels, SIZE, SIZE)
-  texture.magFilter = LinearFilter
-  texture.minFilter = LinearMipmapLinearFilter
-  texture.generateMipmaps = true
-  texture.anisotropy = 4
-  texture.needsUpdate = true
-  return texture
+  return { data: pixels, width: SIZE }
 }

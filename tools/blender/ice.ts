@@ -1,8 +1,8 @@
 // Judges the ice in the real clearing, on either shore, from fixed views. ?ice=ring|channel&view=open|low|above|near|rockleft|rockright
 import { firstPersonView, followPointers, orbitView, startCamera } from "../../src/graphics/camera"
 import type { CameraPlace } from "../../src/graphics/protocol"
-import { buildScene } from "../../src/graphics/scene"
-import { WinterView } from "../../src/graphics/winter"
+import { buildScene } from "../old-renderer/scene"
+import { WinterView } from "../old-renderer/winter"
 
 const canvas = document.querySelector("canvas")!
 const query = new URLSearchParams(location.search)

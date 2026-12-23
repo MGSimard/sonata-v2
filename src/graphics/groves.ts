@@ -1,5 +1,7 @@
 import { VALLEY_TREES, groundHeight, treeRoom } from "./winter-place"
-import { varieties, type Stand } from "./spruces"
+
+export const varieties = ["Classic", "Staggered", "Young", "Sapling", "High crown", "Windswept", "Snowbound", "Old growth"] as const
+export type Stand = { x: number, y: number, z: number, height: number, yaw: number, layout: number, breadth?: number }
 
 export type Point = { x: number, z: number }
 export type Tree = Stand & { pinned?: boolean }

@@ -1,7 +1,5 @@
 import { BOUNCE_GRID, CEILING, DAYLIGHT, LAMP } from "../../graphics/after-hours-place"
-import { PHOTO } from "../../graphics/after-hours-surfaces"
-import type { Point } from "../../graphics/view"
-import { Cameras } from "../cameras"
+import { Cameras, PHOTO } from "../cameras"
 import { depthOf, type Film, fresh } from "../film"
 import { DEPTH, HDR, type Gpu } from "../gpu"
 import type { Instrument } from "../instrument"
@@ -29,7 +27,7 @@ const stringsCamera = () => {
   return [1 / halfWidth, 0, 0, 0, 0, 0, 1 / deep, 0, 0, -1 / halfLength, 0, 0, 0, z / halfLength, -LOWEST / deep, 1]
 }
 export const roomCameras = () => {
-  const cameras = new Cameras(), eye = [...PHOTO] as Point
+  const cameras = new Cameras(), eye = PHOTO
   return { cameras, lamp: cameras.cube([...LAMP], LAMP_NEAR), photo: cameras.cube(eye, NEAR, true), sun: cameras.add(sunCamera(), eye), above: cameras.add(stringsCamera(), [0, HIGHEST + 1, STRINGS.z]) }
 }
 

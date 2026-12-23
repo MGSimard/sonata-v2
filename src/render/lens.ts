@@ -1,10 +1,10 @@
-import type { Point } from "../graphics/view"
+import type { Point } from "../graphics/space"
 
 export const NEAR = .05
 const SUN: Point = [-.8697, .042, -.4919]
 type Box = readonly [readonly [number, number], readonly [number, number], readonly [number, number]]
-/** Every part of the piano that a note moves lies in this box, except the pedal. */
-const ACTION: Box = [[-.68, .68], [.55, 1.04], [-2.05, .2]]
+/** Every part of the piano that a note moves lies in this box, and the pedal with its rod in the next. */
+const ACTION: Box = [[-.68, .68], [.49, 1.04], [-2.05, .2]], PEDAL: Box = [[.07, .14], [0, .5], [-.33, -.02]]
 /** The Pianist's reach, with the pedal under the foot. */
 const FIGURE: Box = [[-.8, .8], [0, 1.5], [-.35, 1.1]]
 
@@ -70,7 +70,7 @@ export class Lens {
     data.set(f, 52)
     const ahead = dot(f, SUN), x = dot(r, SUN) / broad / ahead, y = (dot(u, SUN) / ahead - middle) / tall
     data.set([x * .5 + .5, .5 - y * .5, Math.min(1, Math.max(0, (ahead - .1) / .4)), aspect], 36)
-    const boxes = firstPerson ? [ACTION] : [ACTION, FIGURE]
+    const boxes = firstPerson ? [ACTION, PEDAL] : [ACTION, FIGURE]
     this.rect.set(this.#around(boxes, 1, 0))
     this.below.set(this.#around(boxes, -1, Math.floor(this.waterFrom * size[1])))
   }

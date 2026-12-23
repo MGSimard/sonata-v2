@@ -1,9 +1,7 @@
-import {
-  BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, type Material, Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3,
-} from "three"
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { CEILING, CORNER, DISPLAY, NICHE, PRINT_AT, STACKS, WALLS } from "./after-hours-place"
 import { cabinetContents } from "./listening-cabinet"
+import { box, type Piece, plane, ribbon as strip } from "./shape"
+import { Matrix4, Quaternion, Vector3 } from "./space"
 import { seeded } from "./winter-place"
 
 const { left, crown, right, spring, top, counter, depth, boards, thickness } = NICHE
@@ -29,36 +27,24 @@ function span(from: number, to: number) {
   return [from, ...stations.filter(u => u > from && u < to), to]
 }
 
-type Finishes = Record<"panel" | "shadow" | "shelf" | "liner" | "records" | "glass" | "display" | "pilot", Material>
+type Finishes<F> = Record<"panel" | "shadow" | "shelf" | "liner" | "records" | "glass" | "display" | "pilot", F>
 
-export function recordWall(material: Finishes) {
-  const wall = new Group()
-  // Strips that share a finish are drawn as one mesh.
-  const strips = new Map<Material, BufferGeometry[]>()
+const up = new Vector3(0, 1, 0)
+/** How far the wall has turned at a station. */
+const turnAt = (u: number) => new Quaternion().setFromAxisAngle(up, Math.max(0, bend - u) / radius)
+const unscaled = new Vector3(1, 1, 1)
+
+export function recordWall<F>(material: Finishes<F>) {
+  const pieces: Piece<F>[] = []
   // Each pair of vertices spans the face of a board, its return, or a section of wall.
-  function ribbon(surface: Material, samples: number[], section: (s: number) => [Point, Point]) {
-    const vertices: number[] = [], uv: number[] = [], index: number[] = []
-    samples.forEach((s, i) => {
-      for (const p of section(s)) {
-        vertices.push(...position(p).toArray())
-        uv.push(p[0], p[1] + p[2])
-      }
-      const j = i * 2
-      if (i) index.push(j - 2, j, j + 1, j - 2, j + 1, j - 1)
+  function ribbon(finish: F, samples: number[], section: (s: number) => [Point, Point]) {
+    const shape = strip(samples, section, ([u, y, d]) => [u!, y! + d!], point => position(point as Point).toArray())
+    // The reflection must follow the true curve, including at the ends of each door.
+    if (finish === material.glass) shape.normal = samples.flatMap(u => {
+      const a = Math.max(0, bend - u) / radius, out = [Math.sin(a), 0, Math.cos(a)]
+      return [...out, ...out]
     })
-    const geometry = new BufferGeometry()
-    geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3))
-    geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2))
-    geometry.setIndex(index)
-    geometry.computeVertexNormals()
-    if (surface === material.glass) {
-      // The reflection must follow the true curve, including at the ends of each door.
-      samples.forEach((u, i) => {
-        const a = Math.max(0, bend - u) / radius
-        for (const j of [0, 1]) geometry.getAttribute("normal").setXYZ(i * 2 + j, Math.sin(a), 0, Math.cos(a))
-      })
-    }
-    strips.set(surface, [...strips.get(surface) ?? [], geometry])
+    pieces.push({ finish, shape })
   }
 
   // The head and right jamb are a single continuous cut. The curve is sampled by angle
@@ -125,40 +111,33 @@ export function recordWall(material: Finishes) {
       const a = left + i * width, b = a + width
       ribbon(material.glass, span(a, b), u => [[u, counter, -.001], [u, top, -.001]])
     }
-    const contents = cabinetContents(material.display, material.pilot)
-    for (const { mesh, u, y, d } of contents) {
-      mesh.position.copy(position([u, y, d]))
-      mesh.rotation.y = Math.max(0, bend - u) / radius
-      wall.add(mesh)
+    for (const { u, y, d, places, ...piece } of cabinetContents(material.display, material.pilot)) {
+      const stand = new Matrix4().compose(position([u, y, d]), turnAt(u), unscaled)
+      pieces.push({ ...piece, places: places.map(place => place.premultiply(stand)) })
     }
   }
-  for (const [surface, parts] of strips) wall.add(new Mesh(mergeGeometries(parts), surface))
-  wall.add(collection(material.records))
-  return wall
+  pieces.push({ finish: material.records, shape: box(), places: collection() })
+  return pieces
 }
 
 /** A gatefold standing open a little at the foot, with the print tilted back. */
-export function displayJacket(print: Material, card: Material) {
-  const jacket = new Group()
-  const side = .317, tilt = .165
-  const front = new Mesh(new BoxGeometry(side, side, .004), card)
-  const face = new Mesh(new PlaneGeometry(side - .002, side - .002), print)
-  face.position.z = .0021
-  front.add(face)
-  const back = new Mesh(new BoxGeometry(side, side, .004), card)
-  front.rotation.x = -tilt
-  back.rotation.x = tilt
-  back.position.z = -Math.sin(tilt) * side - .004
-  jacket.add(front, back)
-  jacket.rotation.y = .135 + Math.max(0, bend - PRINT_AT) / radius
-  jacket.position.copy(position([PRINT_AT, boards[0] + thickness + Math.cos(tilt) * side / 2 + .00035, .09]))
-  return jacket
+export function displayJacket<F>(print: F, card: F): Piece<F>[] {
+  const side = .317, tilt = .165, across = new Vector3(1, 0, 0), cover = box(side, side, .004)
+  const stand = new Matrix4().compose(position([PRINT_AT, boards[0] + thickness + Math.cos(tilt) * side / 2 + .00035, .09]),
+    new Quaternion().setFromAxisAngle(up, .135 + Math.max(0, bend - PRINT_AT) / radius), unscaled)
+  const tilted = (angle: number, z: number) => new Matrix4().compose(new Vector3(0, 0, z), new Quaternion().setFromAxisAngle(across, angle), unscaled).premultiply(stand)
+  const front = tilted(-tilt, 0)
+  return [
+    { finish: card, shape: cover, places: [front] },
+    { finish: print, shape: plane(side - .002, side - .002), places: [new Matrix4().setPosition(0, 0, .0021).premultiply(front)] },
+    { finish: card, shape: cover, places: [tilted(tilt, -Math.sin(tilt) * side - .004)] },
+  ]
 }
 
-function collection(material: Material) {
+function collection() {
   const random = seeded(307)
   const sleeves: Matrix4[] = []
-  const up = new Vector3(0, 1, 0), forward = new Vector3(0, 0, 1)
+  const forward = new Vector3(0, 0, 1)
   // Lean the last few LPs together, widening the gap towards the top of each group.
   function stack(floor: number, from: number, to: number, lean: number) {
     const stop = Math.min(to, endAt(floor + .324) - .012)
@@ -168,15 +147,12 @@ function collection(material: Material) {
       const angle = lean * Math.max(0, 1 - (lean > 0 ? u - from : stop - u) / .12)
       const x = u + w / 2 - Math.sin(angle) * h / 2
       const y = floor + (h * Math.cos(angle) + w * Math.abs(Math.sin(angle))) / 2
-      const turn = new Quaternion().setFromAxisAngle(up, Math.max(0, bend - x) / radius)
-      turn.multiply(new Quaternion().setFromAxisAngle(forward, angle))
+      const turn = turnAt(x).multiply(new Quaternion().setFromAxisAngle(forward, angle))
       sleeves.push(new Matrix4().compose(position([x, y, .226 + .012 * random()]), turn, new Vector3(w, h, .313)))
       u += w + .00065
     }
   }
   const floors = [counter, ...boards.map(y => y + thickness)]
   STACKS.forEach((row, i) => row.forEach(([a, b, lean]) => stack(floors[i]!, a, b, lean)))
-  const records = new InstancedMesh(new BoxGeometry(), material, sleeves.length)
-  sleeves.forEach((matrix, i) => records.setMatrixAt(i, matrix))
-  return records
+  return sleeves
 }

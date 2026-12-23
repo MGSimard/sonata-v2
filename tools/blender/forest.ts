@@ -1,10 +1,10 @@
 import { followPointers, firstPersonView, orbitView, startCamera, enterFirstPerson } from "../../src/graphics/camera"
-import { buildScene } from "../../src/graphics/scene"
-import { WinterView } from "../../src/graphics/winter"
+import { buildScene } from "../old-renderer/scene"
+import { WinterView } from "../old-renderer/winter"
 import { forestMode, previewPlan, publish } from "./preview-plan"
 import { levels } from "./clearing"
 import { planting } from "./distance"
-import { spruceForest, varieties } from "../../src/graphics/spruces"
+import { spruceForest, varieties } from "../old-renderer/spruces"
 import { apply, distance, diversify, initial, limit, readPlan, type Brush, type Plan, type Point, type Stroke } from "../../src/graphics/groves"
 import { plantingMap } from "./map"
 
