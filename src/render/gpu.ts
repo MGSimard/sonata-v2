@@ -1,0 +1,125 @@
+import HALVE from "./shaders/halve.wgsl?raw"
+
+// WebGPU's usage flags as numbers, because TypeScript only has the types of the API.
+export const COPY_SRC = 4, COPY_DST = 8, INDEX = 16, VERTEX = 32, UNIFORM = 64, STORAGE = 128
+const MAP_READ = 1, QUERY_RESOLVE = 512
+const TEXTURE_COPY_DST = 2, TEXTURE = 4, STORAGE_TEXTURE = 8, TARGET = 16
+const FRAGMENT = 2, BOTH = 3
+
+export const HDR = "rgba16float", DEPTH = "depth32float"
+
+const KINDS = {
+  storage: { buffer: { type: "read-only-storage" } },
+  uniform: { buffer: {} },
+  picture: { texture: {} },
+  exact: { texture: { sampleType: "unfilterable-float" } },
+  samples: { texture: { sampleType: "unfilterable-float", multisampled: true } },
+  depths: { texture: { sampleType: "depth", multisampled: true } },
+} satisfies Record<string, Omit<GPUBindGroupLayoutEntry, "binding" | "visibility">>
+
+export type Gpu = Awaited<ReturnType<typeof openGpu>>
+
+/** The graphics card, with what every part of the engine needs to put things on it. */
+export async function openGpu(canvas: OffscreenCanvas) {
+  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" })
+  if (!adapter) throw new Error("This browser has no WebGPU.")
+  const wanted = (["timestamp-query", "rg11b10ufloat-renderable"] as const).filter(feature => adapter.features.has(feature))
+  const device = await adapter.requestDevice({ requiredFeatures: wanted })
+  device.addEventListener("uncapturederror", ({ error }) => console.error(error.message))
+  const { queue } = device
+  const context = canvas.getContext("webgpu") as unknown as GPUCanvasContext, screen = navigator.gpu.getPreferredCanvasFormat()
+  context.configure({ device, format: screen, alphaMode: "opaque" })
+  /** Light without alpha, in half the bytes where the card can draw to it. */
+  const light: GPUTextureFormat = wanted.includes("rg11b10ufloat-renderable") ? "rg11b10ufloat" : HDR
+
+  function buffer(data: ArrayBufferView, usage: number) {
+    const made = device.createBuffer({ size: Math.ceil(data.byteLength / 4) * 4, usage: usage | COPY_DST, mappedAtCreation: true })
+    new Uint8Array(made.getMappedRange()).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
+    made.unmap()
+    return made
+  }
+  const room = (size: number, usage: number) => device.createBuffer({ size, usage: usage | COPY_DST })
+  const layout = (...names: (keyof typeof KINDS)[]) => device.createBindGroupLayout({
+    entries: names.map((name, binding) => ({ binding, visibility: name === "storage" ? BOTH : FRAGMENT, ...KINDS[name] })),
+  })
+  const bind = (to: GPUBindGroupLayout, ...resources: GPUBindingResource[]) =>
+    device.createBindGroup({ layout: to, entries: resources.map((resource, binding) => ({ binding, resource })) })
+  const target = (width: number, height: number, format: GPUTextureFormat, sampleCount = 1) =>
+    device.createTexture({ size: [Math.max(1, width), Math.max(1, height)], format, sampleCount, usage: TARGET | TEXTURE })
+
+  const halve = device.createShaderModule({ code: HALVE })
+  const smooth = device.createSampler({ magFilter: "linear", minFilter: "linear" })
+  const halving = device.createRenderPipeline({ layout: "auto", vertex: { module: halve }, fragment: { module: halve, targets: [{ format: "rgba8unorm" }] } })
+  function picture([width, height]: readonly [number, number], layers: number, fill: (texture: GPUTexture) => void) {
+    const mipLevelCount = Math.floor(Math.log2(Math.max(width, height))) + 1
+    const texture = device.createTexture({ size: [width, height, layers], format: "rgba8unorm", mipLevelCount, usage: TARGET | TEXTURE | TEXTURE_COPY_DST })
+    fill(texture)
+    const encoder = device.createCommandEncoder()
+    for (let layer = 0; layer < layers; layer++) for (let level = 1; level < mipLevelCount; level++) {
+      const at = (mip: number) => texture.createView({ dimension: "2d", baseArrayLayer: layer, arrayLayerCount: 1, baseMipLevel: mip, mipLevelCount: 1 })
+      const pass = encoder.beginRenderPass({ colorAttachments: [{ view: at(level), loadOp: "clear", storeOp: "store" }] })
+      pass.setPipeline(halving)
+      pass.setBindGroup(0, bind(halving.getBindGroupLayout(0), at(level - 1), smooth))
+      pass.draw(3)
+      pass.end()
+    }
+    queue.submit([encoder.finish()])
+    return texture
+  }
+
+  return {
+    device, queue, context, screen, light, buffer, room, layout, bind, target,
+    timed: wanted.includes("timestamp-query"),
+    /** A square picture from its pixels, with its smaller sizes. */
+    pixels: (data: ArrayBufferView, width: number) =>
+      picture([width, width], 1, texture => queue.writeTexture({ texture }, data as BufferSource, { bytesPerRow: width * 4 }, [width, width])).createView(),
+    image: (source: ImageBitmap) => picture([source.width, source.height], 1, texture =>
+      queue.copyExternalImageToTexture({ source }, { texture }, [source.width, source.height])).createView(),
+    cube: (images: ImageBitmap[]) => picture([images[0]!.width, images[0]!.width], 6, texture => images.forEach((source, layer) =>
+      queue.copyExternalImageToTexture({ source }, { texture, origin: [0, 0, layer], premultipliedAlpha: true }, [source.width, source.height]))).createView({ dimension: "cube" }),
+    volume: (size: readonly [number, number, number]) => device.createTexture({ size: [...size], dimension: "3d", format: HDR, usage: TEXTURE | STORAGE_TEXTURE }).createView(),
+  }
+}
+
+/** Times whole frames on the graphics card, without ever waiting for the result. */
+export class FrameTimer {
+  onTime: (ms: number) => void = () => {}
+  on = false
+  #queries: GPUQuerySet
+  #resolved: GPUBuffer
+  #spare: GPUBuffer[]
+  #timing = false
+
+  constructor({ device }: Gpu) {
+    this.#queries = device.createQuerySet({ type: "timestamp", count: 2 })
+    this.#resolved = device.createBuffer({ size: 16, usage: QUERY_RESOLVE | COPY_SRC })
+    this.#spare = Array.from({ length: 4 }, () => device.createBuffer({ size: 16, usage: COPY_DST | MAP_READ }))
+  }
+
+  /** For a frame's first pass. */
+  begin() {
+    this.#timing = this.on && this.#spare.length > 0
+    return this.#timing ? { querySet: this.#queries, beginningOfPassWriteIndex: 0 } : undefined
+  }
+
+  /** For a frame's last pass. */
+  end() {
+    return this.#timing ? { querySet: this.#queries, endOfPassWriteIndex: 1 } : undefined
+  }
+
+  /** Submits the frame and reports its time once the card is done with it. */
+  submit(queue: GPUQueue, encoder: GPUCommandEncoder) {
+    const reading = this.#timing ? this.#spare.pop()! : undefined
+    if (reading) {
+      encoder.resolveQuerySet(this.#queries, 0, 2, this.#resolved, 0)
+      encoder.copyBufferToBuffer(this.#resolved, 0, reading, 0, 16)
+    }
+    queue.submit([encoder.finish()])
+    reading?.mapAsync(MAP_READ).then(() => {
+      const [from, to] = new BigInt64Array(reading.getMappedRange())
+      this.onTime(Number(to! - from!) / 1e6)
+      reading.unmap()
+      this.#spare.push(reading)
+    }, () => {})
+  }
+}

@@ -1,0 +1,28 @@
+// Takes the same pictures of today's app and of the new engine: node tools/engine-shots.mjs <folder> [engine|today] [port]
+import { chromium } from "playwright-core"
+const [folder, which = "engine", port = 5311] = process.argv.slice(2)
+const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] })
+const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } }), said = new Set()
+page.on("console", message => { if (["error", "warning"].includes(message.type())) said.add(message.text().slice(0, 1500)) })
+page.on("pageerror", error => said.add("page: " + error.message))
+const shot = async name => { await page.waitForTimeout(900); await page.screenshot({ path: `${folder}/${name}-${which}.png` }) }
+try {
+  await page.goto(`http://localhost:${port}/${which === "engine" ? "?engine" : ""}`)
+  const play = page.getByRole("button", { name: /play|start|begin/i }).first()
+  await play.waitFor({ timeout: 60000 })
+  await page.waitForFunction(() => document.querySelector("canvas"), null, { timeout: 30000 })
+  await play.click({ timeout: 60000 })
+  await page.waitForTimeout(3000)
+  await shot("opening")
+  const drag = async (dx, dy) => { await page.mouse.move(960, 300); await page.mouse.down(); await page.mouse.move(960 + dx, 300 + dy, { steps: 12 }); await page.mouse.up() }
+  await drag(-160, 60); await shot("turned")
+  for (let i = 0; i < 6; i++) { await page.mouse.move(960, 300); await page.mouse.wheel(0, -200) }
+  await shot("near")
+  for (const key of ["t", "u", "o"]) await page.keyboard.down(key)
+  await page.waitForTimeout(500); await page.screenshot({ path: `${folder}/playing-${which}.png` })
+  for (const key of ["t", "u", "o"]) await page.keyboard.up(key)
+  for (let i = 0; i < 8; i++) { await page.mouse.move(960, 300); await page.mouse.wheel(0, -240) }
+  await shot("seated")
+} catch (error) { console.log("STOPPED", error.message.slice(0, 600)); await page.screenshot({ path: `${folder}/stopped-${which}.png` }) }
+console.log(which, said.size ? [...said].join("\n---\n") : "no errors")
+await browser.close()

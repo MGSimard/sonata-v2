@@ -45,7 +45,7 @@ function quad(): Geometry {
 }
 
 /** Seamless layered noise, with a different pattern in the red and green channels. */
-function noise() {
+export function noise() {
   const size = 256
   const data = new Uint8Array(size * size * 4)
   const smooth = (t: number) => t * t * (3 - 2 * t)
