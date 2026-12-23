@@ -1572,6 +1572,13 @@
     padding-bottom: 2px;
   }
 
+  /* High contrast mode removes backgrounds. */
+  @media (forced-colors: active) {
+    .stray {
+      border-bottom: 1px solid;
+    }
+  }
+
   .sheet-details {
     display: flex;
     flex-wrap: wrap;

@@ -207,7 +207,16 @@ export function SheetReader(props: Props) {
               {(line) => (
                 <div class="sheet-line">
                   <For each={partsOf(line())}>
-                    {({ text, stray }) => (stray ? <span class="stray">{text}</span> : text)}
+                    {({ text, stray }) =>
+                      stray ? (
+                        <span class="stray">
+                          <span class="visually-hidden">stray&nbsp;</span>
+                          {text}
+                        </span>
+                      ) : (
+                        text
+                      )
+                    }
                   </For>
                 </div>
               )}
