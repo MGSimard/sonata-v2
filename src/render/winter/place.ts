@@ -1,3 +1,4 @@
+import { breath } from "../../graphics/breath"
 import { initial } from "../../graphics/groves"
 import type { Quality } from "../../graphics/protocol"
 import { Matrix4, Quaternion, Vector3 } from "../../graphics/space"
@@ -14,9 +15,16 @@ const outside = (planes: Plane[], [x, y, z]: Vec3, r: number) => planes.some(p =
 /** `flipped` pictures start at their bottom row, as the models' coordinates do. */
 const picture = (name: string, options?: ImageBitmapOptions) => load(`/winter/${name}.webp`, options)
 const flipped = { imageOrientation: "flipY" } as const
+/** Puts a picture on the card the moment it is decoded, because many at once hold up the whole page. */
+async function hang(opening: Promise<Gpu>, name: string, options?: ImageBitmapOptions, how?: { srgb?: boolean; premultipliedAlpha?: boolean }) {
+  const [{ image }, source] = await Promise.all([opening, picture(name, options)]), view = image(source, how)
+  source.close()
+  return view
+}
 
 /** Snow out to the hills, with the ice: rings around the piano that widen with distance. */
-export function laySnow({ buffer }: Gpu, quality: Quality) {
+export async function laySnow(opening: Promise<Gpu>, quality: Quality) {
+  await breath()
   const around = { low: 160, medium: 224, high: 288 }[quality], radii = [0]
   for (let r = 0; r < 115;) radii.push(r += Math.max(.12, r * .03))
   const position = new Float32Array(radii.length * around * 3), normal = new Float32Array(position.length), index = new Uint32Array((radii.length - 1) * around * 6)
@@ -27,20 +35,26 @@ export function laySnow({ buffer }: Gpu, quality: Quality) {
     }
   })
   let at = 0
-  const face = (...corners: [number, number, number]) => {
-    const [p, q, r] = corners.map(i => position.subarray(i * 3, i * 3 + 3)) as [Float32Array, Float32Array, Float32Array]
-    const u = [0, 1, 2].map(k => r[k]! - q[k]!) as [number, number, number], v = [0, 1, 2].map(k => p[k]! - q[k]!) as [number, number, number]
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
-    for (const i of corners) for (let k = 0; k < 3; k++) normal[i * 3 + k]! += n[k]!
-    index.set(corners, at)
-    at += 3
+  const lean = (i: number, x: number, y: number, z: number) => {
+    normal[i * 3]! += x
+    normal[i * 3 + 1]! += y
+    normal[i * 3 + 2]! += z
+    index[at++] = i
+  }
+  const face = (a: number, b: number, c: number) => {
+    const p = a * 3, q = b * 3, r = c * 3, x = position[q]!, y = position[q + 1]!, z = position[q + 2]!
+    const ux = position[r]! - x, uy = position[r + 1]! - y, uz = position[r + 2]! - z, vx = position[p]! - x, vy = position[p + 1]! - y, vz = position[p + 2]! - z
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+    lean(a, nx, ny, nz)
+    lean(b, nx, ny, nz)
+    lean(c, nx, ny, nz)
   }
   for (let i = 0; i < radii.length - 1; i++) for (let s = 0; s < around; s++) {
     const a = i * around + s, b = i * around + (s + 1) % around, c = a + around, d = b + around
     face(a, b, c)
     face(b, d, c)
   }
-  const corners = [buffer(position, VERTEX), buffer(normal, VERTEX)], indices = buffer(index, INDEX)
+  const { buffer } = await opening, corners = [buffer(position, VERTEX), buffer(normal, VERTEX)], indices = buffer(index, INDEX)
   return (on: GPURenderPassEncoder, pipe: GPURenderPipeline) => {
     on.setPipeline(pipe)
     corners.forEach((data, i) => on.setVertexBuffer(i, data))
@@ -49,19 +63,19 @@ export function laySnow({ buffer }: Gpu, quality: Quality) {
   }
 }
 
-export async function loadIce({ image }: Gpu) {
-  const [relief, layers] = await Promise.all([picture("ice-relief", flipped), picture("ice-layers", flipped)])
-  return { relief: image(relief), layers: image(layers) }
+export async function loadIce(opening: Promise<Gpu>) {
+  const [relief, layers] = await Promise.all([hang(opening, "ice-relief", flipped), hang(opening, "ice-layers", flipped)])
+  return { relief, layers }
 }
 
 /** Where each flake falls: around the piano, when in its fall, and a number of its own. */
-export function flakes({ buffer }: Gpu, quality: Quality) {
+export async function flakes(opening: Promise<Gpu>, quality: Quality) {
   const count = { low: 4000, medium: 8000, high: 14000 }[quality], random = seeded(11), all = new Float32Array(count * 4)
   for (let i = 0; i < count; i++) {
     const r = 24 * Math.sqrt(random()), a = random() * Math.PI * 2
     all.set([Math.cos(a) * r, Math.sin(a) * r, random(), random()], i * 4)
   }
-  return { count, each: buffer(all, VERTEX) }
+  return { count, each: (await opening).buffer(all, VERTEX) }
 }
 
 const mesh = ({ buffer }: Gpu, { json, read }: File, which: number) => {
@@ -70,10 +84,9 @@ const mesh = ({ buffer }: Gpu, { json, read }: File, which: number) => {
 }
 
 /** Snow-capped boulders gathered toward the trees. */
-export async function layRocks(gpu: Gpu, layout: GPUBindGroupLayout) {
-  const { buffer, bind, image } = gpu
+export async function layRocks(opening: Promise<Gpu>) {
   const kinds = await Promise.all([...ROCK_KINDS].map(async kind => {
-    const file = await open(`/winter/rock-${kind}.glb`), pictures = await picturesIn(file), standing = ROCKS.filter(rock => rock.kind === kind)
+    const file = await open(`/winter/rock-${kind}.glb`), [gpu, pictures] = await Promise.all([opening, picturesIn(file)]), { buffer, bind, image, layout } = gpu, standing = ROCKS.filter(rock => rock.kind === kind)
     const each = Float32Array.from(standing.flatMap(({ x, y, z, size, turn, lean, foot }) => {
       const turned = (axis: [number, number, number], angle: number) => new Quaternion().setFromAxisAngle(new Vector3(...axis), angle)
       const { elements: m } = new Matrix4().compose(new Vector3(x, y, z), turned([1, 0, 0], lean).multiply(turned([0, 1, 0], turn)).multiply(turned([0, 0, 1], -lean * .6)), new Vector3(size, size, size))
@@ -82,7 +95,7 @@ export async function layRocks(gpu: Gpu, layout: GPUBindGroupLayout) {
     }))
     const { normalTexture, pbrMetallicRoughness: { baseColorTexture, metallicRoughnessTexture } } = file.json.materials.find(material => material.normalTexture)! as unknown as
       { normalTexture: { index: number }; pbrMetallicRoughness: Record<"baseColorTexture" | "metallicRoughnessTexture", { index: number }> }
-    const group = bind(layout, image(pictures[baseColorTexture.index]!, { srgb: true }), image(pictures[normalTexture.index]!), image(pictures[metallicRoughnessTexture.index]!))
+    const group = bind(layout("picture", "picture", "picture"), image(pictures[baseColorTexture.index]!, { srgb: true }), image(pictures[normalTexture.index]!), image(pictures[metallicRoughnessTexture.index]!))
     const parts = file.json.nodes.map(({ name, mesh: which }) => {
       const { position, normal, uv, index, count } = mesh(gpu, file, which!)
       return { cap: name === "Snow", corners: [position, normal, uv, each].map(data => buffer(data, VERTEX)), index, count }
@@ -103,11 +116,20 @@ export async function layRocks(gpu: Gpu, layout: GPUBindGroupLayout) {
 /** How far the lantern is turned, so its tubes frame the flame both from the opening view and from the player's seat. */
 const TURN = -1.31
 /** The old oil lantern the player carried out, standing on the ice by the front caster. */
-export async function standLantern(gpu: Gpu) {
-  const file = await open("/winter/hand-lantern.glb"), [x, foot, z] = HAND_LANTERN, s = Math.sin(TURN), c = Math.cos(TURN)
+export async function standLantern(opening: Promise<Gpu>) {
+  const [gpu, file] = await Promise.all([opening, open("/winter/hand-lantern.glb")]), [x, foot, z] = HAND_LANTERN, s = Math.sin(TURN), c = Math.cos(TURN)
   const parts = Object.fromEntries(file.json.nodes.map(({ name, mesh: which }) => {
     const { position, normal, index, count } = mesh(gpu, file, which!)
-    const turned = (v: Float32Array, at: Vec3) => v.map((_, i) => { const k = i - i % 3, a = v[k]!, b = v[k + 2]!; return at[i % 3]! + [c * a + s * b, v[k + 1]!, c * b - s * a][i % 3]! })
+    const turned = (v: Float32Array, at: Vec3) => {
+      const out = new Float32Array(v.length)
+      for (let i = 0; i < v.length; i += 3) {
+        const a = v[i]!, b = v[i + 2]!
+        out[i] = at[0] + (c * a + s * b)
+        out[i + 1] = at[1] + v[i + 1]!
+        out[i + 2] = at[2] + (c * b - s * a)
+      }
+      return out
+    }
     return [name!, { corners: [turned(position, [x, foot, z]), turned(normal, [0, 0, 0])].map(data => gpu.buffer(data, VERTEX)), index, count }]
   })) as Record<"Metal" | "Brass" | "Glass", { corners: GPUBuffer[]; index: GPUBuffer; count: number }>
   return (on: GPURenderPassEncoder, pipe: GPURenderPipeline, name: keyof typeof parts) => {
@@ -124,7 +146,7 @@ type Dressed = typeof DRESSED[number]
 export type SprucePipes = Record<Dressed, GPURenderPipeline>
 interface Bough { from: number; count: number; base: number; centre: Vec3; radius: number }
 /** Eight varieties of spruce, each one unit tall with its foot at the origin, in three kinds of surface. */
-async function family({ buffer }: Gpu, url: string) {
+async function family(opening: Promise<Gpu>, url: string) {
   const { json, read, view } = await open(url), { accessors, materials, meshes, nodes } = json
   const bytes = (accessor: number) => view(accessors[accessor]!.bufferView), first = meshes[0]!.primitives[0]!
   const positions = bytes(first.attributes.POSITION!), all = new Float32Array(positions.buffer, positions.byteOffset, positions.byteLength / 4), uv = new Float32Array(all.length / 3 * 2)
@@ -136,13 +158,24 @@ async function family({ buffer }: Gpu, url: string) {
         const { byteOffset = 0, count } = accessors[POSITION!]!, base = byteOffset / 12, { byteOffset: from = 0, count: corners } = accessors[indices]!, { name, normalTexture } = materials[material]!
         if (TEXCOORD_0 !== undefined) {
           const { offset, scale } = normalTexture!.extensions.KHR_texture_transform
-          uv.set(Float32Array.from(read(TEXCOORD_0), (v, i) => v * scale[i % 2]! + offset[i % 2]!), base * 2)
+          const packed = read(TEXCOORD_0)
+          for (let i = 0; i < packed.length; i++) uv[base * 2 + i] = packed[i]! * scale[i & 1]! + offset[i & 1]!
         }
-        const low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9], own = all.subarray(base * 3, (base + count) * 3)
-        own.forEach((v, i) => { low[i % 3] = Math.min(low[i % 3]!, v); high[i % 3] = Math.max(high[i % 3]!, v) })
-        const centre = low.map((v, k) => (v + high[k]!) / 2) as unknown as Vec3
-        let radius = 0
-        for (let i = 0; i < own.length; i += 3) radius = Math.max(radius, Math.hypot(own[i]! - centre[0], own[i + 1]! - centre[1], own[i + 2]! - centre[2]))
+        const first = base * 3, last = (base + count) * 3
+        let x = 1e9, y = 1e9, z = 1e9, X = -1e9, Y = -1e9, Z = -1e9
+        for (let i = first; i < last; i += 3) {
+          const a = all[i]!, b = all[i + 1]!, c = all[i + 2]!
+          if (a < x) x = a
+          if (a > X) X = a
+          if (b < y) y = b
+          if (b > Y) Y = b
+          if (c < z) z = c
+          if (c > Z) Z = c
+        }
+        const centre: Vec3 = [(x + X) / 2, (y + Y) / 2, (z + Z) / 2]
+        let far = 0
+        for (let i = first; i < last; i += 3) far = Math.max(far, (all[i]! - centre[0]) ** 2 + (all[i + 1]! - centre[1]) ** 2 + (all[i + 2]! - centre[2]) ** 2)
+        const radius = Math.sqrt(far)
         boughs[name === "Bark" ? "bark" : name === "Settled snow" ? "settled" : "needles"].push({ from: from / 2, count: corners, base, centre, radius })
       }
       children.forEach(walk)
@@ -150,21 +183,23 @@ async function family({ buffer }: Gpu, url: string) {
     walk(root)
     return { name: nodes[root]!.name!, boughs }
   }).sort((a, b) => a.name < b.name ? -1 : 1)
+  const { buffer } = await opening
   return { trees: trees.map(tree => tree.boughs), corners: [buffer(all, VERTEX), buffer(bytes(first.attributes.NORMAL!), VERTEX), buffer(uv, VERTEX)], index: buffer(bytes(first.indices), INDEX) }
 }
 
 /** Within this many metres of the piano a tree is a model. */
 const INNER = 20
 /** The snowy forest. Trees near the piano are models with two levels of detail, and the rest are pictures that turn with the eye. */
-export async function plantForest(gpu: Gpu, needles: GPUBindGroupLayout, cards: GPUBindGroupLayout) {
-  const { buffer, bind, image } = gpu, atlas = { ...flipped, premultiplyAlpha: "premultiply" } as const, multiplied = { premultipliedAlpha: true }
-  const [near, middle, colour, slopes, shade, farColour, farNormal] = await Promise.all([
-    family(gpu, "/winter/spruce-near.glb"), family(gpu, "/winter/spruce-mid.glb"),
-    picture("spruce-needles-colour"), picture("spruce-needles-normal"), picture("spruce-needles-shade"), picture("spruce-far-colour", atlas), picture("spruce-far-normal", atlas),
+export async function plantForest(opening: Promise<Gpu>) {
+  const atlas = { ...flipped, premultiplyAlpha: "premultiply" } as const, multiplied = { premultipliedAlpha: true }
+  const [{ buffer, bind, layout }, near, middle, colour, slopes, shade, farColour, farNormal] = await Promise.all([
+    opening, family(opening, "/winter/spruce-near.glb"), family(opening, "/winter/spruce-mid.glb"),
+    hang(opening, "spruce-needles-colour", {}, { srgb: true }), hang(opening, "spruce-needles-normal"), hang(opening, "spruce-needles-shade"),
+    hang(opening, "spruce-far-colour", atlas, multiplied), hang(opening, "spruce-far-normal", atlas, multiplied),
   ])
   const inner = ({ x, z }: { x: number; z: number }) => Math.hypot(x, z) < INNER, stands = initial().trees, front = stands.filter(inner), all = [...front, ...stands.filter(stand => !inner(stand))]
   const each = buffer(Float32Array.from(all.flatMap(({ x, y, z, yaw, height, breadth = 1, layout }) => [x, y, z, yaw, height * breadth, height, layout, 0])), VERTEX)
-  const wearing = bind(needles, image(colour, { srgb: true }), image(slopes), image(shade)), painted = bind(cards, image(farColour, multiplied), image(farNormal, multiplied))
+  const wearing = bind(layout("picture", "picture", "picture"), colour, slopes, shade), painted = bind(layout("picture", "picture"), farColour, farNormal)
 
   function draw(on: GPURenderPassEncoder, model: typeof near, pipes: SprucePipes, seen: (heights: number) => boolean, { eye, planes }: View) {
     on.setBindGroup(1, wearing)

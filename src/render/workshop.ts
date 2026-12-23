@@ -46,15 +46,31 @@ export const strip: GPUPrimitiveState = { topology: "triangle-strip" }
 /** What faces away is left out. A mirrored view, and a face of a cube, turn every triangle around. */
 export const back: GPUPrimitiveState = { cullMode: "back" }, mirroredBack: GPUPrimitiveState = { cullMode: "back", frontFace: "cw" }
 
+/** The browser compiles the page's own shaders in the same line as these, and the page freezes while they wait. So a few processor threads always stay free. */
+const TOGETHER = Math.max(2, navigator.hardwareConcurrency - 4)
+let building = 0
+const waiting: (() => void)[] = []
+export async function inTurn<T>(build: () => Promise<T>) {
+  if (building < TOGETHER) building++
+  else await new Promise<void>(go => waiting.push(go))
+  try {
+    return await build()
+  } finally {
+    const next = waiting.shift()
+    if (next) next()
+    else building--
+  }
+}
+
 /** Makes one Scene's shaders and pipelines. `header` is what all its shaders share, and `common` the group that goes with it. */
 export function workshop({ device }: Gpu, common: GPUBindGroupLayout, header: string) {
   const code = (...parts: string[]) => device.createShaderModule({ code: [FRAME, header, ...parts].join("\n") })
-  const make = (module: GPUShaderModule, { group, vertex = "screen", fragment, targets = [], buffers = [], constants, ...rest }: Recipe) => device.createRenderPipelineAsync({
+  const make = (module: GPUShaderModule, { group, vertex = "screen", fragment, targets = [], buffers = [], constants, ...rest }: Recipe) => inTurn(() => device.createRenderPipelineAsync({
     layout: device.createPipelineLayout({ bindGroupLayouts: group ? [common, group] : [common] }),
     vertex: { module, entryPoint: vertex, buffers, constants },
     fragment: fragment ? { module, entryPoint: fragment, targets, constants } : undefined,
     ...rest,
-  })
+  }))
   return { code, make }
 }
 export type Workshop = ReturnType<typeof workshop>

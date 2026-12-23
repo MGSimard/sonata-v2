@@ -33,6 +33,8 @@ const held = new Map<number, Start>()
 const motion = new PerformanceMotion()
 let measuring = false
 
+/** Read while the browser is still opening the graphics card. */
+const world = loadWorld()
 let session: ReturnType<typeof begin> | undefined
 let order!: SceneOrder
 /** Ends the Scene that is drawn or loading. */
@@ -42,10 +44,10 @@ let view: SceneView | undefined
 let missed: (Start | Stop)[] = []
 
 /** The graphics card and the piano stay for the whole visit, and only the Scene around them changes. */
-async function begin(canvas: OffscreenCanvas) {
-  const gpu = await openGpu(canvas)
-  gpu.device.lost.then(({ message }) => { leave(); fail(`The graphics device was lost. ${message}`) })
-  return { gpu, piano: loadWorld().then(world => new Instrument(gpu, world, presses)) }
+function begin(canvas: OffscreenCanvas) {
+  const gpu = openGpu(canvas)
+  gpu.then(({ device }) => device.lost).then(({ message }) => { leave(); fail(`The graphics device was lost. ${message}`) }, () => {})
+  return { gpu, piano: Promise.all([gpu, world]).then(([gpu, world]) => new Instrument(gpu, world, presses)) }
 }
 
 async function enter({ turn, scene, quality }: SceneOrder) {
@@ -55,14 +57,18 @@ async function enter({ turn, scene, quality }: SceneOrder) {
   let left = false, end = () => {}
   leave = () => { left = true; end() }
   try {
-    const { gpu, piano } = await session!
-    if (left) return
-    const own = gpu.shelf()
-    end = own.clear
-    send({ type: "context", turn })
-    const opened = await OPEN[scene](own, quality, piano)
-    // After this turn of the event loop, so what was played while the Scene loaded is in the first picture.
-    await new Promise(resolve => setTimeout(resolve))
+    const { gpu, piano } = session!, opening = gpu.then(gpu => {
+      const own = gpu.shelf()
+      if (left) own.clear()
+      else {
+        end = own.clear
+        send({ type: "context", turn })
+      }
+      return own
+    })
+    const [own, opened] = await Promise.all([opening, OPEN[scene](opening, quality, piano)])
+    // Until the card has everything, frames would only pile up. Waiting also lets what was played meanwhile into the first picture.
+    await own.queue.onSubmittedWorkDone()
     if (left) return
     view = opened
     for (const message of missed.splice(0)) tell(message)

@@ -22,7 +22,7 @@ export const shadowCameras = (cameras: Cameras) => ({ lamp: cameras.cube([x, y, 
 
 interface Casting {
   cameras: Cameras; at: ReturnType<typeof shadowCameras>; common: GPUBindGroup
-  piano: Instrument; rocks: Awaited<ReturnType<typeof layRocks>>; forest: Forest; snow: ReturnType<typeof laySnow>
+  piano: Instrument; rocks: Awaited<ReturnType<typeof layRocks>>; forest: Forest; snow: Awaited<ReturnType<typeof laySnow>>
 }
 /** Traces the clearing's shadows onto `map`, a picture of its ground from above. Returns what to call once that is submitted. */
 export function traceShadows(gpu: Gpu, { groups, pipes }: Built, film: Film, map: GPUTexture, { cameras, at, common, piano, rocks, forest, snow }: Casting) {

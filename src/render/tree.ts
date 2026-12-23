@@ -1,24 +1,21 @@
-import { barkTexture, SLOPE_RANGE } from "../graphics/bark"
-import { blossomTexture } from "../graphics/blossom"
+import { SLOPE_RANGE } from "../graphics/bark"
+import type { blossomTexture } from "../graphics/blossom"
 import type { Quality } from "../graphics/protocol"
-import { growSakura, type SakuraShape } from "../graphics/sakura-shape"
 import type { Point } from "../graphics/space"
 import { COPY_DST, INDEX, STORAGE, UNIFORM, VERTEX, type Gpu } from "./gpu"
-import { grouped, type Run } from "./groups"
+import type { Run } from "./groups"
 import SORT from "./shaders/sort.wgsl?raw"
 import TREE from "./shaders/tree.wgsl?raw"
-
-/** The light grid's cells, and where they lie in the world. The same numbers stand in common.wgsl. */
-export const GRID = [80, 52, 76] as const
-const GRID_AT = [-13.5, 0, -20] as const, CELLS_A_METRE = 3.5, BLOCKS = [20, 13, 19] as const
-
-const grown = (x: number, y: number, z: number) => [x * 1.5 - 1.8, y * 1.5, z * 1.5 - 8.8] as const
+import type { Grown } from "./tree-worker"
+import TreeWorker from "./tree-worker?worker"
 
 /** The pipelines that draw blossom, wood that may dissolve, and wood that can't. */
 export interface TreePipes { spray: GPURenderPipeline; loose: GPURenderPipeline; whole: GPURenderPipeline }
 
+type Sprays = ReturnType<typeof blossomTexture>
+
 /** The smallest box round each of the four blossom pictures, so little of a card is empty. */
-function boxes({ data, width }: { data: Uint8Array; width: number }) {
+function boxes({ data, width }: Sprays) {
   const half = width / 2, corners: string[] = []
   for (let tile = 0; tile < 4; tile++) {
     let left = 1, right = -1, top = 1, bottom = -1
@@ -32,33 +29,24 @@ function boxes({ data, width }: { data: Uint8Array; width: number }) {
   return corners.join(", ")
 }
 
-/** The blocks of 4×4×4 cells that anything of the tree can look into, with room for the sway and for the cells blended between. */
-function litBlocks({ sprays: { place, count }, wood: { position } }: SakuraShape) {
-  const held = new Uint8Array(BLOCKS[0] * BLOCKS[1] * BLOCKS[2]), room = .1 + .5 / CELLS_A_METRE
-  const mark = (at: readonly [number, number, number], r: number) => {
-    const cell = (way: number, k: 0 | 1 | 2) => Math.min(BLOCKS[k] - 1, Math.max(0, Math.floor((at[k] + way * (r + room) - GRID_AT[k]) * CELLS_A_METRE / 4)))
-    for (let i = cell(-1, 0); i <= cell(1, 0); i++) for (let j = cell(-1, 1); j <= cell(1, 1); j++) for (let k = cell(-1, 2); k <= cell(1, 2); k++) held[i + BLOCKS[0] * (j + BLOCKS[1] * k)] = 1
-  }
-  for (let i = 0; i < count; i++) mark(grown(place[i * 4]!, place[i * 4 + 1]!, place[i * 4 + 2]!), place[i * 4 + 3]! * 1.5 * 1.42)
-  for (let i = 0; i < position.length; i += 3) mark(grown(position[i]!, position[i + 1]!, position[i + 2]!), 0)
-  const list: number[] = []
-  held.forEach((yes, n) => { if (yes) list.push(n % BLOCKS[0], Math.floor(n / BLOCKS[0]) % BLOCKS[1], Math.floor(n / BLOCKS[0] / BLOCKS[1]), 0) })
-  return new Uint32Array(list)
-}
+/** What the tree's pipelines need before the tree has grown. */
+export const treeShader = ({ layout }: Gpu, sprays: Sprays) => ({
+  group: layout("picture", "picture", "storage"),
+  code: `${TREE.replaceAll("SLOPES", SLOPE_RANGE.toFixed(3))}\nconst TRIM = array(${boxes(sprays)});`,
+})
+
+/** Grows the tree on a thread of its own, so the browser can open the graphics card and build the shaders meanwhile. */
+export const growTree = (quality: Quality) => new Promise<Grown>((resolve, reject) => {
+  const worker = new TreeWorker()
+  worker.onmessage = ({ data }: MessageEvent<Grown>) => { worker.terminate(); resolve(data) }
+  worker.onerror = ({ message }) => { worker.terminate(); reject(new Error(message)) }
+  worker.postMessage(quality)
+})
 
 /** The sakura on the graphics card: its wood in groups, and its blossom, sorted for the eye and for its mirror image. */
-export function plantTree(gpu: Gpu, quality: Quality) {
-  const { device, queue, buffer, room, layout, bind } = gpu
-  const shape = growSakura(quality), { place, facing, light, count } = shape.sprays
-  const sprays = blossomTexture(), bark = barkTexture()
-  const { index, groups } = grouped(shape.wood.position, shape.wood.index, 3400, grown)
-
-  const { position, normal, grain, shelter } = shape.wood
-  const wood = [position, normal, grain, shelter].map(data => buffer(new Float32Array(data), VERTEX)), woodIndex = buffer(index, INDEX)
-  const leaf = new Float32Array(count * 12)
-  for (let i = 0; i < count; i++) for (const [k, from] of [place, facing, light].entries()) leaf.set(from.subarray(i * 4, i * 4 + 4), i * 12 + k * 4)
-  const leaves = buffer(leaf, STORAGE)
-  const group = layout("picture", "picture", "storage")
+export function plantTree(gpu: Gpu, group: GPUBindGroupLayout, sprays: Sprays, { bark, grid, index, groups, wood: corners, leaf, count, embers, blocks }: Grown) {
+  const { device, queue, buffer, room, bind } = gpu
+  const wood = corners.map(data => buffer(data, VERTEX)), woodIndex = buffer(index, INDEX), leaves = buffer(leaf, STORAGE)
   const surfaces = bind(group, gpu.pixels(sprays.data, sprays.width), gpu.pixels(bark.data, bark.width), { buffer: leaves })
 
   const orders = [0, 1].map(() => room(count * 4, VERTEX | STORAGE)), eyes = [0, 1].map(() => room(16, UNIFORM | COPY_DST))
@@ -71,8 +59,7 @@ export function plantTree(gpu: Gpu, quality: Quality) {
   })))
 
   return {
-    group, groups, embers: shape.embers, blocks: litBlocks(shape),
-    code: `${TREE.replaceAll("SLOPES", SLOPE_RANGE.toFixed(3))}\nconst TRIM = array(${boxes(sprays)});`,
+    grid, groups, embers, blocks,
 
     /** Puts the blossom nearest first, so what is hidden is never shaded. Once for the eye and once for its mirror image. */
     sort(encoder: GPUCommandEncoder, eye: Point) {

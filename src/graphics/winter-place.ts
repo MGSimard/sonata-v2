@@ -114,6 +114,7 @@ export const ROCKS = (() => {
 export function groundHeight(x: number, z: number) {
   let drift = 0
   for (const rock of ROCKS) {
+    if ((x - rock.x) ** 2 + (z - rock.z) ** 2 > (rock.size * 2.25) ** 2) continue
     const away = Math.max(Math.hypot(x - rock.x, z - rock.z) - rock.size * .38, 0) / (rock.size * .62)
     if (away < 3) drift = Math.max(drift, rock.size * .085 * Math.exp(-away * away))
   }

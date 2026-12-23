@@ -1,4 +1,5 @@
 import { DECK, GLOW, NICHE, type Plan, RUG, SLATS, TABLE, WALLS } from "../../graphics/after-hours-place"
+import { breath } from "../../graphics/breath"
 import seatPlan from "../../graphics/banquette.json"
 import { contactShadows } from "../../graphics/contact-shadows"
 import doorPlan from "../../graphics/door.json"
@@ -13,6 +14,15 @@ import { open, picture, picturesIn, type GltfMaterial } from "../world"
 import type { Dressed } from "./pipelines"
 
 type Rgb = readonly number[]
+/** A picture on its way to the graphics card. */
+interface Picture { view: Promise<GPUTextureView> }
+/** Each goes the moment it is decoded, because many at once hold up the whole page. `srgb` pictures hold colours. */
+function hang(opening: Promise<Gpu>, source: ImageBitmap, srgb = false): Picture {
+  const view = opening.then(({ image }) => image(source, { srgb }))
+  // The room waits for all of them later, and hears then if one failed.
+  view.catch(() => {})
+  return { view }
+}
 /** How a surface looks: which shader draws it, and what is its own. */
 interface Look {
   as: Dressed
@@ -23,7 +33,7 @@ interface Look {
   shade?: boolean
   /** Which variant of its finish it is. */
   kind?: number
-  pictures?: [colour?: GPUTextureView, relief?: GPUTextureView]
+  pictures?: [colour?: Picture, relief?: Picture]
 }
 /** Everything that is drawn at once. */
 interface Batch { as: Dressed; thin: boolean; group: GPUBindGroup; corners: GPUBuffer[]; index: GPUBuffer; groups: ReturnType<typeof grouped>["groups"]; count: number }
@@ -38,8 +48,8 @@ const clay = (tone: keyof typeof CLAY) => [1, 3, 5].map(i => (parseInt(CLAY[tone
 class Workbench {
   readonly #paints: number[] = []
   readonly #known = new Map<Look, number>()
-  readonly #piles = new Map<string, { look: Look; position: number[][]; normal: Int16Array[]; uv: number[][]; first: number[][]; second: number[][]; index: Uint32Array[]; count: number }>()
-  readonly #names = new Map<GPUTextureView, number>()
+  readonly #piles = new Map<string, { look: Look; position: Float32Array[]; normal: Int16Array[]; uv: ArrayLike<number>[]; first: number[][]; second: number[][]; index: Uint32Array[]; count: number }>()
+  readonly #names = new Map<Picture, number>()
 
   #paint(look: Look) {
     let at = this.#known.get(look)
@@ -52,10 +62,10 @@ class Workbench {
     }
     return at
   }
-  #name(view?: GPUTextureView) {
-    if (!view) return 0
-    if (!this.#names.has(view)) this.#names.set(view, this.#names.size + 1)
-    return this.#names.get(view)!
+  #name(picture?: Picture) {
+    if (!picture) return 0
+    if (!this.#names.has(picture)) this.#names.set(picture, this.#names.size + 1)
+    return this.#names.get(picture)!
   }
 
   /** Adds triangles standing where `matrix` puts them. `first` and `second` are what the shader needs beside the usual, four numbers a corner. */
@@ -63,46 +73,56 @@ class Workbench {
     const count = position.length / 3, m = matrix.elements, paint = this.#paint(look), key = [look.as, !!look.thin, this.#name(look.pictures?.[0]), this.#name(look.pictures?.[1])].join()
     let pile = this.#piles.get(key)
     if (!pile) this.#piles.set(key, pile = { look, position: [], normal: [], uv: [], first: [], second: [], index: [], count: 0 })
-    const P = new Array<number>(count * 3), N = new Int16Array(count * 4), from = pile.count
+    const P = new Float32Array(count * 3), N = new Int16Array(count * 4), from = pile.count
+    const [m0, m1, m2, , m4, m5, m6, , m8, m9, m10, , m12, m13, m14] = m as unknown as [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
     for (let i = 0; i < count; i++) {
-      const [x, y, z, a, b, c] = [position[i * 3]!, position[i * 3 + 1]!, position[i * 3 + 2]!, normal[i * 3]!, normal[i * 3 + 1]!, normal[i * 3 + 2]!], out = [0, 0, 0]
-      for (let k = 0; k < 3; k++) {
-        P[i * 3 + k] = m[k]! * x + m[4 + k]! * y + m[8 + k]! * z + m[12 + k]!
-        out[k] = m[k]! * a + m[4 + k]! * b + m[8 + k]! * c
-      }
-      const long = Math.hypot(...out) || 1
-      N.set([...out.map(v => Math.round(v / long * 32767)), paint], i * 4)
+      const x = position[i * 3]!, y = position[i * 3 + 1]!, z = position[i * 3 + 2]!
+      P[i * 3] = m0 * x + m4 * y + m8 * z + m12
+      P[i * 3 + 1] = m1 * x + m5 * y + m9 * z + m13
+      P[i * 3 + 2] = m2 * x + m6 * y + m10 * z + m14
+      const nx = normal[i * 3]!, ny = normal[i * 3 + 1]!, nz = normal[i * 3 + 2]!
+      const a = m0 * nx + m4 * ny + m8 * nz, b = m1 * nx + m5 * ny + m9 * nz, c = m2 * nx + m6 * ny + m10 * nz, long = Math.hypot(a, b, c) || 1
+      N[i * 4] = Math.round(a / long * 32767)
+      N[i * 4 + 1] = Math.round(b / long * 32767)
+      N[i * 4 + 2] = Math.round(c / long * 32767)
+      N[i * 4 + 3] = paint
     }
     pile.position.push(P)
     pile.normal.push(N)
-    pile.uv.push(uv ? Array.from(uv) : new Array<number>(count * 2).fill(0))
+    pile.uv.push(uv ?? new Float32Array(count * 2))
     if (first) pile.first.push(first)
     if (second) pile.second.push(second)
-    pile.index.push(Uint32Array.from(index ?? Array.from({ length: count }, (_, i) => i), i => i + from))
+    const moved = new Uint32Array(index?.length ?? count)
+    for (let i = 0; i < moved.length; i++) moved[i] = (index?.[i] ?? i) + from
+    pile.index.push(moved)
     pile.count += count
   }
 
-  finish(gpu: Gpu, layout: GPUBindGroupLayout) {
-    const { buffer, bind, pixels } = gpu, blank = pixels(Uint8Array.of(255, 255, 255, 255), 1)
-    const flat = (parts: number[][], wide: number, count: number) => {
+  /** Sorts it all. Call the result to put it on the graphics card. */
+  finish() {
+    const flat = (parts: ArrayLike<number>[], wide: number, count: number) => {
       const out = new Float32Array(count * wide)
       let at = 0
       for (const part of parts) { out.set(part, at); at += part.length }
       return out
     }
-    const batches = [...this.#piles.values()].map(({ look, position, normal, uv, first, second, index, count }): Batch => {
+    const batches = [...this.#piles.values()].map(({ look, position, normal, uv, first, second, index, count }) => {
       const places = flat(position, 3, count), normals = new Int16Array(count * 4), all = new Uint32Array(index.reduce((sum, part) => sum + part.length, 0))
       let at = 0
       for (const part of normal) { normals.set(part, at); at += part.length }
       at = 0
       for (const part of index) { all.set(part, at); at += part.length }
       const made = grouped(places, all, 4000, (x, y, z) => [x, y, z]), more = [first, second].filter(parts => parts.length).map(parts => flat(parts, 4, count))
-      return {
-        as: look.as, thin: !!look.thin, group: bind(layout, look.pictures?.[0] ?? blank, look.pictures?.[1] ?? blank), groups: made.groups, count: all.length,
-        corners: [places, normals, flat(uv, 2, count), ...more].map(data => buffer(data, VERTEX)), index: buffer(made.index, INDEX),
-      }
+      return { look, ...made, count: all.length, corners: [places, normals, flat(uv, 2, count), ...more] }
     })
-    return { batches, paints: buffer(Float32Array.from(this.#paints), STORAGE) }
+    return async ({ buffer, bind, pixels, layout }: Gpu) => {
+      const blank = pixels(Uint8Array.of(255, 255, 255, 255), 1), two = layout("picture", "picture")
+      return {
+        paints: buffer(Float32Array.from(this.#paints), STORAGE),
+        batches: await Promise.all(batches.map(async ({ look: { as, thin = false, pictures }, groups, count, corners, index }): Promise<Batch> =>
+          ({ as, thin, groups, count, group: bind(two, await pictures?.[0]?.view ?? blank, await pictures?.[1]?.view ?? blank), corners: corners.map(data => buffer(data, VERTEX)), index: buffer(index, INDEX) }))),
+      }
+    }
   }
 }
 
@@ -129,7 +149,7 @@ function builtIn(kind: Finish, { tone, glow, thin, upright, stands }: Options = 
 
 /** What the shaders need to know about one material of a file. */
 type Dress = (source: Source) => Look
-interface Source { kind: string; colour: Rgb; rough: number; metal: number; glow: Rgb; map?: GPUTextureView; relief?: GPUTextureView }
+interface Source { kind: string; colour: Rgb; rough: number; metal: number; glow: Rgb; map?: Picture; relief?: Picture }
 
 const METALS = new Set(["brass", "bronze"]), GLAZED = new Set(["celadon", "ivory", "coffee", "black"]), WOODS = new Set(["walnut", "edge", "reed", "ebony"]), ACROSS = new Set(["rail", "cross", "threshold", "ebony"])
 const leather: Dress = ({ colour, rough, map, relief }) => ({ as: map ? "leather" : "trim", colour: map ? [1, 1, 1] : own(colour), rough, pictures: [map, relief] })
@@ -153,12 +173,12 @@ const entrance: Dress = ({ kind, colour, rough }) =>
 const nook: Dress = ({ kind, colour }) => ({ as: kind === "walnut" ? "slats" : "felt", colour: own(colour) })
 
 /** A piece of furniture, standing at a place in the plan. */
-async function stand(gpu: Gpu, bench: Workbench, name: string, [x, z]: Plan, dress: Dress, { y = 0, turn = 0 } = {}, touch?: (x: number, y: number, z: number) => void) {
-  const file = await open(`/after-hours/${name}.glb`), { json, read } = file, pictures = json.textures ? await picturesIn(file) : [], made = new Map<string, GPUTextureView>()
+async function stand(opening: Promise<Gpu>, bench: Workbench, name: string, [x, z]: Plan, dress: Dress, { y = 0, turn = 0 } = {}, touch?: (x: number, y: number, z: number) => void) {
+  const file = await open(`/after-hours/${name}.glb`), { json, read } = file, pictures = json.textures ? await picturesIn(file) : [], made = new Map<string, Picture>()
   const pictureOf = (texture: { index: number } | undefined, srgb: boolean) => {
     if (!texture) return
     const key = `${texture.index} ${srgb}`
-    if (!made.has(key)) made.set(key, gpu.image(pictures[texture.index]!, { srgb }))
+    if (!made.has(key)) made.set(key, hang(opening, pictures[texture.index]!, srgb))
     return made.get(key)
   }
   const looks = json.materials.map(({ extras, emissiveFactor = [0, 0, 0], emissiveTexture, extensions, normalTexture, pbrMetallicRoughness: { baseColorFactor = [1, 1, 1], baseColorTexture, roughnessFactor = 1, metallicFactor = 1 } }: GltfMaterial) => dress({
@@ -175,7 +195,12 @@ async function stand(gpu: Gpu, bench: Workbench, name: string, [x, z]: Plan, dre
       if (look.as === "leather") {
         const t = read(TANGENT!), v = new Vector3()
         tangent = Array.from(t)
-        for (let i = 0; i < t.length; i += wide) tangent.splice(i, 3, ...v.set(t[i]!, t[i + 1]!, t[i + 2]!).transformDirection(matrix).toArray())
+        for (let i = 0; i < t.length; i += wide) {
+          v.set(t[i]!, t[i + 1]!, t[i + 2]!).transformDirection(matrix)
+          tangent[i] = v.x
+          tangent[i + 1] = v.y
+          tangent[i + 2] = v.z
+        }
       }
       const tinted = look.as === "planks" || look.as === "ceiling" || look.as === "trim" || look.as === "leather"
       bench.add(look, matrix, position, read(NORMAL!), TEXCOORD_0 === undefined ? undefined : read(TEXCOORD_0), read(indices), tinted ? tint ?? new Array<number>(position.length / 3 * wide).fill(1) : undefined, tangent)
@@ -188,29 +213,33 @@ async function stand(gpu: Gpu, bench: Workbench, name: string, [x, z]: Plan, dre
 }
 
 /** Everything in the room but the piano and the Pianist, ready to draw. */
-export async function furnish(gpu: Gpu, layout: GPUBindGroupLayout) {
-  const { image } = gpu, bench = new Workbench(), hems: Plan[] = [], flipped = { imageOrientation: "flipY" } as const
+export async function furnish(opening: Promise<Gpu>) {
+  await breath()
+  const bench = new Workbench(), hems: Plan[] = [], flipped = { imageOrientation: "flipY" } as const
   build(bench, listeningRoom(builtIn))
-  const [pines, trees] = await Promise.all([picture("/after-hours/pines.webp", flipped), picture("/winter/spruce-far-colour.webp", flipped)]), spruces = image(trees)
-  build(bench, displayJacket<Look>({ as: "print", pictures: [image(pines, { srgb: true })] }, builtIn("dark")))
+  const [pines, trees] = await Promise.all([picture("/after-hours/pines.webp", flipped), picture("/winter/spruce-far-colour.webp", flipped)]), spruces = hang(opening, trees)
+  build(bench, displayJacket<Look>({ as: "print", pictures: [hang(opening, pines, true)] }, builtIn("dark")))
   const { x, z } = seatPlan
   await Promise.all([
-    stand(gpu, bench, "banquette", [x, z], leather, { turn: -seatPlan.start * Math.PI / 180 }),
-    stand(gpu, bench, "lamp-table", TABLE, lamp),
-    stand(gpu, bench, "headphones", TABLE, listening, { y: tablePlan.height }),
-    stand(gpu, bench, "turntable", DECK, deck, { y: NICHE.counter }),
-    stand(gpu, bench, "door", [WALLS.front, doorPlan.z], entrance, { turn: -Math.PI / 2 }),
-    stand(gpu, bench, "rug", [RUG.x, RUG.z], ({ map }) => ({ as: "rug", shade: true, pictures: [map] })),
-    stand(gpu, bench, "nook", [SLATS.x, WALLS.curtains], nook),
-    stand(gpu, bench, "timber", [0, 0], ({ kind, map }) => kind === "floor" ? { as: "planks", colour: clay("floor"), shade: true, pictures: [map] } : { as: "ceiling", colour: clay("ceiling"), pictures: [map] }),
-    stand(gpu, bench, "decor", [0, 0], decor),
-    stand(gpu, bench, "window", [0, WALLS.curtains], ({ kind }) => {
+    stand(opening, bench, "banquette", [x, z], leather, { turn: -seatPlan.start * Math.PI / 180 }),
+    stand(opening, bench, "lamp-table", TABLE, lamp),
+    stand(opening, bench, "headphones", TABLE, listening, { y: tablePlan.height }),
+    stand(opening, bench, "turntable", DECK, deck, { y: NICHE.counter }),
+    stand(opening, bench, "door", [WALLS.front, doorPlan.z], entrance, { turn: -Math.PI / 2 }),
+    stand(opening, bench, "rug", [RUG.x, RUG.z], ({ map }) => ({ as: "rug", shade: true, pictures: [map] })),
+    stand(opening, bench, "nook", [SLATS.x, WALLS.curtains], nook),
+    stand(opening, bench, "timber", [0, 0], ({ kind, map }) => kind === "floor" ? { as: "planks", colour: clay("floor"), shade: true, pictures: [map] } : { as: "ceiling", colour: clay("ceiling"), pictures: [map] }),
+    stand(opening, bench, "decor", [0, 0], decor),
+    stand(opening, bench, "window", [0, WALLS.curtains], ({ kind }) => {
       if (kind === "pane") return { as: "pane", glow: GLOW.night, pictures: [spruces] }
       if (kind === "velvet") return { as: "velvet", colour: clay("velvet") }
       return kind === "walnut" ? { as: "frame", thin: true, colour: clay("panel") } : { as: "dark", thin: true, colour: clay("dark") }
     }, {}, (x, _, z) => hems.push([x, z])),
   ])
-  const { batches, paints } = bench.finish(gpu, layout), { bytes, wide, deep } = contactShadows(hems)
+  await breath()
+  const finished = bench.finish()
+  await breath()
+  const { bytes, wide, deep } = contactShadows(hems), gpu = await opening, { batches, paints } = await finished(gpu)
   const opaque = batches.filter(({ as }) => as !== "glass"), glass = batches.filter(({ as }) => as === "glass")
 
   const send = (on: GPURenderPassEncoder, { corners, index }: Batch, runs: Run[], buffers = corners.length) => {

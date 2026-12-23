@@ -1,13 +1,16 @@
 // Times loading and changing Scenes on a production build: node tools/engine-loading.mjs <port>, a preview server running there. Milliseconds from asking for the Scene to its first picture, and how long the page was stuck meanwhile.
+// A browser keeps the shaders it has compiled, so a first visit and a return are timed apart, each Scene in a profile of its own.
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { chromium } from "playwright-core"
 const [port = 5312] = process.argv.slice(2)
 const names = { horizon: "Infinite Horizon", winter: "Winter Clearing", "after-hours": "After Hours" }
-const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] })
-async function visit(scene, change) {
-  const context = await browser.newContext({ viewport: { width: 2560, height: 1440 } }), page = await context.newPage()
+async function visit(scene, profile, change) {
+  const context = await chromium.launchPersistentContext(profile, { channel: "chrome", viewport: { width: 2560, height: 1440 }, args: ["--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] }), page = await context.newPage()
   page.on("console", message => { if (message.type() === "error" || message.text().includes("stopped")) console.log("  !", message.text().slice(0, 300)) })
   await page.addInitScript(scene => {
-    if (!localStorage.getItem("sonata")) localStorage.setItem("sonata", JSON.stringify({ scene }))
+    localStorage.setItem("sonata", JSON.stringify({ scene }))
     const log = window.log = { asked: 0, ready: [], context: [], stuck: [] }
     const post = Worker.prototype.postMessage
     Worker.prototype.postMessage = function (message, ...rest) {
@@ -26,8 +29,8 @@ async function visit(scene, change) {
   await ready(1)
   const read = () => page.evaluate(() => { const { ready, context, stuck } = window.log, longest = Math.round(Math.max(...stuck)); window.log.stuck = []; return { ready: ready.at(-1), context: context.at(-1), longest } })
   const first = await read()
-  let line = `${scene.padEnd(12)} load ${first.ready} (device ${first.context}), page stuck ${first.longest}`
-  if (change) {
+  let line = `${scene.padEnd(12)} ${change ? "first visit" : "return"} load ${first.ready} (device ${first.context}), page stuck ${first.longest}`
+  if (change?.length) {
     await page.getByRole("button", { name: /play/i }).first().click({ timeout: 60000 })
     await page.waitForTimeout(1200)
     let count = 1
@@ -41,9 +44,13 @@ async function visit(scene, change) {
     }
   }
   console.log(line)
+  // The browser saves its shaders a few seconds later.
+  if (change) await page.waitForTimeout(5000)
   await context.close()
 }
-await visit("horizon", ["winter", "after-hours", "horizon", "winter"])
-await visit("winter")
-await visit("after-hours")
-await browser.close()
+for (const [scene, ...change] of [["horizon", "winter", "after-hours", "horizon", "winter"], ["winter"], ["after-hours"]]) {
+  const profile = mkdtempSync(join(tmpdir(), "sonata-"))
+  await visit(scene, profile, change)
+  await visit(scene, profile)
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+}

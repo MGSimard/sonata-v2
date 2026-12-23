@@ -4,7 +4,7 @@ import { solidIn, solidLayout } from "../instrument"
 import BRONZE from "../shaders/bronze.wgsl?raw"
 import SOLID from "../shaders/solid.wgsl?raw"
 import { stillPipes } from "../still"
-import { all, back, BLEND, floats, multisample, NEAREST, onHdr, strip, workshop } from "../workshop"
+import { all, back, BLEND, floats, inTurn, multisample, NEAREST, onHdr, strip, workshop } from "../workshop"
 import { PLAN } from "./plan"
 import BAKES from "./shaders/bakes.wgsl?raw"
 import FINISHES from "./shaders/finishes.wgsl?raw"
@@ -50,7 +50,7 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
   const outline = (primitive: GPUPrimitiveState) => make(surfaces, { vertex: "bare", fragment: "nothing", buffers: buffers.slice(0, 1), targets: unseen, primitive, depthStencil: nearest, multisample })
   /** What faces away from the lamp, in the mirrored sides of a cube. */
   const averted: GPUPrimitiveState = { cullMode: "front", frontFace: "cw" }, distances = [{ format: "r16float" as const }]
-  const compute = (entryPoint: string, group: GPUBindGroupLayout) => device.createComputePipelineAsync({ layout: device.createPipelineLayout({ bindGroupLayouts: [common, group] }), compute: { module: bakes, entryPoint } })
+  const compute = (entryPoint: string, group: GPUBindGroupLayout) => inTurn(() => device.createComputePipelineAsync({ layout: device.createPipelineLayout({ bindGroupLayouts: [common, group] }), compute: { module: bakes, entryPoint } }))
 
   const dressed = Object.fromEntries(Object.entries(FINISHES_BY).filter(([name]) => name !== "glass" && name !== "pane").map(([name, vertex]) => [name, dress(name === "frame" ? "frame_" : name, vertex)])) as Record<Dressed, Promise<GPURenderPipeline>>
   dressed.glass = make(surfaces, { group: groups.two, vertex: "plain", fragment: "glass", buffers: buffers.slice(0, 3), targets: over, primitive: back, depthStencil: behind, multisample })

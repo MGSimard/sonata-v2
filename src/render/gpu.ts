@@ -97,7 +97,7 @@ export async function openGpu(canvas: OffscreenCanvas) {
     }
 
     return {
-      device, queue, context, screen, light, buffer, room, layout, bind, target, shrinker, levelsOf,
+      device, queue, context, screen, light, buffer, room, layout, bind, target, picture, shrinker, levelsOf,
       timed: wanted.includes("timestamp-query"),
       shelf,
       own,

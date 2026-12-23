@@ -1,13 +1,34 @@
-import { surfaceGrain } from "../../tools/open-grand/instrument/surface.mjs"
 import { mechanism } from "../graphics/grand.mjs"
 import { INDEX, STORAGE, VERTEX, type Gpu } from "./gpu"
-import { grouped, type Run } from "./groups"
+import type { Run } from "./groups"
 import { seatPianist } from "./pianist"
+import GLAZE from "./shaders/glaze.wgsl?raw"
 import type { World } from "./world"
 
 export const solidIn: GPUVertexBufferLayout[] = [[12, "float32x3"], [8, "snorm16x4"], [4, "uint16x2"], [4, "float32"]]
   .map(([arrayStride, format], shaderLocation) => ({ arrayStride: arrayStride as number, attributes: [{ shaderLocation, offset: 0, format: format as GPUVertexFormat }] }))
 export const solidLayout = ({ layout }: Gpu) => layout("storage", "storage", "picture", "picture", "picture", "picture", "storage", "storage")
+
+/** The Pianist's glaze in one picture: the carving's slopes, the distance to the gold, and where the gold is worn off. */
+function glaze({ device, queue, target, layout, bind, picture, drop }: Gpu, ...sources: [carving: ImageBitmap, gold: ImageBitmap]) {
+  const { width } = sources[1], halves = sources.map(source => {
+    const texture = target(source.width, source.height, "rgba8unorm", 1, { copied: true })
+    queue.copyExternalImageToTexture({ source }, { texture }, [source.width, source.height])
+    return texture
+  })
+  const reads = layout("picture", "picture"), module = device.createShaderModule({ code: GLAZE })
+  const pipe = device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [reads] }), vertex: { module }, fragment: { module, targets: [{ format: "rgba8unorm" }] } })
+  const whole = picture([width, width], 1, texture => {
+    const encoder = device.createCommandEncoder(), on = encoder.beginRenderPass({ colorAttachments: [{ view: texture.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "clear", storeOp: "store" }] })
+    on.setPipeline(pipe)
+    on.setBindGroup(0, bind(reads, halves[0]!, halves[1]!))
+    on.draw(3)
+    on.end()
+    queue.submit([encoder.finish()])
+  })
+  halves.forEach(drop)
+  return whole
+}
 
 /** The grand, its bench and the Pianist on the graphics card, moved by the notes in `presses`. */
 export class Instrument {
@@ -27,7 +48,7 @@ export class Instrument {
   #posed = false
 
   constructor(gpu: Gpu, world: World, presses: Float32Array) {
-    const { buffer, bind, pixels, image } = gpu, { position, normal, ids, tag, index, palette, porcelain, pinBank, plateRelief, pianistFrom, movingFrom, held } = world
+    const { buffer, bind, pixels, image } = gpu, { position, normal, ids, tag, index, palette, carving, gold, grain, groups, pinBank, plateRelief, pianistFrom, movingFrom, held } = world
     this.#gpu = gpu
     this.#mechanism = mechanism(world.parts, presses)
     const { pose } = this.#mechanism
@@ -36,22 +57,13 @@ export class Instrument {
     this.#play = seatPianist(world.skeleton, presses)
     this.#joints = buffer(this.#play(0, 0), STORAGE)
 
-    const inWorld = (x: number, y: number, z: number) => [z, y - .0334, .2 - x] as const, sorted = new Uint32Array(index.length)
-    const part = (from: number, to: number, most = 6000) => {
-      const made = grouped(position, index.subarray(from, to), most, inWorld, from / 3)
-      sorted.set(made.index, from)
-      return made.groups
-    }
-    this.still = part(0, pianistFrom)
-    this.pianist = part(pianistFrom, movingFrom, Infinity)
-    this.action = part(movingFrom, index.length)
-    // The arms reach from one end of the keyboard to the other.
-    for (const group of this.pianist) group.radius += .8
+    this.still = groups.still
+    this.pianist = groups.pianist
+    this.action = groups.action
     this.#ends = [pianistFrom / 3, movingFrom / 3, index.length / 3]
     this.#corners = [position, normal, ids, tag].map(data => buffer(data, VERTEX))
-    this.#index = buffer(sorted, INDEX)
-    const grain = surfaceGrain()
-    this.#group = bind(solidLayout(gpu), { buffer: this.#poses }, { buffer: buffer(palette, STORAGE) }, pixels(porcelain.data, porcelain.width), pixels(grain.data, grain.width),
+    this.#index = buffer(index, INDEX)
+    this.#group = bind(solidLayout(gpu), { buffer: this.#poses }, { buffer: buffer(palette, STORAGE) }, glaze(gpu, carving, gold), pixels(grain.data, grain.width),
       image(pinBank), image(plateRelief), { buffer: this.#joints }, { buffer: buffer(held, STORAGE) })
   }
 

@@ -1,6 +1,7 @@
 import type { Moment } from "../audio/ambience"
 import { MUSIC } from "../graphics/music"
 import type { Quality } from "../graphics/protocol"
+import { blossomTexture } from "../graphics/blossom"
 import { noise } from "../graphics/noise"
 import { depthOf, Film, fresh, onto } from "./film"
 import { Glow, type Tints } from "./glow"
@@ -13,7 +14,7 @@ import COMMON from "./shaders/common.wgsl?raw"
 import FRAME from "./shaders/frame.wgsl?raw"
 import GATHER from "./shaders/gather.wgsl?raw"
 import { Song, type Kind } from "./song"
-import { GRID, plantTree, type Tree, type TreePipes } from "./tree"
+import { growTree, plantTree, treeShader, type Tree, type TreePipes } from "./tree"
 import { loadFaces } from "./world"
 import type { SceneView, Sight } from "./view"
 
@@ -28,11 +29,14 @@ const VEIL_CORNERS = 14
 /** The glow's levels from sharp to wide, and their colours. */
 const TINTS: Tints = [[.100, .088, .078], [.140, .100, .076], [.125, .074, .050], [.085, .044, .031], [.055, .026, .028], [.034, .0155, .027], [.021, .0120, .031]]
 
-export async function openHorizon(gpu: Gpu, quality: Quality, playing: Promise<Instrument>) {
-  const loading = Promise.all([playing, loadFaces("horizon"), loadFaces("grove")])
-  const tree = plantTree(gpu, quality), layout = gpu.device.createBindGroupLayout({ entries: commonLayout })
-  const [[piano, sky, grove], built] = await Promise.all([loading, gpu.once(`horizon ${quality}`, () => buildPipelines(gpu, layout, tree, PETALS[quality]))])
-  return new Horizon(gpu, quality, piano, tree, sky, grove, layout, built)
+export async function openHorizon(opening: Promise<Gpu>, quality: Quality, playing: Promise<Instrument>) {
+  const sprays = blossomTexture()
+  const building = opening.then(async gpu => {
+    const layout = gpu.device.createBindGroupLayout({ entries: commonLayout }), shader = treeShader(gpu, sprays)
+    return { gpu, layout, leaves: shader.group, built: await gpu.once(`horizon ${quality}`, () => buildPipelines(gpu, layout, shader, PETALS[quality])) }
+  })
+  const [{ gpu, layout, leaves, built }, grown, piano, sky, grove] = await Promise.all([building, growTree(quality), playing, loadFaces("horizon"), loadFaces("grove")])
+  return new Horizon(gpu, quality, piano, plantTree(gpu, leaves, sprays, grown), sky, grove, layout, built)
 }
 
 const both = 3, compute = 4
@@ -81,7 +85,7 @@ export class Horizon implements SceneView {
     this.#piano = piano
     this.#glow = new Glow(gpu, built.glow, TINTS)
 
-    const air = noise(), wind = pixels(air.data, air.size), lamps = gpu.volume(GRID)
+    const air = noise(), wind = pixels(air.data, air.size), lamps = gpu.volume(tree.grid)
     const linear = { magFilter: "linear", minFilter: "linear", mipmapFilter: "linear" } as const
     const tiled = device.createSampler({ ...linear, addressModeU: "repeat", addressModeV: "repeat", maxAnisotropy: 4 })
     const frame = { buffer: this.#shared, size: 256 }, tune = { buffer: this.#song.tuneBuffer }

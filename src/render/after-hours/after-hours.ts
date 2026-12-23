@@ -22,9 +22,12 @@ const DUST = 3600
 /** The corners of a box, numbered by their x, y and z sides, then a square for the flare at its foot. */
 const STEM = [[0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5]].flatMap(([a, b, c, d]) => [a!, c!, b!, a!, d!, c!]).concat([8, 9, 10, 10, 11, 8])
 
-export async function openAfterHours(gpu: Gpu, _quality: Quality, playing: Promise<Instrument>) {
-  const layout = gpu.device.createBindGroupLayout({ entries: commonLayout }), two = gpu.layout("picture", "picture")
-  const [built, piano, room] = await Promise.all([gpu.once("after-hours", () => buildPipelines(gpu, layout)), playing, furnish(gpu, two)])
+export async function openAfterHours(opening: Promise<Gpu>, _quality: Quality, playing: Promise<Instrument>) {
+  const building = opening.then(async gpu => {
+    const layout = gpu.device.createBindGroupLayout({ entries: commonLayout })
+    return { gpu, layout, built: await gpu.once("after-hours", () => buildPipelines(gpu, layout)) }
+  })
+  const [{ gpu, layout, built }, piano, room] = await Promise.all([building, playing, furnish(opening)])
   return new AfterHours(gpu, layout, built, room, piano)
 }
 

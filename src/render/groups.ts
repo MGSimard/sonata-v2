@@ -1,6 +1,7 @@
 // Triangles in groups of neighbours, so those off screen are never sent, and those that nothing dissolves need no fragment shader.
 
 type Vec3 = readonly [number, number, number]
+/** Where a point of the model stands in the world. It may only swap, flip, stretch and move the axes, so a box stays a box. */
 type Place = (x: number, y: number, z: number) => Vec3
 
 /** A run of triangles, `from` up to `to`, with the ball that holds it. */
@@ -34,13 +35,17 @@ export function grouped(position: ArrayLike<number>, index: ArrayLike<number>, m
   }
   const split = (from: number, to: number) => {
     if (to - from <= most) return void spans.push([from, to])
-    const low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9]
-    for (let i = from; i < to; i++) for (let k = 0; k < 3; k++) {
-      const v = middle[all[i]! * 3 + k]!
-      if (v < low[k]!) low[k] = v
-      if (v > high[k]!) high[k] = v
+    let x = 1e9, y = 1e9, z = 1e9, X = -1e9, Y = -1e9, Z = -1e9
+    for (let i = from; i < to; i++) {
+      const t = all[i]! * 3, a = middle[t]!, b = middle[t + 1]!, c = middle[t + 2]!
+      if (a < x) x = a
+      if (a > X) X = a
+      if (b < y) y = b
+      if (b > Y) Y = b
+      if (c < z) z = c
+      if (c > Z) Z = c
     }
-    const wide = high.map((h, k) => h - low[k]!), half = (from + to) >> 1
+    const wide = [X - x, Y - y, Z - z], half = (from + to) >> 1
     halved(all, middle, wide.indexOf(Math.max(...wide)), from, to - 1, half)
     split(from, half)
     split(half, to)
@@ -48,16 +53,22 @@ export function grouped(position: ArrayLike<number>, index: ArrayLike<number>, m
   split(0, count)
   const out = new Uint32Array(index.length)
   const groups = spans.map(([from, to]): Group => {
-    const low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9]
+    let x = 1e9, y = 1e9, z = 1e9, X = -1e9, Y = -1e9, Z = -1e9
     // Inside a group the old order comes back, which suits the card's vertex cache.
     all.subarray(from, to).sort()
     for (let i = from; i < to; i++) for (let c = 0; c < 3; c++) {
-      const v = out[i * 3 + c] = index[all[i]! * 3 + c]!, at = place(position[v * 3]!, position[v * 3 + 1]!, position[v * 3 + 2]!)
-      for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k]!, at[k]!); high[k] = Math.max(high[k]!, at[k]!) }
+      const v = index[all[i]! * 3 + c]!, a = position[v * 3]!, b = position[v * 3 + 1]!, d = position[v * 3 + 2]!
+      out[i * 3 + c] = v
+      if (a < x) x = a
+      if (a > X) X = a
+      if (b < y) y = b
+      if (b > Y) Y = b
+      if (d < z) z = d
+      if (d > Z) Z = d
     }
-    const [x, y, z] = low.map((l, k) => (l + high[k]!) / 2)
+    const one = place(x, y, z), other = place(X, Y, Z), low = one.map((v, k) => Math.min(v, other[k]!)), high = one.map((v, k) => Math.max(v, other[k]!))
     return {
-      from: from + first, to: to + first, centre: [x!, y!, z!], low: low[1]!, high: high[1]!,
+      from: from + first, to: to + first, centre: low.map((l, k) => (l + high[k]!) / 2) as unknown as Vec3, low: low[1]!, high: high[1]!,
       // The sway moves the tree by up to 6 cm.
       radius: Math.hypot(...low.map((l, k) => high[k]! - l)) / 2 + .1,
     }

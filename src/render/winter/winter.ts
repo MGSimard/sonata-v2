@@ -26,16 +26,18 @@ const WEAVE = [3200, 22] as const
 /** The ice never needs a sharper picture of the clearing than these sizes hold. */
 const MIRROR_LEVELS = 5
 
-export async function openWinter(gpu: Gpu, quality: Quality, playing: Promise<Instrument>) {
-  const layout = gpu.device.createBindGroupLayout({ entries: commonLayout }), building = gpu.once("winter", () => buildPipelines(gpu, layout))
-  const three = gpu.layout("picture", "picture", "picture"), two = gpu.layout("picture", "picture")
-  const [built, piano, ice, rocks, lantern, forest] = await Promise.all([building, playing, loadIce(gpu), layRocks(gpu, three), standLantern(gpu), plantForest(gpu, three, two)])
-  const things = { ice, rocks, lantern, forest, snow: laySnow(gpu, quality), flakes: flakes(gpu, quality), piano }
-  return new Winter(gpu, quality, layout, built, things)
+export async function openWinter(opening: Promise<Gpu>, quality: Quality, playing: Promise<Instrument>) {
+  const building = opening.then(async gpu => {
+    const layout = gpu.device.createBindGroupLayout({ entries: commonLayout })
+    return { gpu, layout, built: await gpu.once("winter", () => buildPipelines(gpu, layout)) }
+  })
+  const [{ gpu, layout, built }, piano, ice, rocks, lantern, forest, snow, falling] =
+    await Promise.all([building, playing, loadIce(opening), layRocks(opening), standLantern(opening), plantForest(opening), laySnow(opening, quality), flakes(opening, quality)])
+  return new Winter(gpu, quality, layout, built, { ice, rocks, lantern, forest, snow, flakes: falling, piano })
 }
 interface Things {
   ice: Awaited<ReturnType<typeof loadIce>>; rocks: Awaited<ReturnType<typeof layRocks>>; lantern: Awaited<ReturnType<typeof standLantern>>
-  forest: Awaited<ReturnType<typeof plantForest>>; snow: ReturnType<typeof laySnow>; flakes: ReturnType<typeof flakes>; piano: Instrument
+  forest: Awaited<ReturnType<typeof plantForest>>; snow: Awaited<ReturnType<typeof laySnow>>; flakes: Awaited<ReturnType<typeof flakes>>; piano: Instrument
 }
 
 /** Draws the winter clearing at night. A moving camera and a changing sky draw everything anew. Otherwise what stands still is kept, and only the ice and what moves are drawn over it. */

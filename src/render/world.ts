@@ -1,7 +1,9 @@
 // Reads the grand, the bench and the Pianist into one vertex format in the grand's own space, so one shader draws them all.
 import { MeshoptDecoder } from "meshoptimizer/decoder"
+import { surfaceGrain } from "../../tools/open-grand/instrument/surface.mjs"
 import plan from "../graphics/bench.json"
 import { trapPart, trapParts } from "../graphics/grand.mjs"
+import { grouped } from "./groups"
 
 const LEG_CUT = .0334
 const ARRAYS = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }
@@ -79,8 +81,6 @@ const times = (a: Matrix, b: Matrix) => {
   return m
 }
 type Vec3 = [number, number, number]
-const move = (m: Matrix, x: number, y: number, z: number, w: number): Vec3 =>
-  [0, 1, 2].map(r => m[r]! * x + m[4 + r]! * y + m[8 + r]! * z + m[12 + r]! * w) as Vec3
 
 /** What the shader does with a surface that needs its own light: the bench's seat, and the Pianist. */
 const SEAT = 6, FIGURE = 7
@@ -102,11 +102,17 @@ class Mesh {
   add(position: ArrayLike<number>, normal: ArrayLike<number>, index: ArrayLike<number>, matrix: Matrix, finish: Finish, tag = 0, uv?: ArrayLike<number>) {
     const count = position.length / 3, P = new Float32Array(count * 3), N = new Int16Array(count * 4), I = new Uint16Array(count * 2), T = new Float32Array(count)
     const row = this.palette.push(finish) - 1, whole = (v: number, most: number) => Math.round(Math.min(1, Math.max(0, v)) * most)
+    const [m0, m1, m2, , m4, m5, m6, , m8, m9, m10, , m12, m13, m14] = Array.from(matrix) as [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
     for (let i = 0; i < count; i++) {
-      const [x, y, z] = move(matrix, position[i * 3]!, position[i * 3 + 1]!, position[i * 3 + 2]!, 1)
-      P.set([.2 - z, y + LEG_CUT, x], i * 3)
-      const [a, b, c] = move(matrix, normal[i * 3]!, normal[i * 3 + 1]!, normal[i * 3 + 2]!, 0), long = Math.hypot(a, b, c) || 1
-      N.set([-c / long * 32767, b / long * 32767, a / long * 32767, 0], i * 4)
+      const x = position[i * 3]!, y = position[i * 3 + 1]!, z = position[i * 3 + 2]!
+      P[i * 3] = .2 - (m2 * x + m6 * y + m10 * z + m14)
+      P[i * 3 + 1] = m1 * x + m5 * y + m9 * z + m13 + LEG_CUT
+      P[i * 3 + 2] = m0 * x + m4 * y + m8 * z + m12
+      const nx = normal[i * 3]!, ny = normal[i * 3 + 1]!, nz = normal[i * 3 + 2]!
+      const a = m0 * nx + m4 * ny + m8 * nz, b = m1 * nx + m5 * ny + m9 * nz, c = m2 * nx + m6 * ny + m10 * nz, long = Math.hypot(a, b, c) || 1
+      N[i * 4] = -c / long * 32767
+      N[i * 4 + 1] = b / long * 32767
+      N[i * 4 + 2] = a / long * 32767
       I[i * 2 + 1] = row
       T[i] = uv ? 4096 * (1 + whole(uv[i * 2]!, 4094)) + whole(uv[i * 2 + 1]!, 4095) : tag
     }
@@ -115,7 +121,9 @@ class Mesh {
 
   push(position: Float32Array, normal: Int16Array, ids: Uint16Array, tag: Float32Array, index: ArrayLike<number>) {
     this.position.push(position); this.normal.push(normal); this.ids.push(ids); this.tag.push(tag)
-    this.index.push(Uint32Array.from(index, i => i + this.#count))
+    const moved = new Uint32Array(index.length)
+    for (let i = 0; i < moved.length; i++) moved[i] = index[i]! + this.#count
+    this.index.push(moved)
     this.#count += tag.length
   }
 }
@@ -135,10 +143,18 @@ function addGrand(mesh: Mesh, file: File) {
   const traps = new Map(trapParts.map((name, i) => [name, named.length + i]))
   tag.forEach((kind, i) => { if (kind < 0) ids[i * 2] = traps.get(trapPart(kind) ?? "") ?? 0 })
   // Triangles of moving parts go to the end of everything, so what never moves is one range.
-  const still: number[] = [], moving: number[] = []
-  for (let i = 0; i < index.length; i += 3) (ids[index[i]! * 2] ? moving : still).push(index[i]!, index[i + 1]!, index[i + 2]!)
-  mesh.push(new Float32Array(bytes("POSITION")), new Int16Array(bytes("NORMAL")), ids, tag, still)
-  return { parts, moving: Uint32Array.from(moving) }
+  const still = new Uint32Array(index.length), moving = new Uint32Array(index.length)
+  let rests = 0, moves = 0
+  for (let i = 0; i < index.length; i += 3) {
+    const moved = ids[index[i]! * 2]! > 0, to = moved ? moving : still, at = moved ? moves : rests
+    to[at] = index[i]!
+    to[at + 1] = index[i + 1]!
+    to[at + 2] = index[i + 2]!
+    if (moved) moves += 3
+    else rests += 3
+  }
+  mesh.push(new Float32Array(bytes("POSITION")), new Int16Array(bytes("NORMAL")), ids, tag, still.subarray(0, rests))
+  return { parts, moving: moving.slice(0, moves) }
 }
 
 const finishOf = ({ pbrMetallicRoughness: { baseColorFactor = [1, 1, 1], roughnessFactor = 1, metallicFactor = 1 } }: GltfMaterial): Finish =>
@@ -209,12 +225,9 @@ function addPianist(mesh: Mesh, file: File) {
   }
 }
 
-function pixelsOf(image: ImageBitmap) {
-  const draw = new OffscreenCanvas(image.width, image.height).getContext("2d", { willReadFrequently: true })!
-  draw.drawImage(image, 0, 0)
-  return draw.getImageData(0, 0, image.width, image.height).data
-}
+const inWorld = (x: number, y: number, z: number) => [z, y - LEG_CUT, .2 - x] as const
 
+/** Everything about the piano and the Pianist that needs no graphics card, so it can start before there is one. */
 export async function loadWorld() {
   const [grand, bench, pianist, pinBank, plateRelief] = await Promise.all([open("/piano/grand.glb"), open("/piano/bench.glb"), open("/pianist/pianist.glb"), picture("/piano/pin-bank.png"), picture("/piano/plate-relief.png")])
   const mesh = new Mesh(), { parts, moving } = addGrand(mesh, grand)
@@ -222,18 +235,23 @@ export async function loadWorld() {
   const pianistFrom = mesh.indices, { skeleton, held, pictures } = addPianist(mesh, pianist), movingFrom = mesh.indices
   mesh.index.push(moving)
 
-  // The carving's slopes, the distance to the gold, and where the gold is worn off, in one picture.
-  const glaze = await pictures, [carving, gold] = glaze.map(pixelsOf) as [Uint8ClampedArray, Uint8ClampedArray], width = glaze[1]!.width
-  const porcelain = new Uint8Array(width * width * 4)
-  for (let i = 0; i < porcelain.length; i += 4) porcelain.set([carving[i]!, carving[porcelain.length + i]!, gold[i]!, gold[i + 1]!], i)
+  const position = joined(Float32Array, mesh.position), index = joined(Uint32Array, mesh.index)
+  const part = (from: number, to: number, most = 6000) => {
+    const made = grouped(position, index.subarray(from, to), most, inWorld, from / 3)
+    index.set(made.index, from)
+    return made.groups
+  }
+  const groups = { still: part(0, pianistFrom), pianist: part(pianistFrom, movingFrom, Infinity), action: part(movingFrom, index.length) }
+  // The arms reach from one end of the keyboard to the other.
+  for (const group of groups.pianist) group.radius += .8
 
+  const [carving, gold] = await pictures as [ImageBitmap, ImageBitmap]
   return {
-    parts, porcelain: { data: porcelain, width }, pinBank, plateRelief, pianistFrom, movingFrom, skeleton,
+    parts, carving, gold, pinBank, plateRelief, pianistFrom, movingFrom, skeleton, groups, position, index, grain: surfaceGrain(),
     /** The Pianist's first vertex, then for each vertex which four joints carry it and how much. */
     held,
     palette: Float32Array.from(mesh.palette.flatMap(([r, g, b, rough, metal]) => [r, g, b, rough, metal, 0, 0, 0])),
-    position: joined(Float32Array, mesh.position), normal: joined(Int16Array, mesh.normal),
-    ids: joined(Uint16Array, mesh.ids), tag: joined(Float32Array, mesh.tag), index: joined(Uint32Array, mesh.index),
+    normal: joined(Int16Array, mesh.normal), ids: joined(Uint16Array, mesh.ids), tag: joined(Float32Array, mesh.tag),
   }
 }
 export type World = Awaited<ReturnType<typeof loadWorld>>

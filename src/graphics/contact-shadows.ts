@@ -10,7 +10,7 @@ export const CONTACT = { x: WALLS.back - .2, z: WALLS.shelves - .2, width: WALLS
 export function contactShadows(hems: Iterable<Plan>) {
   const wide = Math.round(CONTACT.width * CONTACT.perMetre), deep = Math.round(CONTACT.depth * CONTACT.perMetre)
   const field = (draw: (fill: (path: readonly Plan[]) => void, disc: (x: number, z: number, r: number) => void) => void, blur: number) => {
-    const canvas = new OffscreenCanvas(wide, deep), context = canvas.getContext("2d")!
+    const canvas = new OffscreenCanvas(wide, deep), context = canvas.getContext("2d", { willReadFrequently: true })!
     const px = (x: number, z: number) => [(x - CONTACT.x) * CONTACT.perMetre, (z - CONTACT.z) * CONTACT.perMetre] as const
     context.fillStyle = "#fff"
     draw(path => {
@@ -23,7 +23,8 @@ export function contactShadows(hems: Iterable<Plan>) {
       context.fill()
     })
     const data = context.getImageData(0, 0, wide, deep).data
-    let values = Float32Array.from({ length: wide * deep }, (_, i) => data[i * 4 + 3]! / 255)
+    let values = new Float32Array(wide * deep)
+    for (let i = 0; i < values.length; i++) values[i] = data[i * 4 + 3]! / 255
     // Three box blurs come close to a gaussian.
     const radius = Math.max(1, Math.round(blur * CONTACT.perMetre))
     for (let pass = 0; pass < 3; pass++) {
@@ -86,7 +87,8 @@ export function contactShadows(hems: Iterable<Plan>) {
   const bytes = new Uint8Array(wide * deep * 4)
   for (let i = 0; i < wide * deep; i++) {
     const open = (1 - .915 * under[i]!) * (1 - .97 * feet[i]!) * (1 - .7 * near[i]!)
-    bytes.set([open * 255, 0, 0, 255], i * 4)
+    bytes[i * 4] = open * 255
+    bytes[i * 4 + 3] = 255
   }
   return { bytes, wide, deep }
 }
