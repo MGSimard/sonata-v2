@@ -1,5 +1,5 @@
 // Times every Scene silent, playing and awake, with the camera parked and turning: node tools/profile-scenes.mjs [scene...]
-// with a dev server on port 5311, or URL=http://localhost:4173 for a preview of the build. About 30 seconds a Scene.
+// with a dev server on port 5311, or URL=http://localhost:4173 for a preview of the build. About 45 seconds a Scene.
 // PASSES=0 leaves out each pass's own time, FOLDER=<folder> saves a picture of every situation, VIEW=near|seated|above moves the camera,
 // WITHOUT="needles;settled;needles,settled" times each situation again with those shaders' drawing left out, and lists all of them with their triangles,
 // AGAINST=<url> compares with another version: the other, this one, this one, the other, so that a card that warms up favours neither.
@@ -180,9 +180,11 @@ async function profile(scene, url, kept) {
       await set({ turning })
       await wait(700)
       await worker.evaluate(() => Object.assign(self.profile, { cpu: [], frames: [], passes: new Map(), stamped: 0, mode: "whole" }))
-      await wait(1300)
+      // One whole swing of the camera, because some directions cost more than others.
+      const time = turning ? 2 * Math.PI / .0012 : 1300
+      await wait(time)
       const { cpu, frames } = await worker.evaluate(() => ({ cpu: self.profile.cpu, frames: self.profile.frames }))
-      const line = { fps: frames.length / 1.3, gpu: mean(frames), gpuLate: late(frames), gpuLeast: [...frames].sort((a, b) => a - b).slice(0, Math.ceil(frames.length / 20)).at(-1), cpu: mean(cpu), cpuLate: late(cpu), passes: [] }
+      const line = { fps: frames.length / time * 1000, gpu: mean(frames), gpuLate: late(frames), gpuLeast: [...frames].sort((a, b) => a - b).slice(0, Math.ceil(frames.length / 20)).at(-1), cpu: mean(cpu), cpuLate: late(cpu), passes: [] }
       if (PASSES !== "0") {
         await set({ mode: "off" }); await wait(60); await set({ mode: "passes", stamped: 0 })
         await wait(900)
