@@ -110,6 +110,14 @@ fn taken(at: vec4f) -> Taken { let one = textureLoad(drawn, vec2i(at.xy), 0); le
   ["return vec4f(packed(bark(i).c.rgb), 1.)", code => swap(swap(code, "return vec4f(packed(bark(i).c.rgb), 1.)", "return vec4f(packed(bark(i).c.rgb), 17.)"), "return vec4f(packed(blossom(i).c.rgb), 1.)", "return vec4f(packed(blossom(i).c.rgb), 17.)")],
   ["return vec4f(0., 0., 0., 2.)", (code, { open }) => code.replaceAll("return vec4f(0., 0., 0., 2.)", `return vec4f(0., 0., 0., ${open}.)`)],
 
+  // Light that is worked out from scratch costs Windows a second of compiling for each surface, and three for the brass.
+  // The back of a surface takes the cove's light and the fill from the map of its front, and the table that the brass mirrors takes them from the brass.
+  ["shades = shadesAt(world, -N);", code => swap(code, "} else { shades = shadesAt(world, -N); }",
+    "} else { let soft = textureSampleLevel(softLight, edge, i.kept, 0.); shades = Shades(lampVisibility(world, -N), soft.rgb, soft.a, 1.); }")],
+  ["fn seenFrom(r: vec3f", code => swap(code, "(directLight(hit, face, foot) + fillLight(hit, face))",
+    "(lampLight(hit, face, foot) + room.electric * coveSent(hit, face, max(dot(face, shades.cove), 0.)) + windowOnto(hit, face, true) + bounced(hit, face) * shades.fill)")],
+  // The Pianist sits inside the grid of light that the piano reads, and takes half as long to compile with it.
+  ["var light = directLight(p, n, lampVisibility(p, n));", code => swap(code, "var light = directLight(p, n, lampVisibility(p, n));", "var light = electricLight(p, n) + windowLight(p, n);")],
   // One picture can't be read through two samplers.
   ["textureSampleBias(layers, tiled,", code => code.replace("textureSampleBias(layers, tiled,", "textureSampleBias(layers, sharp,")],
   ["fn spin(@builtin(global_invocation_id) turn: vec3u) {", (code, { row }) => swap(swap(swap(code,
