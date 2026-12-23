@@ -157,9 +157,15 @@ try {
     for (const music of ["silent", "playing", "awake"]) {
       if (music !== "silent") {
         // Runs the clock ahead, 6 seconds for hands that are well under way and 75 for a Scene that has woken.
-        const seconds = music === "awake" ? 75 : 6, from = await worker.evaluate(() => { Object.assign(self.profile, { playing: true, skip: 50 }); return performance.now() })
+        const seconds = music === "awake" ? 75 : 6, waking = music === "awake" && (!ONLY || "waking, turning".includes(ONLY))
+        const from = await worker.evaluate(waking => { Object.assign(self.profile, { playing: true, skip: 50, ...waking ? { turning: true, frames: [], mode: "whole" } : {} }); return performance.now() }, waking)
         await worker.evaluate(([from, seconds]) => new Promise(done => { const look = () => performance.now() - from > seconds * 1000 ? done() : setTimeout(look, 10); look() }), [from, seconds])
         await set({ skip: 0 })
+        if (waking) {
+          // The dearest 20 frames in a row on the way, when the old light and the new are both there.
+          const frames = await worker.evaluate(() => { self.profile.mode = "off"; return self.profile.frames }), runs = frames.map((_, i) => mean(frames.slice(i, i + 20))).slice(0, -20), worst = Math.max(...runs)
+          console.log(`\n${scene}: waking, turning | GPU at most ${worst.toFixed(2)}, ${Math.round(runs.indexOf(worst) / frames.length * 100)}% of the way`)
+        }
       }
       for (const turning of [false, true]) {
         const name = `${music}, ${turning ? "turning" : "parked"}`
