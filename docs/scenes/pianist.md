@@ -6,7 +6,7 @@ An original male mannequin with no hair or clothing, built from scratch for Sona
 | --- | --- |
 | Model, carving, gold and seated pose | [`tools/blender/pianist.py`](../../tools/blender/pianist.py), see [how to rebuild him](../../tools/blender/README.md#pianist) |
 | Packing for the app | [`tools/blender/pack_pianist.py`](../../tools/blender/pack_pianist.py) |
-| Loading, glaze and gold | [`src/graphics/pianist.ts`](../../src/graphics/pianist.ts) |
+| Loading, glaze and gold | [`src/render/world.ts`](../../src/render/world.ts), [`solid.wgsl`](../../src/render/shaders/solid.wgsl) |
 | Playing | [`src/graphics/playing.ts`](../../src/graphics/playing.ts), [`src/graphics/fingering.ts`](../../src/graphics/fingering.ts) |
 | Working files, references and checks, on the owner's machine only | `assets/character/pianist/` |
 

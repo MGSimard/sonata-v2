@@ -25,6 +25,6 @@ $blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
 node tools/blender/pack-after-hours.mjs
 ```
 
-The files in `assets/after-hours/lamp-table/` are `LampTable-Lit.blend`, `LampTable-Clay.blend` and `Clay.glb`. The live Blender workbench uses a separate `LampTable.blend`. Render frame 1 for the [studio view](baseline/comparisons/05-lamp-table-studio.png). The export embeds the linen emission map and walnut colour map. Material properties identify each finish to the [room renderer](../../../src/graphics/after-hours.ts).
+The files in `assets/after-hours/lamp-table/` are `LampTable-Lit.blend`, `LampTable-Clay.blend` and `Clay.glb`. The live Blender workbench uses a separate `LampTable.blend`. Render frame 1 for the [studio view](baseline/comparisons/05-lamp-table-studio.png). The export embeds the linen emission map and walnut colour map. Material properties identify each finish to the [room renderer](../../../src/render/after-hours/furnish.ts).
 
 With Vite at `http://localhost:5173`, run `node tools/blender/after-hours-shoot.mjs lamp-table`. The fixed inspection views land in `assets/after-hours/lamp-table/room/`. They use the same room renderer and include camera positions outside the player's orbit.

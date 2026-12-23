@@ -29,7 +29,7 @@ Cloudflare builds every push to `master` and puts it live at [sonata.mgsimard.de
 
 ## How it's built
 
-Vite and TypeScript. The interface is Solid 2 with ui-sdk. Audio runs on the native Web Audio API with an AudioWorklet limiter. Three.js draws the scene with WebGL2 in an OffscreenCanvas worker, so graphics stay off the main thread where input and audio scheduling live.
+Vite and TypeScript. The interface is Solid 2 with ui-sdk. Audio runs on the native Web Audio API with an AudioWorklet limiter. Sonata's own WebGPU engine in `src/render/` draws the Scene on an OffscreenCanvas in a worker, so graphics stay off the main thread where input and audio scheduling live.
 
 [`GLOSSARY.md`](GLOSSARY.md) defines the project's terms. [GitHub Issues](https://github.com/MGSimard/sonata-v2/issues) tracks specs and ongoing work. See [CONTRIBUTING.md](CONTRIBUTING.md) to report bugs, suggest changes, share a sheet, or send a pull request.
 

@@ -1,5 +1,7 @@
 # Blender assets
 
+The studio pages still draw with `tools/old-renderer/`, the Three.js renderer that the app no longer has. Judge a final look in the app.
+
 ## Piano bench
 
 `bench.py` models Sonata's adjustable artist bench from scratch and writes `public/piano/bench.glb`. It has no textures. Each material is a colour, roughness and metalness for the piano's shader.
@@ -53,7 +55,7 @@ To inspect growth without changing the family export, generate a matched pair fr
 & $blender --background --factory-startup --python-exit-code 1 --python tools/blender/surface.py -- --reuse-atlas --growth
 ```
 
-The `Snow` class joins deposits across neighbouring shoots by voxel remeshing each whorl. The snow lip keeps its thickness in profile. Baked cards carry the exposed needles and smaller traces of snow. The Three.js shader adds fine snow relief, bark scales and reflected light from the snow below. Those details require the shader in `src/graphics/spruce-material.ts` when integrating the GLB. A generic GLB viewer shows the underlying materials.
+The `Snow` class joins deposits across neighbouring shoots by voxel remeshing each whorl. The snow lip keeps its thickness in profile. Baked cards carry the exposed needles and smaller traces of snow. The shader adds fine snow relief, bark scales and reflected light from the snow below. Those details require the shader in `src/render/winter/shaders/spruce.wgsl` when integrating the GLB. A generic GLB viewer shows the underlying materials.
 
 The surface script rebuilds the branch sources, bakes the atlas and exports the eight named roots in `Spruce.glb`. It also saves the high-poly sources in `Spruce-atlas.blend` and the assembled trees in `Spruce.blend`. To adjust placement without baking again, append `-- --reuse-atlas` to the command above.
 
@@ -105,7 +107,7 @@ With Vite running, use `node tools/blender/measure.mjs candidate` to save a fres
 
 ## Forest levels of detail
 
-`pnpm spruce:pack` includes both mesh levels. Run `pnpm spruce:lod` to regenerate just those meshes. The app and the [default studio](http://localhost:5173/tools/blender/forest.html) use individual directional impostors with the lighter meshes, drawn by `src/graphics/spruces.ts`. The app plants seed 281. On the development server, a planting applied from the studio replaces it.
+`pnpm spruce:pack` includes both mesh levels. Run `pnpm spruce:lod` to regenerate just those meshes. The app and the [default studio](http://localhost:5173/tools/blender/forest.html) use individual directional impostors with the lighter meshes, drawn by `src/render/winter/place.ts`. The app plants seed 281. On the development server, a planting applied from the studio replaces it.
 
 The forest downloads about 21.5 MB: `spruce-near.glb`, `spruce-mid.glb`, two `spruce-far` pictures and three `spruce-needles` textures shared by both meshes. gltfpack cannot read those linked textures and would make the needles opaque, so `pack.mjs` copies their cut-out back. Meshopt decodes in WebAssembly, which is why `public/_headers` allows `wasm-unsafe-eval`. The [previous mesh version](http://localhost:5173/tools/blender/forest.html?forest=current) and [treeline experiment](http://localhost:5173/tools/blender/forest.html?forest=candidate) share the same studio draft. **Apply to Sonata** carries the selected version into the development preview. The export JSON remains independent of the renderer.
 
@@ -129,7 +131,7 @@ The generator in `src/graphics/groves.ts` owns distribution and brush behaviour.
 
 Use **Natural mix** for height and breadth dependent selection. Pick a specific variety to override it for new trees with Plant or Pin. **Vary existing trees** appears for older two-layout plans. It preserves pinned trees, positions, scales and rotations. Export the result as a new plan to retain that selection.
 
-The root letters in `spruce.py` and their order in `varieties` (`src/graphics/spruces.ts`) are persistent plan identifiers. Keep A and B for the original studies, C and D for younger forms, E for a raised crown, F for one-sided growth, G for heavy snow and H for old, uneven branches. Append new entries without reordering the old ones.
+The root letters in `spruce.py` and their order in `varieties` (`tools/old-renderer/spruces.ts`) are persistent plan identifiers. Keep A and B for the original studies, C and D for younger forms, E for a raised crown, F for one-sided growth, G for heavy snow and H for old, uneven branches. Append new entries without reordering the old ones.
 
 ## Ice
 
@@ -140,7 +142,7 @@ blender --background --factory-startup --python-exit-code 1 --python tools/blend
 node tools/blender/ice-shoot.mjs assets/winter-clearing/ice/<round>
 ```
 
-The material is `src/graphics/ice.ts`. The shoreline is `shore` in `src/graphics/winter-place.ts`, and the material never reads it. Judge both on `/tools/blender/ice.html`, and the moon, aurora and valley on `/tools/blender/aurora.html`.
+The material is in `src/render/winter/shaders/ground.wgsl`. The shoreline is `shore` in `src/graphics/winter-place.ts`, and the material never reads it. Judge both on `/tools/blender/ice.html`, and the moon, aurora and valley on `/tools/blender/aurora.html`.
 
 ## Rocks
 
@@ -156,7 +158,7 @@ node tools/blender/ice-shoot.mjs assets/winter-clearing/rocks ring-open ring-roc
 
 ## Hand lantern
 
-`hand_lantern.py` models the oil lantern on the ice by the piano's front caster, after the Feuerhand Baby Special: 26 cm tall, with side tubes, a guarded globe and a tipped handle. `src/graphics/hand-lantern.ts` shades it and draws its flame, its halo and its pool of light on the ice.
+`hand_lantern.py` models the oil lantern on the ice by the piano's front caster, after the Feuerhand Baby Special: 26 cm tall, with side tubes, a guarded globe and a tipped handle. `src/render/winter/shaders/lantern.wgsl` shades it and draws its flame, its halo and its pool of light on the ice.
 
 ```
 blender --background --factory-startup --python-exit-code 1 --python tools/blender/hand_lantern.py

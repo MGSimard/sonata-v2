@@ -23,7 +23,7 @@ What the reference shows:
 
 Falling petals become part of the ambience, alongside the glowing motes that already rise. Petals fall while light climbs.
 
-**The owner chose the Arc tree.** It is traced from the reference: one sweeping arc, peaked right of the trunk and low on the left, never a flat top. Its outlines are in `src/graphics/sakura-shape.ts`, its materials in `src/graphics/cherry-tree.ts` and the petals in `src/graphics/petals.ts`.
+**The owner chose the Arc tree.** It is traced from the reference: one sweeping arc, peaked right of the trunk and low on the left, never a flat top. Its outlines are in `src/graphics/sakura-shape.ts`, its materials in `src/render/shaders/tree.wgsl` and the petals in `src/render/shaders/petals.wgsl`.
 
 **Shading is in progress.** The reference's light and shadow is the direction. For the crown, the owner chose Dusk, the gentlest of three strengths: coral with flecks of gold at the sun, crimson behind it, and a rosy mauve shade, still clearly a pink tree. Two darker versions, closer to the reference, were turned down, so don't darken it to match. The trunk and roots are approved too: darker bark, a warm edge on the sun's side, and a coral glow that stays near the water. The owner kept the water, the petals and the crown's reflection as they were. On the piano and player: no haze or plastic sheen, and the lacquer reflects the sky and the tree from ready-made images. Live mirrors behind the keys and under the lid were tried and dropped because they cost too many frames. The owner will polish this later. The tree's shape stays as approved.
 

@@ -29,6 +29,6 @@ node tools/blender/pack-after-hours.mjs
 
 The generated Blender files are `Banquette-Leather.blend` and `Banquette-Clay.blend` in `assets/after-hours/banquette/`. The live MCP session uses a separate `Banquette.blend` there. Only the six parts under the banquette root go into the GLB. The camera, lights and floor stay in Blender.
 
-Sonata uses the embedded dye, normal map, seam shading and roughness with the [room shader](../../../src/graphics/after-hours-surfaces.ts). Broad reflections follow the shape of the upholstery. Fine grain breaks up the lamp highlights. A floor shadow and the camera clearance follow the same arc as the model.
+Sonata uses the embedded dye, normal map, seam shading and roughness with the [room shader](../../../src/render/after-hours/shaders/finishes.wgsl). Broad reflections follow the shape of the upholstery. Fine grain breaks up the lamp highlights. A floor shadow and the camera clearance follow the same arc as the model.
 
 With Vite serving Sonata at `http://localhost:5173`, run `node tools/blender/after-hours-shoot.mjs banquette` to save the across, end and plan views in `assets/after-hours/banquette/room/`. These inspection cameras use the room renderer and can sit outside the player's orbit.
