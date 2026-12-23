@@ -81,10 +81,10 @@ export class Winter implements SceneView {
     const whole = (texture: GPUTexture) => texture.createView({ dimension: texture.depthOrArrayLayers === 6 ? "cube" : "2d" })
     const dark = { cube: whole(target(1, 1, HDR, 1, { layers: 6 })), flat: whole(target(1, 1, HDR)) }
     const air = noise(), wind = pixels(air.data, air.size), linear = { magFilter: "linear", minFilter: "linear", mipmapFilter: "linear" } as const
-    const tiled = device.createSampler({ ...linear, addressModeU: "repeat", addressModeV: "repeat", maxAnisotropy: 8 }), edge = device.createSampler(linear)
+    const tiling = (maxAnisotropy: number) => device.createSampler({ ...linear, addressModeU: "repeat", addressModeV: "repeat", maxAnisotropy }), tiled = tiling(2), sharp = tiling(8), edge = device.createSampler(linear)
     /** A picture can't be read while it is drawn, so each stage sees only what is finished. */
     const common = (views: GPUBuffer, sky: GPUTextureView, photograph: GPUTextureView, aurora: GPUTextureView, shade: GPUTextureView) =>
-      bind(layout, { buffer: this.#shared, size: 256 }, { buffer: views, size: 128 }, { buffer: this.#night }, tiled, edge, sky, photograph, wind, aurora, shade)
+      bind(layout, { buffer: this.#shared, size: 256 }, { buffer: views, size: 128 }, { buffer: this.#night }, tiled, edge, sky, photograph, wind, aurora, shade, sharp)
     this.#common = common(this.#shared, whole(environment), whole(clearing), whole(curtains), whole(shadows))
     const blind = common(fixed, dark.cube, dark.cube, dark.flat, dark.flat), underAurora = common(fixed, dark.cube, dark.cube, whole(curtains), dark.flat), underSky = common(fixed, whole(environment), dark.cube, dark.flat, dark.flat)
     const film = this.#film = new Film(gpu, this.#common)

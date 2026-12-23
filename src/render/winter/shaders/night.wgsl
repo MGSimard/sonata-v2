@@ -9,6 +9,8 @@ struct Night {
 @group(0) @binding(7) var noise: texture_2d<f32>;
 @group(0) @binding(8) var auroraMap: texture_2d<f32>;
 @group(0) @binding(9) var shadows: texture_2d<f32>;
+/** For the ice alone. On the needles this much filtering cost a millisecond, and nobody could see it. */
+@group(0) @binding(10) var sharp: sampler;
 const SUN = KEY;
 fn skyglow() -> vec3f { return vec3f(.035, .050, .110) + night.moonShift.rgb; }
 fn nightsky() -> vec3f { return vec3f(.020, .030, .068) + night.skyShift.rgb; }

@@ -44,7 +44,7 @@ const both = 3, picture = { visibility: 2, texture: {} }, cube = { visibility: 2
 export const commonLayout: GPUBindGroupLayoutEntry[] = [
   { binding: 0, visibility: both, buffer: {} }, { binding: 1, visibility: both, buffer: { hasDynamicOffset: true } }, { binding: 2, visibility: both, buffer: {} },
   { binding: 3, visibility: 2, sampler: {} }, { binding: 4, visibility: 2, sampler: {} },
-  { binding: 5, ...cube }, { binding: 6, ...cube }, { binding: 7, ...picture }, { binding: 8, ...picture }, { binding: 9, ...picture },
+  { binding: 5, ...cube }, { binding: 6, ...cube }, { binding: 7, ...picture }, { binding: 8, ...picture }, { binding: 9, ...picture }, { binding: 10, visibility: 2, sampler: {} },
 ]
 
 /** Builds every pipeline while the Scene loads, so nothing stops to compile once it plays. */

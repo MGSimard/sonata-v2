@@ -21,16 +21,16 @@ const ICE_TILE = 8.;
 /** `sky` is the cold light that reaches the ice, `drift` how much extra snow has blown over it, `lit` how much lamplight gets past whatever stands around. */
 fn iceSurface(at: vec2f, p: vec3f, v: vec3f, sky: vec3f, drift: f32, lit: f32) -> vec3f {
   // Turned, so the tile's rows line up with nothing in the scene, and moved, so bare plates lie where the piano's reflection falls.
-  let turn = mat2x2f(.883, .469, -.469, .883); let uv = turn * p.xz / ICE_TILE + vec2f(.625, .475); let reliefs = textureSample(relief, tiled, uv).xyz;
-  let tilt = (reliefs.xy * 2. - 1.) * turn; let layer = textureSample(layers, tiled, uv).rgb;
+  let turn = mat2x2f(.883, .469, -.469, .883); let uv = turn * p.xz / ICE_TILE + vec2f(.625, .475); let reliefs = textureSample(relief, sharp, uv).xyz;
+  let tilt = (reliefs.xy * 2. - 1.) * turn; let layer = textureSample(layers, sharp, uv).rgb;
   // Breaks open wide in places and nearly heal in others.
   let healed = smoothstep(.30, .70, textureSampleBias(layers, tiled, uv * .31 + .6, 5.).g + noisy(p.xz * .07).g * .7);
   let crack = layer.r * mix(1., .25, healed); let frost = clamp(layer.g * (.75 + .5 * drift) + smoothstep(.45, .8, drift + (reliefs.z - .4) * .8) * .55, 0., 1.);
   // Thick ice: each break runs down into it, and older ones lie deeper still, sliding past as the eye moves.
   let across = sqrt(max(1. - v.y * v.y, 0.)) / 1.31; let down = turn * (-normalize(v.xz + 1e-5) * across / sqrt(1. - across * across)) / ICE_TILE;
   var walls = 0.;
-  for (var k = 1; k <= 4; k++) { walls += textureSample(layers, tiled, uv + down * f32(k) * .022).r * (1. - f32(k) * .2); }
-  let deep = textureSample(layers, tiled, uv * .77 + .37 + down * .20).b;
+  for (var k = 1; k <= 4; k++) { walls += textureSample(layers, sharp, uv + down * f32(k) * .022).r * (1. - f32(k) * .2); }
+  let deep = textureSample(layers, sharp, uv * .77 + .37 + down * .20).b;
 
   let n = normalize(vec3f(tilt.x, 1., tilt.y)); let warm = lanternLight(p, n) * lit;
   // Light spreads inside the ice, so shadows are fainter there.
