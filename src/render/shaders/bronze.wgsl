@@ -31,7 +31,7 @@ fn castLight(world: vec3f, cast_: Cast, ray: vec3f, metal: f32, fresnel: f32, ar
   let broad = around * (.26 + .84 * opening) + key * pow(sun, mix(46., 10., cast_.rough)) + above * (.08 + 1.6 * pow(window, 8.) + .42 * band + .68 * strip);
   let pigmentLight = cast_.base * (incident * (1. - .52 * metal) * (.52 + .48 * up) + metal * broad); let roll = 4. * up * (1. - up);
   let glint = exp(-180. * (ray.y - .78) * (ray.y - .78));
-  let coat = surroundingsAt(world, ray, .085, spread) + 4. * key * pow(sun, 136.) 
+  let coat = surroundingsAt(world, ray, .085, spread) + 4. * key * pow(sun, 136.) + plateLamp(world, ray)
     + (above + .24 * nearby) * (7. * pow(window, 64.) + 6. * band * roll) + (above + .18 * nearby) * (10. * glint * roll + 4. * pow(max(0., sweep), 64.));
   let lit = (pigmentLight + (.082 + .42 * fresnel) * coat) * max(.12, cast_.visibility);
   return lit / (1. + .43 * lit);

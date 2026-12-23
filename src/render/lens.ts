@@ -24,6 +24,8 @@ function halton(i: number, base: number) {
 /** Where the eye is and what it sees, as the numbers the shaders share: the frame, then four cameras 256 bytes apart. */
 export class Lens {
   readonly data = new Float32Array(320)
+  /** How much light the eye lets in. */
+  exposure = 1
   eye: Point = [0, 1, 10]
   /** The part of the picture the moving parts can cover: left, top, width and height in pixels. */
   readonly rect = this.data.subarray(40, 44)
@@ -92,7 +94,7 @@ export class Lens {
   /** Readies the cameras. A parked picture is an average of many `turn`s, each a fraction of a pixel aside from the others. */
   aim(time: number, showing: boolean, turn: number) {
     this.data[19] = time
-    this.data.set([0, showing ? 1 : 0, 0, NEAR, turn], 44)
+    this.data.set([this.exposure, showing ? 1 : 0, 0, NEAR, turn], 44)
     const x = turn ? halton(turn, 2) * 2 - 1 : 0, y = turn ? halton(turn, 3) * 2 - 1 : 0
     this.#aside(VIEW.straight, 0, 0, 1)
     this.#aside(VIEW.still, x, y, 1)

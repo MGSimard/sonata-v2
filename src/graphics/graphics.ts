@@ -9,8 +9,8 @@ import GraphicsWorker from "./worker?worker"
 /** Sharpness limit per quality, in device pixels per CSS pixel. */
 const MAX_PIXEL_RATIO: Record<Quality, number> = { low: 1, medium: 1.5, high: 3 }
 
-/** ?engine in the address draws with Sonata's own engine. After Hours isn't on it yet. */
-const onEngine = (scene: SceneId) => scene !== "after-hours" && new URLSearchParams(location.search).has("engine")
+/** ?engine in the address draws with Sonata's own engine. */
+const onEngine = () => new URLSearchParams(location.search).has("engine")
 
 const supported = () => "transferControlToOffscreen" in HTMLCanvasElement.prototype
 
@@ -56,7 +56,7 @@ export class Graphics {
     this.#stopFollowing = followPointers(canvas, (update) => this.#moveCamera(update), rigFor(this.#scene))
 
     const offscreen = canvas.transferControlToOffscreen()
-    this.#worker = onEngine(this.#scene) ? new EngineWorker() : new GraphicsWorker()
+    this.#worker = onEngine() ? new EngineWorker() : new GraphicsWorker()
     this.#worker.onerror = (event) => this.#fail(event.message)
     this.#worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if (data.type === "failed") this.#fail(data.reason)

@@ -4,7 +4,7 @@ import type { Quality } from "../../graphics/protocol"
 import { HAND_LANTERN, ROCKS, ROCK_KINDS, groundHeight, seeded } from "../../graphics/winter-place"
 import { INDEX, VERTEX, type Gpu } from "../gpu"
 import { sides, type Plane } from "../groups"
-import { open, picturesIn, type File } from "../world"
+import { open, picture as load, picturesIn, type File } from "../world"
 
 type Vec3 = readonly [number, number, number]
 type View = { eye: Vec3; planes: Plane[] }
@@ -12,11 +12,7 @@ export const viewOf = (eye: Vec3, camera: Float32Array): View => ({ eye, planes:
 const outside = (planes: Plane[], [x, y, z]: Vec3, r: number) => planes.some(p => p[0] * x + p[1] * y + p[2] * z + p[3] < -r)
 
 /** `flipped` pictures start at their bottom row, as the models' coordinates do. */
-async function picture(name: string, options: ImageBitmapOptions = {}) {
-  const response = await fetch(`/winter/${name}.webp`)
-  if (!response.ok) throw new Error(`Could not load ${name}: ${response.status}`)
-  return createImageBitmap(await response.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none", ...options })
-}
+const picture = (name: string, options?: ImageBitmapOptions) => load(`/winter/${name}.webp`, options)
 const flipped = { imageOrientation: "flipY" } as const
 
 /** Snow out to the hills, with the ice: rings around the piano that widen with distance. */

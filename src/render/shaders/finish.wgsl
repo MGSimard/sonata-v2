@@ -15,6 +15,7 @@ override SUNNY: bool = true;
   let d = (i.uv - sun.xy) * vec2f(sun.w, 1.); let streak = exp(-abs(d.y) * 330.) * .55 + exp(-abs(d.y) * 65.) * .13;
   c += mix(vec3f(1., .72, .76), vec3f(.48, .50, 1.), smoothstep(.05, .7, abs(d.x))) * streak * shining / (1. + d.x * d.x * 9.);
   }
+  c *= frame.counts.x;
   let over = max(c - .78, vec3f(0.)) / .22; c = min(c, vec3f(.78)) + .22 * (1. - exp(-over));
   return vec4f(toDisplay(c) + (screenHash(i.at.xy) - .5) / 255., 1.);
 }

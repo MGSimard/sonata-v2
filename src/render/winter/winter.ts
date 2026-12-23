@@ -4,21 +4,20 @@ import type { Quality } from "../../graphics/protocol"
 import { PLACE } from "../../graphics/reflection"
 import { noise } from "../../graphics/scene"
 import { WinterMusic } from "../../graphics/winter-music"
+import { Cameras } from "../cameras"
 import { depthOf, Film, fresh, onto } from "../film"
 import { Glow, type Tints } from "../glow"
 import { DEPTH, HDR, INDEX, UNIFORM, type Gpu } from "../gpu"
 import { inView, sides, type Run } from "../groups"
 import { Instrument } from "../instrument"
 import { Lens, VIEW } from "../lens"
+import { Still } from "../still"
 import type { SceneView, Sight } from "../view"
 import { loadWorld } from "../world"
-import { Cameras } from "./cameras"
 import { buildPipelines, commonLayout, type Built } from "./pipelines"
 import { flakes, loadIce, plantForest, layRocks, laySnow, standLantern, viewOf } from "./place"
 import { shadowCameras, traceShadows } from "./shadows"
 
-/** Frames averaged into a parked picture. */
-const STILL = 24
 /** Milliseconds between pictures while nothing plays. The snow falls in every frame. */
 const CALM = 49
 /** Seconds after a note in which the Pianist and the piano may still move. */
@@ -50,6 +49,7 @@ export class Winter implements SceneView {
   readonly #things: Things
   readonly #film: Film
   readonly #glow: Glow
+  readonly #still: Still
   readonly #lens = new Lens()
   readonly #music = new WinterMusic()
   readonly #common: GPUBindGroup
@@ -62,8 +62,6 @@ export class Winter implements SceneView {
   #targets!: ReturnType<Winter["makeTargets"]>
   #size: [number, number] = [0, 0]
   #sight: Sight | undefined
-  /** Frames of the parked picture that are already averaged. */
-  #turns = 0
   #moon = -1
   #calm: boolean | undefined
   #lastNote = -100
@@ -92,6 +90,7 @@ export class Winter implements SceneView {
     const blind = common(fixed, dark.cube, dark.cube, dark.flat, dark.flat), underAurora = common(fixed, dark.cube, dark.cube, whole(curtains), dark.flat), underSky = common(fixed, whole(environment), dark.cube, dark.flat, dark.flat)
     const film = this.#film = new Film(gpu, this.#common)
     this.#glow = new Glow(gpu, built.glow, TINTS)
+    this.#still = new Still(gpu, built.still)
 
     const face = (texture: GPUTexture, side: number) => texture.createView({ dimension: "2d", baseArrayLayer: side, arrayLayerCount: 1, baseMipLevel: 0, mipLevelCount: 1 })
     const skySides = Array.from({ length: 6 }, (_, side) => face(environment, side)), shrinkSky = gpu.shrinker(environment), shrinkCurtains = gpu.shrinker(curtains)
@@ -179,6 +178,7 @@ export class Winter implements SceneView {
     canvas.height = height
     this.#targets = this.makeTargets(width, height)
     this.#glow.resize(width, height, this.#targets.picture)
+    this.#still.resize(width, height, this.#targets.raw, this.#targets.depth)
     // Everything kept is gone, so the next frame draws as if the camera moved.
     this.#sight = undefined
   }
@@ -191,7 +191,7 @@ export class Winter implements SceneView {
       return made
     }
     const made = (format: GPUTextureFormat, samples = 1) => texture(width, height, format, samples).createView()
-    const raw = made(HDR, 4), depth = made(DEPTH, 4), picture = made(HDR), kept = { picture: made(HDR), share: made("r16float"), depth: made("r32float") }
+    const raw = made(HDR, 4), depth = made(DEPTH, 4), picture = made(HDR)
     // The ice always blurs what it mirrors, so half the size is enough.
     const half: [number, number] = [Math.ceil(width / 2), Math.ceil(height / 2)], sheet = () => {
       const colour = texture(...half, HDR, 4, { copied: true }), depth = texture(...half, DEPTH, 4, { copied: true })
@@ -199,11 +199,10 @@ export class Winter implements SceneView {
     }
     const mirror = texture(...half, HDR, 1, { levels: MIRROR_LEVELS })
     return {
-      textures, raw, depth, picture, kept,
+      textures, raw, depth, picture,
       mirror: { size: half, live: sheet(), kept: sheet(), resolved: mirror.createView({ baseMipLevel: 0, mipLevelCount: 1 }), shrink: shrinker(mirror) },
       groups: {
-        ice: bind(groups.three, this.#things.ice.relief, this.#things.ice.layers, mirror.createView()), samples: bind(groups.samples, raw, depth),
-        prime: bind(groups.prime, kept.picture, kept.share, kept.depth), flakes: bind(groups.flakes, depth),
+        ice: bind(groups.three, this.#things.ice.relief, this.#things.ice.layers, mirror.createView()), flakes: bind(groups.flakes, depth),
       },
     }
   }
@@ -233,7 +232,7 @@ export class Winter implements SceneView {
   }
 
   draw(time: number, sight: Sight, lively: number) {
-    const film = this.#film, { queue } = this.#gpu, { piano } = this.#things, lens = this.#lens
+    const film = this.#film, { queue } = this.#gpu, { piano } = this.#things, lens = this.#lens, still = this.#still
     if (film.busy) return false
     const now = performance.now(), moved = this.#look(sight), turned = piano.update(time), sky = this.#music.update(time), calm = !this.#music.hushed && sky.moon > .95
     if (calm !== this.#calm) {
@@ -244,9 +243,9 @@ export class Winter implements SceneView {
     const anew = this.#light(time, sky, sky.pulses) || moved
     this.#sky[11] = sky.fall
     queue.writeBuffer(this.#night, 0, this.#sky)
-    if (anew) this.#turns = 0
+    if (anew) still.turns = 0
     const playing = this.#held.size > 0 || time - this.#lastNote < LINGERS
-    if (!anew && !turned && !playing && this.#turns === STILL && now - this.#lastDrawn < CALM) {
+    if (!anew && !turned && !playing && still.done && now - this.#lastDrawn < CALM) {
       lens.data[19] = time
       queue.writeBuffer(this.#shared, 76, lens.data, 19, 1)
       this.#show(false)
@@ -255,17 +254,16 @@ export class Winter implements SceneView {
     this.#lastDrawn = now
     piano.send()
     if (!sight.firstPerson) piano.play(time, lively)
-    lens.aim(time, false, anew || this.#turns === STILL ? 0 : this.#turns)
+    lens.aim(time, false, anew || still.done ? 0 : still.turns)
     queue.writeBuffer(this.#shared, 0, lens.data)
 
     if (lens.waterFrom < 1) this.#drawMirror(anew, sight.firstPerson)
     const { raw, depth, picture, groups } = this.#targets, { pipes } = this.#built
-    if (!anew && this.#turns < STILL) this.#settle()
+    if (!anew && !still.done) this.#settle()
     const on = film.pass([fresh(raw, picture)], depthOf(depth))
     if (anew) this.#drawStanding(on, VIEW.straight, pipes.ground, this.#playing(sight.firstPerson, true))
     else {
-      film.fill(on, pipes.paint, groups.prime)
-      film.fill(on, pipes.stand, groups.prime)
+      still.show(film, on)
       on.setBindGroup(1, groups.ice)
       this.#things.snow(on, pipes.ice)
       piano.draw(on, pipes.straight.solid, piano.moving(sight.firstPerson))
@@ -311,19 +309,10 @@ export class Winter implements SceneView {
 
   /** One more frame for the parked picture, which leaves the ice open. */
   #settle() {
-    const film = this.#film, { raw, depth, kept, groups } = this.#targets, { pipes } = this.#built, turn = this.#turns++
-    let on = film.pass([fresh(raw)], depthOf(depth))
-    this.#drawStanding(on, VIEW.still, pipes.groundKept, this.#playing(false, false, VIEW.still))
+    const { raw, depth } = this.#targets, on = this.#film.pass([fresh(raw)], depthOf(depth))
+    this.#drawStanding(on, VIEW.still, this.#built.pipes.groundKept, this.#playing(false, false, VIEW.still))
     on.end()
-    const to = turn ? onto : fresh
-    on = film.pass([to(kept.picture), to(kept.share)])
-    on.setBlendConstant(Array<number>(4).fill(1 / (turn + 1)))
-    film.fill(on, pipes.settle, groups.samples)
-    on.end()
-    if (turn) return
-    on = film.pass([fresh(kept.depth)])
-    film.fill(on, pipes.nearest, groups.samples)
-    on.end()
+    this.#still.settle(this.#film)
   }
 
   /** The clearing upside down, for the ice to mirror. */
@@ -344,7 +333,7 @@ export class Winter implements SceneView {
       on.draw(3)
     }
     if (!anew) {
-      if (!this.#turns) {
+      if (!this.#still.turns) {
         const on = begin(fresh(kept.raw), depthOf(kept.depths))
         standing(on, this.#playing(false, false, view))
         on.end()

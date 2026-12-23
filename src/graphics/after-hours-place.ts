@@ -159,7 +159,7 @@ export const COVE_HEIGHT = CEILING - .07
 
 /** Each straight piece of the cove: unit direction, length, the wall it faces, where its light aims
  * (down and .35 of the way toward the wall) and its direction for averaging, which never cancels. */
-const COVE_STRIPS = COVE.map(([[x0, z0], [x1, z1]]) => {
+export const COVE_STRIPS = COVE.map(([[x0, z0], [x1, z1]]) => {
   // From the ends as the shader writes them, to four places.
   const [ax, az, bx, bz] = [x0, z0, x1, z1].map(v => +v.toFixed(4)) as [number, number, number, number]
   const length = Math.hypot(bx - ax, bz - az), u = [(bx - ax) / length, 0, (bz - az) / length]

@@ -5,18 +5,18 @@ import { HDR, type Gpu } from "../gpu"
 import { solidIn, solidLayout } from "../instrument"
 import BRONZE from "../shaders/bronze.wgsl?raw"
 import LAMPLIGHT from "../shaders/lamplight.wgsl?raw"
+import OUTDOORS from "../shaders/outdoors.wgsl?raw"
 import SOLID from "../shaders/solid.wgsl?raw"
-import { all, averaged, back, BLEND, floats, mirroredBack, multisample, NEAREST, onHdr, strip, workshop } from "../workshop"
+import { stillPipes } from "../still"
+import { all, back, BLEND, floats, mirroredBack, multisample, NEAREST, onHdr, strip, workshop } from "../workshop"
 import type { SprucePipes } from "./place"
 import AURORA from "./shaders/aurora.wgsl?raw"
 import CARDS from "./shaders/cards.wgsl?raw"
 import FLAKES from "./shaders/flakes.wgsl?raw"
 import FOREST_LIGHT from "./shaders/forest-light.wgsl?raw"
 import GROUND from "./shaders/ground.wgsl?raw"
-import KEPT from "./shaders/kept.wgsl?raw"
 import LANTERN from "./shaders/lantern.wgsl?raw"
 import NIGHT from "./shaders/night.wgsl?raw"
-import PRIME from "./shaders/prime.wgsl?raw"
 import ROCKS from "./shaders/rocks.wgsl?raw"
 import SHADOWS from "./shaders/shadows.wgsl?raw"
 import SKY from "./shaders/sky.wgsl?raw"
@@ -49,10 +49,10 @@ export const commonLayout: GPUBindGroupLayoutEntry[] = [
 
 /** Builds every pipeline while the Scene loads, so nothing stops to compile once it plays. */
 export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
-  const { device, layout, screen } = gpu, shop = workshop(gpu, common, `${PLACE}\n${NIGHT}`), { code, make } = shop, { nearest, filled, behind, anywhere } = NEAREST
+  const { device, layout, screen } = gpu, shop = workshop(gpu, common, `${PLACE}\n${NIGHT}`), { code, make } = shop, { nearest, behind, anywhere } = NEAREST
   const groups = {
     solid: solidLayout(gpu), three: layout("picture", "picture", "picture"), two: layout("picture", "picture"), curtains: layout("uniform"),
-    flakes: layout("depths"), samples: layout("samples", "depths"), prime: layout("exact", "exact", "exact"),
+    flakes: layout("depths"),
     shadows: device.createBindGroupLayout({ entries: [
       { binding: 0, visibility: 2, buffer: {} }, { binding: 1, visibility: 2, sampler: { type: "non-filtering" } },
       { binding: 2, visibility: 2, texture: { sampleType: "depth", viewDimension: "cube" } }, { binding: 3, visibility: 2, texture: { sampleType: "depth" } },
@@ -65,8 +65,8 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
     { arrayStride: 32, stepMode: "instance", attributes: [{ shaderLocation: 3, offset: 0, format: "float32x4" }, { shaderLocation: 4, offset: 16, format: "float32x4" }] },
   ]
   const mixed: GPUColorTargetState[] = [{ format: HDR, blend: BLEND.over }], lights: GPUColorTargetState[] = [{ format: HDR, blend: BLEND.add }]
-  const solid = code(BRONZE, LAMPLIGHT, SOLID_WINTER, SOLID), rock = code(ROCKS), spruce = code(FOREST_LIGHT, SPRUCE), cards = code(FOREST_LIGHT, CARDS), ground = code(GROUND), sky = code(SKY)
-  const lantern = code(LANTERN), flakes = code(FLAKES), kept = code(KEPT), prime = code(PRIME), shadows = code(SHADOWS)
+  const solid = code(BRONZE, LAMPLIGHT, OUTDOORS, SOLID_WINTER, SOLID), rock = code(ROCKS), spruce = code(FOREST_LIGHT, SPRUCE), cards = code(FOREST_LIGHT, CARDS), ground = code(GROUND), sky = code(SKY)
+  const lantern = code(LANTERN), flakes = code(FLAKES), shadows = code(SHADOWS)
 
   const standing = { targets: onHdr, depthStencil: nearest, multisample }, clear = { targets: mixed, depthStencil: behind, multisample }
   /** What a view of the clearing is drawn with, straight or mirrored. */
@@ -93,7 +93,7 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
   const stamp = (fragment: string) => make(shadows, { group: groups.shadows, vertex: "plan", fragment, targets: lights, buffers: placed })
   const screened: GPUBlendComponent = { srcFactor: "one-minus-dst", dstFactor: "one" }
 
-  const [glow, pipes] = await Promise.all([glowPipes(gpu, shop), all({
+  const [glow, still, pipes] = await Promise.all([glowPipes(gpu, shop), stillPipes(gpu, shop), all({
     straight: seen(back), mirrored: seen(mirroredBack), forest: forest("ccw"), forestInCube: forest("cw"),
     cards: make(cards, { ...standing, group: groups.two, vertex: "card", fragment: "distant", buffers: standsIn, primitive: strip, multisample: { count: 4, alphaToCoverageEnabled: true } }),
     ground: snow(0), groundKept: snow(1), ice: snow(2), groundInCube: snow(0, 0),
@@ -103,13 +103,9 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
     halo: make(lantern, { ...clear, depthStencil: anywhere, vertex: "halo", fragment: "mist", primitive: strip }),
     flakesBelow: make(flakes, { group: groups.flakes, vertex: "flake", fragment: "mirrored", targets: lights, buffers: floats({ each: true, sizes: [4] }), primitive: strip, depthStencil: behind, multisample }),
     flakes: make(flakes, { group: groups.flakes, vertex: "flake", fragment: "drifting", targets: [{ format: screen, blend: { color: screened, alpha: screened } }], buffers: floats({ each: true, sizes: [4] }), primitive: strip }),
-    settle: make(kept, { group: groups.samples, fragment: "settle", targets: [averaged(HDR), averaged("r16float")] }),
-    nearest: make(kept, { group: groups.samples, fragment: "nearest", targets: [{ format: "r32float" }] }),
-    paint: make(prime, { group: groups.prime, fragment: "paint", targets: onHdr, depthStencil: anywhere, multisample }),
-    stand: make(prime, { group: groups.prime, fragment: "stand", targets: [{ format: HDR, writeMask: 0 }], depthStencil: filled, multisample }),
     byLamp: cast(mirroredBack), byMoon: cast(back), outlines: all({ bark: outline("outline"), settled: outline("outline"), needles: outline("outlineNeedles") }),
     lampShadow: stamp("lampShadow"), farShadow: stamp("farShadow"),
   })])
-  return { groups, pipes, glow }
+  return { groups, pipes, glow, still }
 }
 export type Built = Awaited<ReturnType<typeof buildPipelines>>

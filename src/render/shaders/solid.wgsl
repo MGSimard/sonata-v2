@@ -42,18 +42,15 @@ struct Solid {
   o.at = view.vp * vec4f(o.world, 1.);
   return o;
 }
-// A Scene brings the light as skylight(), keytop(), keylight(), edgelight(), lampsOn(), gilt(), LIVELY and HELD, its surroundings() and atmosphere(), and figure() for the Pianist.
+// A Scene brings the light as skylight(), keytop(), keylight(), edgelight(), lampsOn(), plateLamp(), metalLight(), LIVELY and struck() for a key that is held.
+// It also brings its surroundings() and atmosphere(), the piano's own image as mirroredStrings() and the KEY colours, aligned() to steady the lid, and figure() for the Pianist.
 const LID = vec3f(.511, -.860, 0.);
 fn strings(world: vec3f, r: vec3f, n: vec3f, rough: f32, kind: f32) -> vec3f {
   let c = surroundings(world, r, rough);
-  let hit = world.xz + r.xz * ((.86 - world.y) / min(r.y, -.001));
-  let fan = hit.x * (1. + .35 * hit.y) / .227; let strut = abs(fract(fan) - .5); let wide = fwidth(hit.x) / .227;
+  let hit = world.xz + r.xz * ((.86 - world.y) / min(r.y, -.001)); let wide = fwidth(hit.x);
   let inward = select(world.y > .86 && world.z < -.1 && dot(n.xz, vec2f(-.426, -1.) - world.xz) > 0., (n.y < -.5), (world.y > .997));
   if (kind > 3.5 || !inward || r.y >= -.02) { return c; }
-  let inside = smoothstep(vec2f(-.662, -1.95), vec2f(-.587, -1.80), hit) * smoothstep(vec2f(.624, -.10), vec2f(.530, -.22), hit);
-  let string = mix(.75 + .25 * sin(hit.x * 550.), .75, smoothstep(.002, .006, wide * .227));
-  let plate = mix(vec3f(.25, .085, .034) * string, vec3f(.90, .34, .11), 1. - smoothstep(.07 - wide, .10 + wide, strut)) * gilt();
-  return mix(c, plate * mix(.45, 1., smoothstep(-1.9, -.3, hit.y)), inside.x * inside.y);
+  return mirroredStrings(hit, wide, c);
 }
 fn shade(i: Solid) -> vec3f {
   let world = i.world; let kind = i.finish.z;
@@ -62,8 +59,7 @@ fn shade(i: Solid) -> vec3f {
   let px = dpdx(world); let py = dpdy(world);
   var flatly = normalize(cross(px, py)); flatly *= sign(dot(flatly, n));
   n = normalize(mix(n, flatly, smoothstep(.9990, .9997, dot(flatly, n))));
-  let board = dot(n, LID);
-  if (world.y > .997 && world.z < .1) { n = normalize(mix(n, LID * sign(board), smoothstep(.97, .99, abs(board)))); }
+  n = aligned(world, normalize(i.N), n, kind);
   var rough = i.finish.x; var metal = i.finish.y; var base = i.pigment;
   let coat = select(0., 1., abs(kind - 1.) < .5);
   // The Pianist's carved porcelain, mended with gold.
@@ -93,7 +89,7 @@ fn shade(i: Solid) -> vec3f {
   let gloss = (1. - rough) * (1. - rough); let l = normalize(vec3f(.35, 1., .45));
   let spec = pow(max(dot(n, normalize(v + l)), 0.), mix(15., 140., gloss)) * .25;
   let shine = reflected * (.028 + .051 * coat + .47 * fresnel) + .52 * spec;
-  let brass = base * (.13 + .34 * max(dot(n, l), 0.) + reflected + spec) * vec3f(1., .81, .61);
+  let brass = base * metalLight(max(dot(n, l), 0.), reflected, spec) * vec3f(1., .81, .61);
   var c = mix(diffuse + gloss * shine, brass, metal);
   let spread = spreadOf(ray);
   if (casting) { c = castLight(world, frame_, ray, metal, fresnel, reflected, spread, nearby); }
@@ -103,15 +99,15 @@ fn shade(i: Solid) -> vec3f {
     let hit = world.xz + ray.xz * ((.717 - world.y) / ray.y); let key = (hit.x / 1.225 + .5) * 52. + .5; let gap = abs(fract(key) - .5);
     var white = smoothstep(0., .06, gap); let step_ = (floor(key) + 5.) % 7.;
     if (hit.y < .11 && step_ != 0. && step_ != 3.) { white *= smoothstep(.20, .31, gap); }
-    c += vec3f(.058, .055, .069) * white * (1. - smoothstep(.122, .169, hit.y)) * (1. - smoothstep(.587, .615, abs(hit.x)));
+    c += KEY_MIRROR * white * (1. - smoothstep(.122, .169, hit.y)) * (1. - smoothstep(.587, .615, abs(hit.x)));
   }
   if (kind > 1.5 && kind < 2.5) { c *= mix(.34, .94, smoothstep(-.738, .511, world.x)) * mix(.52, 1., smoothstep(-2.04, -1.63, world.z)); }
   if (world.y > .673 && world.y < .737 && world.z > 0. && world.z < .2 && abs(world.x) < .615) { c *= mix(.42, 1., smoothstep(.018, .125, world.z)); }
   // The seat, in the shade of its player.
   if (kind > 5.5) { c *= mix(.3, 1., smoothstep(.095, .28, length(world.xz - vec2f(0., .61)))); }
   let into = max(dot(-v, SUN), 0.);
-  if (keys) { c = c * vec3f(.87, .85, 1.) + vec3f(.008, .007, .020); }
+  if (keys) { c = c * KEY_TINT + KEY_FLOOR; }
   else { c += edgelight() * fresnel * fresnel * smoothstep(-.25, .7, dot(n, SUN)) * (.2 + 1.6 * into * into * into); }
-  c = mix(c, HELD, i.highlight * .88);
+  c = mix(c, struck(c, world), i.highlight * .88);
   return atmosphere(toDisplay(c), world - view.eye.xyz);
 }

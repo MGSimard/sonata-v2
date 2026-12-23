@@ -81,6 +81,9 @@ export class Instrument {
   moving(alone: boolean): Run[] { return [[this.#ends[alone ? 1 : 0], this.#ends[2]]] }
 
   get everything(): Run[] { return [[0, this.#ends[2]]] }
+  /** The Pianist, and everything without the Pianist. */
+  get figure(): Run[] { return [[this.#ends[0], this.#ends[1]]] }
+  get alone(): Run[] { return [[0, this.#ends[0]], [this.#ends[1], this.#ends[2]]] }
 
   draw(on: GPURenderPassEncoder, pipe: GPURenderPipeline, runs: Run[]) {
     if (!runs.length) return

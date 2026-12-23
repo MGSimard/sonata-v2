@@ -6,7 +6,7 @@ struct Frame {
   size: vec4f,     // pixels, then one pixel
   sun: vec4f,      // where on screen, how visible, aspect
   rect: vec4f,     // the part of the screen the moving parts can cover
-  counts: vec4f,   // unused, whether the music shows, unused, near plane
+  counts: vec4f,   // exposure, whether the music shows, unused, near plane
   jitter: vec4f,   // which of a parked picture's frames this is
   ahead: vec4f,    // the way the lens points, which is not the middle of the picture while the Overlay piano covers some of it
   below: vec4f,    // the part of the screen their mirror image can cover

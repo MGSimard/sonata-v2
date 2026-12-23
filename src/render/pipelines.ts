@@ -4,6 +4,7 @@ import COMPOSE from "./shaders/compose.wgsl?raw"
 import COMPOSE_KEPT from "./shaders/compose-kept.wgsl?raw"
 import COMPOSE_NEAR from "./shaders/compose-near.wgsl?raw"
 import EMBERS from "./shaders/embers.wgsl?raw"
+import OUTDOORS from "./shaders/outdoors.wgsl?raw"
 import PETALS from "./shaders/petals.wgsl?raw"
 import LAMPLIGHT from "./shaders/lamplight.wgsl?raw"
 import PRIME from "./shaders/prime.wgsl?raw"
@@ -45,7 +46,7 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout, tree:
   const woodIn = floats({ sizes: [3] }, { sizes: [3] }, { sizes: [3] }, { sizes: [1] })
   const sprayIn: GPUVertexBufferLayout[] = [{ arrayStride: 4, stepMode: "instance", attributes: [{ shaderLocation: 0, offset: 0, format: "uint32" }] }]
 
-  const solid = code(BRONZE, LAMPLIGHT, SOLID_HORIZON, SOLID), wood = code(tree.code)
+  const solid = code(BRONZE, LAMPLIGHT, OUTDOORS, SOLID_HORIZON, SOLID), wood = code(tree.code)
   const treeRecipe = (sways: boolean, more: Recipe): Recipe => ({ group: tree.group, multisample, constants: { SWAYS: +sways }, ...more })
   /** The tree's depth alone. `closed` culls the backs of wood that nothing dissolves. */
   const cut = (sways: boolean, closed: GPUPrimitiveState): Promise<TreePipes> => all({

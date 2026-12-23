@@ -1,8 +1,9 @@
 import { HIGHEST_NOTE, LOWEST_NOTE } from "../engine/keymap"
-import { firstPersonView, orbitView } from "../graphics/camera"
+import { firstPersonView, orbitView, rigFor } from "../graphics/camera"
 import type { FromWorker, ToWorker } from "../graphics/protocol"
 import { PerformanceMotion } from "../graphics/motion"
 import { AutoResolution } from "../graphics/resolution"
+import { openAfterHours } from "./after-hours/after-hours"
 import { openGpu } from "./gpu"
 import { openHorizon } from "./horizon"
 import { openWinter } from "./winter/winter"
@@ -24,7 +25,7 @@ async function run({ canvas, quality, scene, camera: firstCamera, size: firstSiz
   send({ type: "context" })
   /** Onset, release and velocity per key, then pedal state and transition time. */
   const presses = new Float32Array((HIGHEST_NOTE - LOWEST_NOTE + 1) * 3 + 2).fill(UNUSED)
-  const view = await (scene === "winter" ? openWinter : openHorizon)(gpu, quality, presses)
+  const view = await { horizon: openHorizon, winter: openWinter, "after-hours": openAfterHours }[scene](gpu, quality, presses)
   view.onMoment = (moment) => send({ type: "moment", moment })
 
   const resolution = new AutoResolution()
@@ -34,7 +35,7 @@ async function run({ canvas, quality, scene, camera: firstCamera, size: firstSiz
   let target = firstCamera
   const camera = { ...firstCamera }
   let moving = false
-  const viewpoint = () => (camera.firstPerson ? firstPersonView(camera) : orbitView(camera))
+  const viewpoint = () => (camera.firstPerson ? firstPersonView(camera) : orbitView(camera, rigFor(scene)))
   let position = viewpoint()
   /** Presses whose key is still down. */
   const held = new Set<number>()

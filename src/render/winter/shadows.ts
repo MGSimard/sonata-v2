@@ -1,10 +1,10 @@
 import type { Point } from "../../graphics/view"
 import { KEY, LAMP } from "../../graphics/winter-place"
+import { cross, unit, type Cameras } from "../cameras"
 import { depthOf, type Film, fresh, onto } from "../film"
 import { DEPTH, UNIFORM, type Gpu } from "../gpu"
 import type { Instrument } from "../instrument"
-import type { Cameras } from "./cameras"
-import { LAMP_NEAR, type Built } from "./pipelines"
+import { LAMP_NEAR, SPAN, SUN_LONG, type Built } from "./pipelines"
 import { viewOf, type Forest, type layRocks, type laySnow } from "./place"
 
 const [x, y, z] = LAMP
@@ -13,7 +13,12 @@ const FAR: { toward: Point; haze: number; into: number[] }[] = [{ toward: KEY as
   const around = (k * 45 + 20) * Math.PI / 180, high = (k % 2 ? 62 : 32) * Math.PI / 180
   return { toward: [Math.cos(around) * Math.cos(high), Math.sin(high), Math.sin(around) * Math.cos(high)] as Point, haze: .4, into: [0, 0, 0, 1 / 8] }
 })]
-export const shadowCameras = (cameras: Cameras) => ({ lamp: cameras.cube([x, y, z], LAMP_NEAR), far: FAR.map(({ toward }) => cameras.sun(toward)) })
+/** Looks at the piano from 60 metres away in one direction, without perspective. */
+function from(toward: Point): [matrix: number[], eye: Point] {
+  const back = unit(toward), right = unit(cross([0, 1, 0], back)), up = cross(back, right), half = SPAN / 2 * 1.05
+  return [[...[0, 1, 2].flatMap(k => [right[k]! / half, up[k]! / half, back[k]! / SUN_LONG, 0]), 0, 0, (SUN_LONG - 59) / SUN_LONG, 1], [back[0] * 60, back[1] * 60, back[2] * 60]]
+}
+export const shadowCameras = (cameras: Cameras) => ({ lamp: cameras.cube([x, y, z], LAMP_NEAR), far: FAR.map(({ toward }) => cameras.add(...from(toward))) })
 
 interface Casting {
   cameras: Cameras; at: ReturnType<typeof shadowCameras>; common: GPUBindGroup

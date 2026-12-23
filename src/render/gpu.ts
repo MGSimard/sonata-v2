@@ -84,15 +84,15 @@ export async function openGpu(canvas: OffscreenCanvas) {
   return {
     device, queue, context, screen, light, buffer, room, layout, bind, target, shrinker, levelsOf,
     timed: wanted.includes("timestamp-query"),
-    /** A square picture from its pixels, with its smaller sizes. */
-    pixels: (data: ArrayBufferView, width: number) =>
-      picture([width, width], 1, texture => queue.writeTexture({ texture }, data as BufferSource, { bytesPerRow: width * 4 }, [width, width])).createView(),
+    /** A picture from its pixels, with its smaller sizes. */
+    pixels: (data: ArrayBufferView, width: number, height = width) =>
+      picture([width, height], 1, texture => queue.writeTexture({ texture }, data as BufferSource, { bytesPerRow: width * 4 }, [width, height])).createView(),
     /** `srgb` holds colours that the shader reads as light, `premultipliedAlpha` colours that are already multiplied by their alpha. */
     image: (source: ImageBitmap, { srgb = false, premultipliedAlpha = false } = {}) => picture([source.width, source.height], 1, texture =>
       queue.copyExternalImageToTexture({ source }, { texture, premultipliedAlpha }, [source.width, source.height]), srgb ? "rgba8unorm-srgb" : "rgba8unorm").createView(),
     cube: (images: ImageBitmap[]) => picture([images[0]!.width, images[0]!.width], 6, texture => images.forEach((source, layer) =>
       queue.copyExternalImageToTexture({ source }, { texture, origin: [0, 0, layer], premultipliedAlpha: true }, [source.width, source.height]))).createView({ dimension: "cube" }),
-    volume: (size: readonly [number, number, number]) => device.createTexture({ size: [...size], dimension: "3d", format: HDR, usage: TEXTURE | STORAGE_TEXTURE }).createView(),
+    volume: (size: readonly [number, number, number], format: GPUTextureFormat = HDR) => device.createTexture({ size: [...size], dimension: "3d", format, usage: TEXTURE | STORAGE_TEXTURE }).createView(),
   }
 }
 

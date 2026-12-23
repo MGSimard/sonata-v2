@@ -12,12 +12,20 @@ type Matrix = ArrayLike<number>
 type Finish = [number, number, number, number, number]
 interface Node { name?: string; mesh?: number; children?: number[]; matrix?: number[]; rotation?: number[]; scale?: number[]; translation?: number[]; extras?: { parts: string[]; palette: Finish[] } }
 interface Piece { attributes: Record<string, number>; indices: number; material: number }
-interface Material { name?: string; pbrMetallicRoughness: { baseColorFactor?: number[]; roughnessFactor?: number; metallicFactor?: number }; normalTexture?: { extensions: { KHR_texture_transform: { offset: number[]; scale: number[] } } } }
+export interface GltfMaterial {
+  name?: string
+  pbrMetallicRoughness: { baseColorFactor?: number[]; baseColorTexture?: { index: number }; roughnessFactor?: number; metallicFactor?: number }
+  normalTexture?: { index: number; extensions: { KHR_texture_transform: { offset: number[]; scale: number[] } } }
+  emissiveFactor?: number[]
+  emissiveTexture?: { index: number }
+  extensions?: { KHR_materials_emissive_strength?: { emissiveStrength: number } }
+  extras?: { finish: string }
+}
 interface Gltf {
   accessors: { bufferView: number; byteOffset?: number; componentType: keyof typeof ARRAYS; type: keyof typeof WIDE; count: number; normalized?: boolean }[]
   bufferViews: { byteOffset?: number; byteLength: number; byteStride?: number; extensions?: { EXT_meshopt_compression?: { count: number; byteStride: number; byteOffset?: number; byteLength: number; mode: string; filter?: string } } }[]
   images: { bufferView: number; mimeType: string }[]
-  materials: Material[]
+  materials: GltfMaterial[]
   meshes: { primitives: Piece[] }[]
   nodes: Node[]
   scenes: { nodes: number[] }[]
@@ -125,7 +133,7 @@ function addGrand(mesh: Mesh, file: File) {
   return { parts, moving: Uint32Array.from(moving) }
 }
 
-const finishOf = ({ pbrMetallicRoughness: { baseColorFactor = [1, 1, 1], roughnessFactor = 1, metallicFactor = 1 } }: Material): Finish =>
+const finishOf = ({ pbrMetallicRoughness: { baseColorFactor = [1, 1, 1], roughnessFactor = 1, metallicFactor = 1 } }: GltfMaterial): Finish =>
   [...baseColorFactor.slice(0, 3) as Vec3, roughnessFactor, metallicFactor]
 
 /** The bench, wound to its usual height. */
@@ -151,6 +159,13 @@ function addBench(mesh: Mesh, file: File) {
     for (const child of children) walk(child, matrix)
   }
   for (const root of json.scenes[0]!.nodes) walk(root, poses[json.nodes[root]!.name ?? ""] ?? still)
+}
+
+/** A picture's exact pixels, upside down if `imageOrientation` says so, because three.js counts a picture's rows from its bottom. */
+export async function picture(url: string, options: ImageBitmapOptions = {}) {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`Could not load ${url}: ${response.status}`)
+  return createImageBitmap(await response.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none", ...options })
 }
 
 /** The pictures inside a file, in the order of its textures. */

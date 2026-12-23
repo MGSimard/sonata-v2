@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, CubeCamera, type CubeTexture, DataTexture, DoubleSide, Float32BufferAttribute, FrontSide,
+  CubeCamera, type CubeTexture, DataTexture, DoubleSide, FrontSide,
   Group, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera, Scene,
   ShaderMaterial, type Side, SRGBColorSpace, Texture, Vector3, WebGLCubeRenderTarget, WebGLRenderer, WebGLRenderTarget,
 } from "three"
@@ -10,8 +10,7 @@ import { addAtmosphere, type FigureLook } from "./atmosphere"
 import { pianoLighting, bouncedLight, castInSunlight, roomShadows, sunDust } from "./after-hours-light"
 import { AfterHoursMusic } from "./after-hours-music"
 import {
-  BANQUETTE, CASE, CEILING, CONSOLE, CORNER, corner, COVE, DAYLIGHT, DECK, DISPLAY, GLOW, NICHE, NOOK, PANEL_FROM,
-  type Plan, PIANO_BOX, ROOM, RUG, SLATS, SUN, TABLE, TEA_TABLE, WALLS, WINDOW,
+  COVE, DAYLIGHT, DECK, DISPLAY, GLOW, NICHE, type Plan, PIANO_BOX, ROOM, RUG, SLATS, SUN, TABLE, WALLS,
 } from "./after-hours-place"
 import { type Finish, PHOTO, SURFACES, SURROUNDINGS } from "./after-hours-surfaces"
 import seatPlan from "./banquette.json"
@@ -20,19 +19,16 @@ import tablePlan from "./lamp-table.json"
 import { Glare, type GlareLook } from "./glare"
 import { seatedPianist } from "./pianist"
 import { smooth } from "./palette"
-import { BENCH, benchCentre } from "./bench"
 import { loadPiano, type PianoLook } from "./piano"
 import type { Quality } from "./protocol"
-import { displayJacket, recordWall } from "./record-wall"
-import { library } from "./library"
+import { displayJacket } from "./record-wall"
+import { CONTACT, contactShadows } from "./contact-shadows"
+import { CLAY, listeningRoom, type Options } from "./listening-room"
 import type { SceneSpec } from "./scene"
 import { fitLens, type Point, type SceneView } from "./view"
 
 // The listening room, lit only by the lamp, the cove, the shelf strips and the window: a little night, or the sun
 // during awakening. The piano and the player are Sonata's own.
-
-/** Where the contact shadows are mapped on the floor, in x and z, and how many map texels make a metre. */
-const CONTACT = { x: WALLS.back - .2, z: WALLS.shelves - .2, width: WALLS.front - WALLS.back + .4, depth: WALLS.curtains - WALLS.shelves + .4, perMetre: 64 }
 
 const VERTEX = `
 varying vec3 vWorld;
@@ -237,63 +233,23 @@ void main() {
 
 const display = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number]
 
-/** Base colours of the finishes, display-encoded. The finishes vary them. */
-const CLAY = {
-  plaster: "#a18168", panel: "#453026", dark: "#211919", ceiling: "#4c3225", floor: "#604130",
-  velvet: "#52232a", wood: "#60412d", records: "#6b5b4c", metal: "#26221f",
-} as const
-
 const contactShadow = { value: null as Texture | null }
 /** The room's photograph, for what glossy surfaces mirror. Empty while it is taken. */
 const photograph = { value: null as CubeTexture | null }
 
-type Options = { tone?: keyof typeof CLAY, glow?: number[], contact?: boolean, side?: Side, grain?: string }
-
 /** A finish for a surface: its colour from CLAY (its own unless `tone` names another), any glow, contact shadow, and for wood a GLSL grain direction. */
-function finish(kind: Finish, { tone, glow = [0, 0, 0], contact = false, side = DoubleSide, grain }: Options = {}) {
+function finish(kind: Finish, { tone, glow = [0, 0, 0], contact = false, side = DoubleSide, grain, stands }: Options = {}) {
   const color = tone ?? (kind in CLAY ? kind as keyof typeof CLAY : undefined)
   return new ShaderMaterial({
-    vertexShader: VERTEX, fragmentShader: FRAGMENT, side,
+    vertexShader: VERTEX, fragmentShader: FRAGMENT, side, transparent: kind === "glass", depthWrite: kind !== "glass",
     // Share the lighting program between finishes that differ only in their parameters.
-    defines: { [`FINISH_${kind === "bronze" ? "BRASS" : kind.toUpperCase()}`]: "", ...(grain ? { GRAIN: grain } : {}) },
+    defines: { [`FINISH_${kind === "bronze" ? "BRASS" : kind.toUpperCase()}`]: "", ...(grain ? { GRAIN: grain } : {}), ...(stands ? { [`${stands.toUpperCase()}_WOOD`]: "" } : {}) },
     uniforms: {
       uColor: { value: new Vector3(...(color ? display(CLAY[color]) : [0, 0, 0])) }, uGlow: { value: new Vector3(...glow) },
       uShade: { value: contact ? 1 : 0 }, uContact: contactShadow, room: photograph,
       uBronze: { value: kind === "bronze" }, uMetallic: { value: false }, uGlazed: { value: false },
     },
   })
-}
-
-/** A strip of wall along a path, from `bottom` to `top`, facing into the room, which lies to the left of the way the path runs. */
-function wall(path: readonly Plan[], bottom: number, top: number, inset = 0, start = 0) {
-  const position: number[] = [], normal: number[] = [], uv: number[] = []
-  const lengths = lengthsAlong(path)
-  const inward = path.map((_, i) => {
-    const a = path[Math.max(0, i - 1)]!, b = path[Math.min(path.length - 1, i + 1)]!
-    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz)
-    return [-dz / l, dx / l] as const
-  })
-  const at = (i: number, y: number) => [path[i]![0] + inward[i]![0] * inset, y, path[i]![1] + inward[i]![1] * inset]
-  const facing = (i: number) => [inward[i]![0], 0, inward[i]![1]]
-  for (let i = 0; i < path.length - 1; i++) {
-    const [a, b, c, d] = [at(i, bottom), at(i + 1, bottom), at(i + 1, top), at(i, top)]
-    position.push(...a!, ...b!, ...c!, ...a!, ...c!, ...d!)
-    normal.push(...facing(i), ...facing(i + 1), ...facing(i + 1), ...facing(i), ...facing(i + 1), ...facing(i))
-    const [u, v] = [start + lengths[i]!, start + lengths[i + 1]!]
-    uv.push(u, bottom, v, bottom, v, top, u, bottom, v, top, u, top)
-  }
-  const geometry = new BufferGeometry()
-  geometry.setAttribute("position", new Float32BufferAttribute(position, 3))
-  geometry.setAttribute("normal", new Float32BufferAttribute(normal, 3))
-  geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2))
-  return geometry
-}
-
-/** How far along a path each of its points lies, in metres. */
-function lengthsAlong(path: readonly Plan[]) {
-  const lengths = [0]
-  for (let i = 1; i < path.length; i++) lengths.push(lengths[i - 1]! + Math.hypot(path[i]![0] - path[i - 1]![0], path[i]![1] - path[i - 1]![1]))
-  return lengths
 }
 
 /** Keep the Blender materials' maps and apply the same lights and reflections as the piano. */
@@ -461,147 +417,20 @@ async function curtainedWindow(time: { value: number }) {
   return unit
 }
 
-function listeningRoom() {
-  const room = new Group()
-  const put = (geometry: BufferGeometry, material: ShaderMaterial) => {
-    const mesh = new Mesh(geometry, material)
-    room.add(mesh)
-    return mesh
-  }
-
-  // The plaster follows the curve of the banquette up to the ceiling.
-  const inside = { side: FrontSide as Side }
-  const { front, back, curtains, shelves } = WALLS
-  const backing = finish("dark", inside)
-  const { left, right, sill, head: lintel } = WINDOW
-  put(wall([[front, curtains], [right, curtains]], 0, CEILING), backing)
-  put(wall([[left, curtains], [SLATS.start, curtains]], 0, CEILING), backing)
-  put(wall([[right, curtains], [left, curtains]], 0, sill), backing)
-  put(wall([[right, curtains], [left, curtains]], lintel, CEILING), backing)
-  put(wall(NOOK, 0, CEILING), finish("plaster", inside))
-  const panelled: Plan[] = [[back, PANEL_FROM], [back, CORNER.z], ...corner().slice(1), [front, shelves], [front, curtains]]
-  const panel = finish("panel", inside)
-  put(wall(panelled.slice(0, 2), 0, CEILING), panel)
-  // Cut the opening through the front wall. Keep the grain registered across the lintel.
-  const { z, width, height, gap, jamb, undercut } = doorPlan
-  const half = width / 2 + jamb + gap, head = height + undercut + gap + jamb
-  for (const [a, b, bottom] of [[shelves, z - half, 0], [z - half, z + half, head], [z + half, curtains, 0]] as const) {
-    put(wall([[front, a], [front, b]], bottom, CEILING, 0, a - shelves), panel)
-  }
-  const shelf = finish("wood"), liner = finish("wood", { grain: "vUv.yx", tone: "panel" })
-  shelf.defines.SHELF_WOOD = liner.defines.SHELF_WOOD = ""
-  const glass = finish("glass", inside)
-  glass.transparent = true
-  glass.depthWrite = false
-  const shadow = finish("dark")
-  room.add(recordWall({
-    panel, shadow, shelf, liner, glass, display: finish("display", inside),
-    pilot: finish("glow", { glow: [.97, .417, .116], side: FrontSide }),
-    records: finish("records", inside),
-  }))
-  // Books round the corner, in walnut that darkens toward the back of each cubby.
-  const wood = finish("wood"), lining = finish("wood", { tone: "panel" })
-  wood.defines.LIBRARY_WOOD = lining.defines.LIBRARY_WOOD = ""
-  room.add(library({ panel, shadow, liner: lining, wood, books: finish("books", inside) }))
-  // The cove's glowing slot along the top of the panelling, all the way round to the curtains.
-  put(wall(panelled, CEILING - .012, CEILING, .004), finish("glow", { glow: GLOW.cove, side: FrontSide }))
-
-  return room
-}
-
-/** Soft shadow where things stand on the floor, drawn once from their footprints. Red is how much light still reaches the floor. */
-function contactShadows(windowUnit: Group) {
-  const wide = Math.round(CONTACT.width * CONTACT.perMetre), deep = Math.round(CONTACT.depth * CONTACT.perMetre)
-  const field = (draw: (fill: (path: readonly Plan[]) => void, disc: (x: number, z: number, r: number) => void) => void, blur: number) => {
-    const canvas = new OffscreenCanvas(wide, deep), context = canvas.getContext("2d")!
-    const px = (x: number, z: number) => [(x - CONTACT.x) * CONTACT.perMetre, (z - CONTACT.z) * CONTACT.perMetre] as const
-    context.fillStyle = "#fff"
-    draw(path => {
-      context.beginPath()
-      path.forEach(([x, z], i) => (i ? context.lineTo(...px(x, z)) : context.moveTo(...px(x, z))))
-      context.fill()
-    }, (x, z, r) => {
-      context.beginPath()
-      context.arc(...px(x, z), r * CONTACT.perMetre, 0, Math.PI * 2)
-      context.fill()
-    })
-    const data = context.getImageData(0, 0, wide, deep).data
-    let values = Float32Array.from({ length: wide * deep }, (_, i) => data[i * 4 + 3]! / 255)
-    // Three box blurs come close to a gaussian.
-    const radius = Math.max(1, Math.round(blur * CONTACT.perMetre))
-    for (let pass = 0; pass < 3; pass++) {
-      for (const [step, count, lines, stride] of [[1, wide, deep, wide], [wide, deep, wide, 1]] as const) {
-        const next = new Float32Array(values.length)
-        for (let line = 0; line < lines; line++) {
-          const start = line * stride
-          let sum = 0
-          for (let k = -radius; k <= radius; k++) sum += values[start + Math.min(count - 1, Math.max(0, k)) * step]!
-          for (let k = 0; k < count; k++) {
-            next[start + k * step] = sum / (radius * 2 + 1)
-            sum += values[start + Math.min(count - 1, k + radius + 1) * step]! - values[start + Math.max(0, k - radius) * step]!
-          }
-        }
-        values = next
-      }
+/** The contact shadows, with the curtains' scalloped hems traced. Only the velvet reaches the floor. */
+function shadowTexture(windowUnit: Group) {
+  const hems: Plan[] = [], point = new Vector3()
+  windowUnit.updateMatrixWorld()
+  windowUnit.traverse(part => {
+    if (!(part instanceof Mesh)) return
+    const positions = part.geometry.getAttribute("position")
+    for (let i = 0; i < positions.count; i++) {
+      if (positions.getY(i) > .01) continue
+      point.fromBufferAttribute(positions, i).applyMatrix4(part.matrixWorld)
+      hems.push([point.x, point.z])
     }
-    return values
-  }
-  const innerRadius = 1 - seatPlan.depth / seatPlan.radius
-  const footprint = [...BANQUETTE, ...BANQUETTE.map(([x, z]) => [
-    seatPlan.x + (x - seatPlan.x) * innerRadius, seatPlan.z + (z - seatPlan.z) * innerRadius,
-  ] as const).reverse()]
-  const under = field((fill, disc) => {
-    // The lamp is behind the bench. Let the shadow fall towards the tail.
-    fill(CASE.map(([x, z]) => [x + .17, z - .13]))
-    const seat = { x: BENCH.width / 2, z: BENCH.depth / 2, middle: benchCentre() }
-    fill([[-seat.x, seat.middle - seat.z], [seat.x + .06, seat.middle - seat.z], [seat.x + .06, seat.middle + seat.z], [-seat.x, seat.middle + seat.z]])
-    disc(0, .32, .31)
-    fill(footprint)
-    disc(TABLE[0], TABLE[1], tablePlan.radius)
-    disc(TEA_TABLE.x, TEA_TABLE.z, TEA_TABLE.radius)
-    const { x, z, halfWidth: w, halfDepth: d } = CONSOLE
-    fill([[x - d, z - w], [x + d, z - w], [x + d, z + w], [x - d, z + w]])
-  }, .165)
-  const feet = field((fill, disc) => {
-    fill(footprint)
-    for (const [x, z] of [[.665, -.173], [-.689, -.17], [-.337, -2.383]] as const) disc(x, z, .1)
-    disc(.023, -.2, .08)
-    for (const x of [-1, 1]) for (const z of [-1, 1]) disc(x * BENCH.legs[0], benchCentre() + z * BENCH.legs[1], .07)
-    // His left foot is flat. His right one stands on its heel, with the sole on the pedal.
-    for (const [x, z, r] of [[-.12, .22, .08], [-.135, .13, .08], [-.15, .05, .07], [.105, .15, .08]] as const) disc(x, z, r)
-    disc(TABLE[0], TABLE[1], tablePlan.foot)
-    disc(TEA_TABLE.x, TEA_TABLE.z, TEA_TABLE.foot)
-    for (const side of [-1, 1]) disc(CONSOLE.x, CONSOLE.z + side * CONSOLE.legOffset, CONSOLE.foot)
-    // Trace the actual scalloped hems. Only the velvet reaches the floor.
-    windowUnit.updateMatrixWorld()
-    const point = new Vector3()
-    windowUnit.traverse(part => {
-      if (!(part instanceof Mesh)) return
-      const positions = part.geometry.getAttribute("position")
-      for (let i = 0; i < positions.count; i++) {
-        if (positions.getY(i) > .01) continue
-        point.fromBufferAttribute(positions, i).applyMatrix4(part.matrixWorld)
-        disc(point.x, point.z, .036)
-      }
-    })
-  }, .033)
-  const near = field(fill => {
-    // The floor darkens toward every wall and the shelving.
-    const edge = .12
-    fill([[WALLS.front + 1, WALLS.curtains - edge], [WALLS.back - 1, WALLS.curtains - edge], [WALLS.back - 1, WALLS.curtains + 1], [WALLS.front + 1, WALLS.curtains + 1]])
-    fill([[WALLS.back + edge, WALLS.curtains + 1], [WALLS.back - 1, WALLS.curtains + 1], [WALLS.back - 1, WALLS.shelves - 1], [WALLS.back + edge, WALLS.shelves - 1]])
-    fill([[WALLS.front + 1, WALLS.shelves + edge], [WALLS.back - 1, WALLS.shelves + edge], [WALLS.back - 1, WALLS.shelves - 1], [WALLS.front + 1, WALLS.shelves - 1]])
-    fill([[WALLS.front - edge, WALLS.curtains + 1], [WALLS.front + 1, WALLS.curtains + 1], [WALLS.front + 1, WALLS.shelves - 1], [WALLS.front - edge, WALLS.shelves - 1]])
-    const reach = .14
-    fill([...corner().map(([x, z]) => [CORNER.x + (x - CORNER.x) * (CORNER.radius - reach) / CORNER.radius, CORNER.z + (z - CORNER.z) * (CORNER.radius - reach) / CORNER.radius] as const),
-      [WALLS.front, WALLS.shelves + edge], [WALLS.front, WALLS.shelves - 1], [WALLS.back - 1, WALLS.shelves - 1], [WALLS.back - 1, CORNER.z]])
-  }, .3)
-  const bytes = new Uint8Array(wide * deep * 4)
-  for (let i = 0; i < wide * deep; i++) {
-    const open = (1 - .915 * under[i]!) * (1 - .97 * feet[i]!) * (1 - .7 * near[i]!)
-    bytes.set([open * 255, 0, 0, 255], i * 4)
-  }
-  const texture = new DataTexture(bytes, wide, deep)
+  })
+  const { bytes, wide, deep } = contactShadows(hems), texture = new DataTexture(bytes, wide, deep)
   texture.magFilter = texture.minFilter = LinearFilter
   texture.needsUpdate = true
   return texture
@@ -854,7 +683,7 @@ export class AfterHoursView implements SceneView {
     const samples = quality === "low" ? 0 : 4
     this.#glare = new Glare(samples, GLARE)
     this.#music = new AfterHoursMusic(spec.presses, this.#shared.uTime)
-    const room = listeningRoom()
+    const room = listeningRoom(finish)
 
     // The piano and the player mirror the room as it stands without them.
     // Glossy parts of the room mirror the photograph too, so it is taken with them mirroring nothing.
@@ -910,7 +739,7 @@ export class AfterHoursView implements SceneView {
       headphones.position.y = tablePlan.height
       deck.position.y = NICHE.counter
       door.rotation.y = -Math.PI / 2
-      contactShadow.value = contactShadows(windowUnit)
+      contactShadow.value = shadowTexture(windowUnit)
       room.add(banquette, lampTable, headphones, deck, jacket, door, windowUnit, rug, slats, boards, details)
       room.traverse(part => {
         if (part instanceof Mesh && part.material instanceof ShaderMaterial) Object.assign(part.material.uniforms, lighting)
