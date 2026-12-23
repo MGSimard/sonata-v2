@@ -1,7 +1,7 @@
 // Lays surfaces out flat on one map, so light that never changes can be worked out once and kept there.
 
-/** Texels around each chart, for the blur between neighbouring texels. */
-const EDGE = 1.5
+/** Texels around each chart, for the blur between neighbouring texels. All is laid out in pairs of them, so a map half as wide fits too. */
+const EDGE = 2
 
 /** Triangles standing in the world. `index` is rewritten, because a vertex between two charts needs a place on each. */
 export interface Sheet {
@@ -18,11 +18,46 @@ export interface Unfolded {
   at: Float32Array
 }
 
+/** For each corner, the first one at the same spot, to a tenth of a millimetre. Many meshes give every triangle corners of its own. */
+function spots(position: Float32Array) {
+  const count = position.length / 3, size = 2 ** Math.ceil(Math.log2(count * 2 + 1)), table = new Int32Array(size).fill(-1), at = new Int32Array(position.length), first = new Uint32Array(count)
+  for (let i = 0; i < at.length; i++) at[i] = Math.round(position[i]! * 1e4)
+  for (let v = 0; v < count; v++) {
+    const x = at[v * 3]!, y = at[v * 3 + 1]!, z = at[v * 3 + 2]!
+    let slot = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & size - 1
+    for (;;) {
+      const other = table[slot]!
+      if (other < 0) table[slot] = first[v] = v
+      else if (at[other * 3] === x && at[other * 3 + 1] === y && at[other * 3 + 2] === z) first[v] = other
+      else {
+        slot = slot + 1 & size - 1
+        continue
+      }
+      break
+    }
+  }
+  return first
+}
+
 /** Cuts a sheet into charts of neighbouring triangles that face the same way, up, down or along one of the walls, and gives each vertex its chart. */
 function cut({ position, index, texel, most = 100 }: Sheet) {
   // Vertices past the old ones are copies. `next` leads from a vertex to its copies, and `ways` says for which triangles each is meant.
   const count = position.length / 3, room = count + index.length, next = new Int32Array(room).fill(-1), ways = new Int32Array(room).fill(-1), owner = new Uint32Array(room), copied = new Uint32Array(index.length)
+  // All that lie at one spot hang together too: `latest` holds the last of them, and `earlier` leads to those before it.
+  const first = spots(position), latest = new Int32Array(count).fill(-1), earlier = new Int32Array(room)
   let total = count
+  /** Starts a corner off in the chart that already reaches its spot, if there is one. */
+  const settle = (own: number, v: number, way: number) => {
+    const spot = first[v]!
+    ways[own] = way
+    owner[own] = own
+    for (let other = latest[spot]!; other >= 0; other = earlier[other]!) if (ways[other] === way) {
+      owner[own] = other
+      return
+    }
+    earlier[own] = latest[spot]!
+    latest[spot] = own
+  }
   const find = (v: number) => {
     while (owner[v] !== v) v = owner[v] = owner[owner[v]!]!
     return v
@@ -38,13 +73,10 @@ function cut({ position, index, texel, most = 100 }: Sheet) {
       const v = index[i + k]!
       let own = v
       while (ways[own] !== way) {
-        if (ways[own] === -1) {
-          ways[own] = way
-          owner[own] = own
-        } else if (next[own] === -1) {
+        if (ways[own] === -1) settle(own, v, way)
+        else if (next[own] === -1) {
           copied[total - count] = v
-          ways[total] = way
-          owner[total] = total
+          settle(total, v, way)
           own = next[own] = total++
         } else own = next[own]!
       }
@@ -67,9 +99,9 @@ function cut({ position, index, texel, most = 100 }: Sheet) {
     if (y > high[root]!) high[root] = y
   }
   const charts = roots.map(root => {
-    // What is thinner than a texel lies over the middle of one, or it could slip between two.
-    const wide = (right[root]! - left[root]!) / texel, tall = (high[root]! - low[root]!) / texel, inset = (long: number) => long < 1 ? EDGE - long / 2 : EDGE
-    return { root, wide: Math.ceil(wide + EDGE * 2), high: Math.ceil(tall + EDGE * 2), x: inset(wide), y: inset(tall) }
+    // What is thinner than a pair lies over the middle of one, or it could slip between two.
+    const wide = (right[root]! - left[root]!) / texel, tall = (high[root]! - low[root]!) / texel, room = (long: number) => long < 2 ? 6 : Math.ceil(long / 2 + EDGE) * 2, inset = (long: number) => long < 2 ? 3 - long / 2 : EDGE
+    return { root, wide: room(wide), high: room(tall), x: inset(wide), y: inset(tall) }
   })
   return {
     charts, place(): Unfolded {

@@ -8,14 +8,16 @@ struct Paint {
 }
 @group(0) @binding(16) var contact: texture_2d<f32>;
 @group(0) @binding(17) var<storage, read> paints: array<Paint>;
-@group(0) @binding(18) var lightMap: texture_2d<f32>;
+/** The room's fixed light, laid out flat: a sharp map of the lamp and the sun, and one half as wide for the soft light of the cove and the room. */
+@group(2) @binding(0) var sharpLight: texture_2d<f32>;
+@group(2) @binding(1) var softLight: texture_2d<f32>;
 @group(1) @binding(0) var picture: texture_2d<f32>;
 @group(1) @binding(1) var relief: texture_2d<f32>;
 
 /** `first` and `second` mean something else for each finish: a tint, a tangent, or where on its box a book is. */
 struct Placed {
   @builtin(position) @invariant at: vec4f, @location(0) world: vec3f, @location(1) N: vec3f, @location(2) uv: vec2f,
-  @location(3) first: vec4f, @location(4) second: vec4f, @location(5) @interpolate(flat) paint: u32, @location(6) kept: vec2f,
+  @location(3) first: vec4f, @location(4) second: vec4f, @location(5) @interpolate(flat) paint: u32, @location(6) @interpolate(perspective, centroid) kept: vec2f,
 }
 /** The normal's fourth number says which paint. */
 fn placed(position: vec3f, normal: vec4f, uv: vec2f, first: vec4f, second: vec4f, kept: vec2f) -> Placed {
@@ -35,13 +37,16 @@ fn numbered(at: vec3f) -> f32 { return fract(dot(at, vec3f(12.9898, 78.233, 37.7
 }
 @vertex fn bare(@location(0) position: vec3f) -> @builtin(position) @invariant vec4f { return view.vp * vec4f(position, 1.); }
 /** The room laid out flat, once in the middle of each texel and then a little beside it, for the texels that the edge of a chart only touches. */
+/** Nearest first. Few share a row or a column, so even a needle of a triangle crosses the middle of a texel in one of them. */
+const BESIDE = array(vec2f(0, 0), vec2f(.156, .235), vec2f(.117, -.324), vec2f(-.412, .257), vec2f(-.451, -.302), vec2f(.039, .559), vec2f(.568, -.0222), vec2f(.529, -.581), vec2f(.607, .536), vec2f(-.863, -.0445), vec2f(.078, -.883), vec2f(-.373, .816), vec2f(-.49, -.86), vec2f(-1, 0), vec2f(0, -1), vec2f(0, 1), vec2f(1, 0), vec2f(-.98, .279), vec2f(-.902, -.603), vec2f(.646, -.905), vec2f(-.941, .838), vec2f(-1, -1), vec2f(-1, 1), vec2f(1, -1), vec2f(1, 1));
+/** How many texels of the sharp map each of these is wide. */
+override WIDE: f32 = 1.;
 @vertex fn laid(@builtin(instance_index) turn: u32, @location(0) position: vec3f, @location(1) normal: vec4f, @location(2) uv: vec2f, @location(5) kept: vec2f) -> Placed {
-  // 0, then nearest first: the 25 places from -1 to 1 in halves.
-  let far = array(12u, 7u, 11u, 13u, 17u, 6u, 8u, 16u, 18u, 2u, 10u, 14u, 22u, 1u, 3u, 5u, 9u, 15u, 19u, 21u, 23u, 0u, 4u, 20u, 24u)[turn];
-  var o = placed(position, normal, uv, vec4f(0.), vec4f(0.), kept); let beside = vec2f(f32(far % 5u), f32(far / 5u)) * .5 - 1.;
-  let at = kept + beside / room.map; o.at = vec4f(at.x * 2. - 1., 1. - at.y * 2., .5, 1.); return o;
+  var o = placed(position, normal, uv, vec4f(0.), vec4f(0.), kept);
+  let at = kept + BESIDE[turn] * WIDE / room.map; o.at = vec4f(at.x * 2. - 1., 1. - at.y * 2., .5, 1.); return o;
 }
-@fragment fn keep(i: Placed) -> @location(0) vec4f { pixel = i.at.xy; let s = shadesAt(i.world, normalize(i.N)); return vec4f(s.lamp, s.cove, s.fill, select(0., 1., s.sun > 0.)); }
+@fragment fn keepSharp(i: Placed) -> @location(0) vec4f { pixel = i.at.xy; let n = normalize(i.N); return vec4f(lampVisibility(i.world, n), select(128. / 255., 1., sunlit(i.world, n) > 0.), 0., 1.); }
+@fragment fn keepSoft(i: Placed) -> @location(0) vec4f { let n = normalize(i.N); return vec4f(coveFrom(i.world, n), furnitureShade(i.world, n)); }
 @fragment fn nothing() -> @location(0) vec4f { return vec4f(0.); }
 
 var<private> world: vec3f;
@@ -59,8 +64,8 @@ struct Surface {
 }
 fn seen(i: Placed, front: bool) -> Surface {
   pixel = i.at.xy; world = i.world; uv = i.uv; paint = paints[i.paint]; eye = normalize(world - view.eye.xyz); N = normalize(i.N);
-  // The map holds the light on the front of each surface.
-  if (front) { let kept = textureSampleLevel(lightMap, edge, i.kept, 0.); shades = Shades(kept.r, kept.g, kept.b, kept.a); } else { shades = shadesAt(world, -N); }
+  // The maps hold the light on the front of each surface.
+  if (front) { let sharp = textureSampleLevel(sharpLight, edge, i.kept, 0.); let soft = textureSampleLevel(softLight, edge, i.kept, 0.); shades = Shades(sharp.r, soft.rgb, soft.a, sharp.g - .51); } else { shades = shadesAt(world, -N); }
   return Surface(paint.albedo, N * select(-1., 1., front), vec3f(0.), .5, 0.);
 }
 struct Lit { direct: vec3f, open: f32, lamp: f32, facing: f32 }

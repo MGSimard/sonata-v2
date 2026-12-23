@@ -34,3 +34,12 @@ fn axis(i: u32) -> vec3f { var a = vec3f(0.); a[i % 3u] = select(-1., 1., i < 3u
   let strip = vec3f(coveOpen(p, vec3f(way, 0., 0.)).r, coveOpen(p, vec3f(0., way, 0.)).r, coveOpen(p, vec3f(0., 0., way)).r);
   textureStore(field, id, vec4f(sqrt(strip), lampVisibility(p, select(normalize(LAMP - p), vec3f(0., 1., 0.), up))));
 }
+/** Gives a texel of a light map that no surface reached the light of those around it, for the tips of charts. Every surface leaves more than 0 in the last number of its map. */
+override SOFT: bool = false;
+fn reached(light: vec4f) -> bool { return select(light.g, light.a, SOFT) > 0.; }
+@fragment fn patched(i: Screen) -> @location(0) vec4f {
+  let at = vec2i(i.at.xy); let own = textureLoad(photographed, at, 0); if (reached(own)) { return own; }
+  var sum = vec4f(0.); var count = 0.;
+  for (var k = 0; k < 9; k++) { let near = textureLoad(photographed, at + vec2i(k % 3, k / 3) - 1, 0); if (reached(near)) { sum += near; count += 1.; } }
+  return sum / max(count, 1.);
+}

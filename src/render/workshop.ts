@@ -2,7 +2,7 @@ import FRAME from "./shaders/frame.wgsl?raw"
 import { DEPTH, HDR, type Gpu } from "./gpu"
 
 type Recipe = Omit<GPURenderPipelineDescriptor, "layout" | "vertex" | "fragment"> & {
-  group?: GPUBindGroupLayout
+  group?: GPUBindGroupLayout | GPUBindGroupLayout[]
   vertex?: string
   fragment?: string
   targets?: GPUColorTargetState[]
@@ -66,7 +66,7 @@ export async function inTurn<T>(build: () => Promise<T>) {
 export function workshop({ device }: Gpu, common: GPUBindGroupLayout, header: string) {
   const code = (...parts: string[]) => device.createShaderModule({ code: [FRAME, header, ...parts].join("\n") })
   const make = (module: GPUShaderModule, { group, vertex = "screen", fragment, targets = [], buffers = [], constants, ...rest }: Recipe) => inTurn(() => device.createRenderPipelineAsync({
-    layout: device.createPipelineLayout({ bindGroupLayouts: group ? [common, group] : [common] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [common, ...[group ?? []].flat()] }),
     vertex: { module, entryPoint: vertex, buffers, constants },
     fragment: fragment ? { module, entryPoint: fragment, targets, constants } : undefined,
     ...rest,

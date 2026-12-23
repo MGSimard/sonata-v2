@@ -37,7 +37,7 @@ export function lightRoom({ target, volume, levelsOf }: Gpu, size: [number, numb
   const pair = <T>(make: () => T): [T, T] => [make(), make()], plate = () => target(...PLATE, "rgba8unorm", 1, { levels: levelsOf(...PLATE) })
   return {
     photos: pair(() => cube(PICTURE)), bulb: cube(SHADOW, "r16float", 1), sun: target(...SUN_MAP, DEPTH), player: target(...SUN_MAP, DEPTH),
-    bounces: pair(() => volume([BOUNCE_GRID[0] * 6, BOUNCE_GRID[1], BOUNCE_GRID[2]])), field: volume(PIANO_GRID, "rgba8unorm"), map: target(...size, "rgba8unorm"), strings: pair(plate),
+    bounces: pair(() => volume([BOUNCE_GRID[0] * 6, BOUNCE_GRID[1], BOUNCE_GRID[2]])), field: volume(PIANO_GRID, "rgba8unorm"), sharp: target(...size, "rg8unorm"), soft: target(size[0] / 2, size[1] / 2, HDR), strings: pair(plate),
   }
 }
 export type Light = ReturnType<typeof lightRoom>
@@ -45,10 +45,10 @@ export type Light = ReturnType<typeof lightRoom>
 interface Making {
   at: ReturnType<typeof roomCameras>; light: Light; room: Room; piano: Instrument
   /** What the shaders may read at each step, for night and for morning. */
-  groups: { blind: GPUBindGroup; laying: GPUBindGroup; measuring: [GPUBindGroup, GPUBindGroup]; photographing: [GPUBindGroup, GPUBindGroup]; mirrored: [GPUBindGroup, GPUBindGroup] }
+  groups: { blind: GPUBindGroup; laying: GPUBindGroup; kept: GPUBindGroup; measuring: [GPUBindGroup, GPUBindGroup]; photographing: [GPUBindGroup, GPUBindGroup]; mirrored: [GPUBindGroup, GPUBindGroup] }
 }
 /** Traces the lamp's and the sun's shadows, then photographs the room by night and in the morning: first the light its surfaces send back, then the room itself, then the strings. Returns what to call once that is submitted. */
-export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built, film: Film, { at, light, room, piano, groups: { blind, laying, measuring, photographing, mirrored } }: Making) {
+export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built, film: Film, { at, light, room, piano, groups: { blind, laying, kept, measuring, photographing, mirrored } }: Making) {
   const { target, bind, shrinker, levelsOf } = gpu, made: GPUTexture[] = [], own = (...options: Parameters<typeof target>) => { const texture = target(...options); made.push(texture); return texture }
   const face = (texture: GPUTexture, side: number) => texture.createView({ dimension: "2d", baseArrayLayer: side, arrayLayerCount: 1, baseMipLevel: 0, mipLevelCount: 1 })
   const sides = [0, 1, 2, 3, 4, 5]
@@ -76,11 +76,22 @@ export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built,
     on.end()
   }
   // Once in the middle of every texel, then around it for those at the edge of a chart, which the first round leaves empty.
-  const laid = film.pass([fresh(light.map.createView())], depthOf(own(...room.size, DEPTH).createView()))
-  laid.setPipeline(pipes.kept)
-  laid.setBindGroup(0, laying, [0])
-  room.lay(laid)
-  laid.end()
+  for (const [map, pipe, patch] of [[light.sharp, pipes.keptSharp, pipes.patchedSharp], [light.soft, pipes.keptSoft, pipes.patchedSoft]] as const) {
+    let on = film.pass([fresh(map.createView())], depthOf(own(map.width, map.height, DEPTH).createView()))
+    on.setPipeline(pipe)
+    on.setBindGroup(0, laying, [0])
+    room.lay(on)
+    on.end()
+    const spare = own(map.width, map.height, map.format)
+    for (const [from, to] of [[map, spare], [spare, map]] as const) {
+      on = film.pass([fresh(to.createView())])
+      on.setPipeline(patch)
+      on.setBindGroup(0, laying, [0])
+      on.setBindGroup(1, bind(layouts.one, from.createView()))
+      on.draw(3)
+      on.end()
+    }
+  }
 
   compute(pipes.field, measuring[0], bind(layouts.field, light.field), PIANO_GRID)
 
@@ -90,6 +101,7 @@ export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built,
     for (const side of sides) {
       let on = film.pass([{ ...fresh(samples, straight), clearValue: BEHIND }], depthOf(depths))
       on.setBindGroup(0, common, [(at.photo + side) * 256])
+      on.setBindGroup(2, kept)
       room.outline(on, pipes)
       room.dress(on, finishes)
       on.end()

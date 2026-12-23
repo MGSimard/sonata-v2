@@ -52,7 +52,7 @@ const TEXEL: Partial<Record<Dressed, number>> = {
   leather: FINE, turntable: FINE, brass: FINE, trim: FINE, shade: FINE, tray: FINE, headphones: FINE, jacket: FINE, print: FINE, glass: FINE,
 }
 /** Thin pieces that reach round a corner or round the room. */
-const REACHING = new Set<Dressed>(["joinery", "dark", "trim", "leather", "rug", "frame", "brass", "panel", "plaster", "cubby"])
+const REACHING = new Set<Dressed>(["joinery", "dark", "trim", "leather", "rug", "frame", "brass", "cubby"])
 
 /** Collects the room's triangles in the world, then puts each surface that one shader can draw into one batch. */
 class Workbench {

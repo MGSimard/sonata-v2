@@ -27,7 +27,7 @@ export type Dressed = keyof typeof FINISHES_BY
 const everywhere = 7, sampled = (viewDimension: GPUTextureViewDimension, sampleType: GPUTextureSampleType = "float") => ({ texture: { viewDimension, sampleType } })
 export const commonLayout: GPUBindGroupLayoutEntry[] = [
   { buffer: {} }, { buffer: { hasDynamicOffset: true } }, { buffer: {} }, { sampler: {} }, { sampler: {} }, sampled("cube"), sampled("cube"), sampled("cube"), sampled("2d", "depth"), sampled("2d", "depth"),
-  sampled("3d"), sampled("3d"), { sampler: {} }, sampled("2d"), sampled("2d"), sampled("3d"), sampled("2d"), { buffer: { type: "read-only-storage" } } as const, sampled("2d"),
+  sampled("3d"), sampled("3d"), { sampler: {} }, sampled("2d"), sampled("2d"), sampled("3d"), sampled("2d"), { buffer: { type: "read-only-storage" } } as const,
 ].map((kind, binding) => ({ binding, visibility: everywhere, ...kind }))
 
 /** Builds every pipeline while the Scene loads, so nothing stops to compile once it plays. */
@@ -35,7 +35,7 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
   const { device, layout } = gpu, shop = workshop(gpu, common, `${PLAN}\n${ROOM}`), { code, make } = shop, { nearest, equal, behind } = NEAREST
   const written = (format: GPUTextureFormat) => ({ visibility: 4, storageTexture: { format, viewDimension: "3d" } }) as const
   const groups = {
-    solid: solidLayout(gpu), two: layout("picture", "picture"), one: layout("picture"), stems: layout("storage"),
+    solid: solidLayout(gpu), two: layout("picture", "picture"), kept: layout("picture", "picture"), one: layout("picture"), stems: layout("storage"),
     gather: device.createBindGroupLayout({ entries: [{ binding: 0, visibility: 4, ...sampled("cube") }, { binding: 1, ...written(HDR) }] }),
     field: device.createBindGroupLayout({ entries: [{ binding: 0, ...written("rgba8unorm") }] }),
   }
@@ -46,19 +46,20 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
   ]
   const over: GPUColorTargetState[] = [{ format: HDR, blend: BLEND.over }], light: GPUColorTargetState[] = [{ format: HDR, blend: BLEND.add }], unseen: GPUColorTargetState[] = [{ format: HDR, writeMask: 0 }]
   const wide = { plain: 3, tinted: 4, detailed: 5, filed: 5, bound: 5 }
-  const dress = (fragment: string, vertex: typeof FINISHES_BY[Dressed]) => make(surfaces, { group: groups.two, vertex, fragment, buffers: buffers.slice(0, wide[vertex]), targets: onHdr, depthStencil: equal, multisample })
+  const dressing = [groups.two, groups.kept]
+  const dress = (fragment: string, vertex: typeof FINISHES_BY[Dressed]) => make(surfaces, { group: dressing, vertex, fragment, buffers: buffers.slice(0, wide[vertex]), targets: onHdr, depthStencil: equal, multisample })
   const outline = (primitive: GPUPrimitiveState) => make(surfaces, { vertex: "bare", fragment: "nothing", buffers: buffers.slice(0, 1), targets: unseen, primitive, depthStencil: nearest, multisample })
   /** What faces away from the lamp, in the mirrored sides of a cube. */
   const averted: GPUPrimitiveState = { cullMode: "front", frontFace: "cw" }, distances = [{ format: "r16float" as const }]
   const compute = (entryPoint: string, group: GPUBindGroupLayout) => inTurn(() => device.createComputePipelineAsync({ layout: device.createPipelineLayout({ bindGroupLayouts: [common, group] }), compute: { module: bakes, entryPoint } }))
 
   const dressed = Object.fromEntries(Object.entries(FINISHES_BY).filter(([name]) => name !== "glass" && name !== "pane").map(([name, vertex]) => [name, dress(name === "frame" ? "frame_" : name, vertex)])) as Record<Dressed, Promise<GPURenderPipeline>>
-  dressed.glass = make(surfaces, { group: groups.two, vertex: "plain", fragment: "glass", buffers: buffers.slice(0, 3), targets: over, primitive: back, depthStencil: behind, multisample })
+  dressed.glass = make(surfaces, { group: dressing, vertex: "plain", fragment: "glass", buffers: buffers.slice(0, 3), targets: over, primitive: back, depthStencil: behind, multisample })
   dressed.pane = dress("pane", "plain")
   const [glow, still, finishes, pipes] = await Promise.all([glowPipes(gpu, shop), stillPipes(gpu, shop), all(dressed), all({
     solid: make(solid, { group: groups.solid, vertex: "solid", fragment: "lamplit", buffers: solidIn, targets: onHdr, primitive: back, depthStencil: nearest, multisample }),
     front: outline(back), both: outline({}), hole: dress("hole", "plain"),
-    rain: make(surfaces, { group: groups.two, vertex: "plain", fragment: "pane", buffers: buffers.slice(0, 3), targets: onHdr, primitive: back, depthStencil: nearest, multisample }),
+    rain: make(surfaces, { group: dressing, vertex: "plain", fragment: "pane", buffers: buffers.slice(0, 3), targets: onHdr, primitive: back, depthStencil: nearest, multisample }),
     stem: make(stems, { group: groups.stems, vertex: "stem", fragment: "shining", targets: over, primitive: back, depthStencil: behind, multisample }),
     spark: make(stems, { group: groups.stems, vertex: "spark", fragment: "sparkling", targets: light, primitive: strip, depthStencil: behind, multisample }),
     dust: make(stems, { vertex: "dust", fragment: "mote", targets: over, primitive: strip, depthStencil: behind, multisample }),
@@ -67,7 +68,9 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
     pianoFromLamp: make(solid, { group: groups.solid, vertex: "solid", fragment: "away", buffers: solidIn, targets: distances, primitive: averted, depthStencil: nearest }),
     fromSun: make(surfaces, { vertex: "bare", buffers: buffers.slice(0, 1), depthStencil: nearest }),
     pianoFromSun: make(solid, { group: groups.solid, vertex: "solid", buffers: solidIn, depthStencil: nearest }),
-    kept: make(surfaces, { vertex: "laid", fragment: "keep", buffers: buffers.slice(0, 3), targets: [{ format: "rgba8unorm" }], depthStencil: nearest }),
+    keptSharp: make(surfaces, { vertex: "laid", fragment: "keepSharp", buffers: buffers.slice(0, 3), targets: [{ format: "rg8unorm" }], depthStencil: nearest }),
+    keptSoft: make(surfaces, { vertex: "laid", fragment: "keepSoft", buffers: buffers.slice(0, 3), targets: onHdr, depthStencil: nearest, constants: { WIDE: 2 } }),
+    patchedSharp: make(bakes, { group: groups.one, fragment: "patched", targets: [{ format: "rg8unorm" }] }), patchedSoft: make(bakes, { group: groups.one, fragment: "patched", targets: onHdr, constants: { SOFT: 1 } }),
     turned: make(bakes, { group: groups.one, fragment: "turned", targets: onHdr }),
     strings: make(solid, { group: groups.solid, vertex: "solid", fragment: "lamplit", buffers: solidIn, targets: [{ format: "rgba8unorm" }], primitive: back, depthStencil: nearest }),
     gather: compute("gather", groups.gather), field: compute("aroundPiano", groups.field),
