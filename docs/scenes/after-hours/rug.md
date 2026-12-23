@@ -20,10 +20,9 @@ Draw the pattern at 3120 × 4080, then scale the finished map to 1566 × 2048 in
 
 Run `node tools/blender/rug.mjs` from the repository root to draw `assets/after-hours/rug/Madder.jpg`. In the dedicated `assets/after-hours/rug/Rug.blend` workspace, load the absolute path to `tools/blender/rug.py` with `runpy.run_path`. Call its `build(clay=True)` for the corner study or `build()` for the complete rug. Each pass creates a new scene. The wool pass embeds the colour map and exports `public/after-hours/rug.glb`. Blender and Sonata share `src/graphics/rug.json`.
 
-To generate a separate working file, run the following after drawing the map. The first command exports the model, the second packs it and the third captures the room with Vite running on port 5173.
+To generate a separate working file, run the following after drawing the map. The first command exports the model and the second packs it.
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python tools/blender/rug.py
 node tools/blender/pack-after-hours.mjs
-node tools/blender/after-hours-shoot.mjs rug
 ```

@@ -8,11 +8,11 @@ export const KEY: readonly [number, number, number] = [-.9245, .3746, .0702]
 /** The valley runs this way from the piano, in x and z: straight away from the opening view. */
 export const VALLEY = [-.99104, -.13357] as const
 /** Metres down the valley, and metres to the right of its line. */
-export const inValley = (x: number, z: number) => [x * VALLEY[0] + z * VALLEY[1], z * VALLEY[0] - x * VALLEY[1]] as const
+const inValley = (x: number, z: number) => [x * VALLEY[0] + z * VALLEY[1], z * VALLEY[0] - x * VALLEY[1]] as const
 
 const clamped = (from: number, to: number, x: number) => { const t = Math.min(1, Math.max(0, (x - from) / (to - from))); return t * t * (3 - 2 * t) }
 /** How far right of the valley's line the frozen stream runs, at each distance down it. */
-export const streamAt = (down: number) => -4.2 * Math.sin(down * .11) * clamped(3, 14, down)
+const streamAt = (down: number) => -4.2 * Math.sin(down * .11) * clamped(3, 14, down)
 
 /** Metres from the ice's edge: negative on the ice, positive on the snow. A round sheet under the piano, fed by a stream from the valley. */
 export function shore(x: number, z: number) {
@@ -23,19 +23,6 @@ export function shore(x: number, z: number) {
   const h = Math.max(1.8 - Math.abs(ring - run), 0) / 1.8
   return Math.min(ring, run) - h * h * .45
 }
-
-/** The same in GLSL. */
-export const SHORE_GLSL = `
-float shore(vec2 p) {
-  float a = atan(p.y, p.x);
-  float ring = length(p) - 5.35 - .34 * sin(3. * a + 1.) - .2 * sin(5. * a + 2.) - .1 * sin(9. * a);
-  const vec2 V = vec2(${VALLEY.join(",")});
-  float down = dot(p, V), right = p.y * V.x - p.x * V.y;
-  float run = abs(right + 4.2 * sin(down * .11) * smoothstep(3., 14., down)) - 1.25 - .03 * down - .3 * sin(down * .37);
-  run = max(max(run, down - 88.), 2. - down);
-  float h = max(1.8 - abs(ring - run), 0.) / 1.8;
-  return min(ring, run) - h * h * .45;
-}`
 
 const hash = (x: number, y: number) => {
   let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0
@@ -166,53 +153,3 @@ export const HAND_LANTERN = [.78, 0, .28, .104] as const
 
 /** The only warm light: its flame, as x, y and z, and its strength. */
 export const LAMP = [HAND_LANTERN[0], HAND_LANTERN[1] + HAND_LANTERN[3], HAND_LANTERN[2], 7.5] as const
-
-const linear = (hex: string) => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2)
-const vec3 = (c: number[]) => `vec3(${c.map(v => v.toFixed(4)).join(",")})`
-
-// Colours are linear light, from the sheet's palette. Objects store display-encoded colours, as the sky does.
-export const NIGHT = `
-const vec3 KEY = vec3(${KEY.join(",")});
-// The piano's shading calls its key light SUN.
-const vec3 SUN = KEY;
-// Cold light from the sky, and the ambient night.
-// Both shift as the moon gives way to the aurora. Left alone, they stand at zero.
-uniform vec3 uMoonShift, uSkyShift;
-#define SKYGLOW (vec3(.035,.050,.110) + uMoonShift)
-#define NIGHTSKY (vec3(.020,.030,.068) + uSkyShift)
-// The sheet's orange, for the light the lantern throws, and its cream for the flame's hot heart.
-const vec3 EMBER = ${vec3(linear("#da8445").map((v, _, all) => v / all[0]!))};
-const vec3 CREAM = ${vec3(linear("#f3ccab"))};
-const vec4 LANTERN = vec4(${LAMP.map(v => v.toFixed(3)).join(",")});
-vec3 toLight(vec3 c) { return pow(max(c, vec3(0.)), vec3(2.2)); }
-vec3 toDisplay(vec3 c) { return pow(max(c, vec3(0.)), vec3(1. / 2.2)); }
-// Warm light from the lantern, on a surface facing n.
-vec3 lanternLight(vec3 p, vec3 n) {
-  vec3 d = LANTERN.xyz - p;
-  float r2 = dot(d, d);
-  return mix(EMBER, CREAM, .25) * LANTERN.w * max(dot(n, d) * inversesqrt(r2), 0.) / (r2 + .9) * 1.4;
-}
-// How much of the lantern shows from a point, past the piano's case. The case is two boxes: the keybed, and the taller part behind it.
-float pastBox(vec3 from, vec3 low, vec3 high) {
-  vec3 to = LANTERN.xyz - from, a = (low - from) / to, b = (high - from) / to;
-  vec3 near = min(a, b), far = max(a, b);
-  return step(min(min(far.x, far.y), min(far.z, 1.)), max(max(near.x, near.y), max(near.z, 0.)));
-}
-float pastCase(vec3 from) {
-  if (from.y < .57) return 1.;
-  return pastBox(from, vec3(-.77, .58, -2.4), vec3(.77, .94, .01)) * pastBox(from, vec3(-.77, .58, 0.), vec3(.77, .70, .19));
-}
-// The same light where there is no surface, such as on a snowflake.
-vec3 lanternGlow(vec3 p) {
-  vec3 d = LANTERN.xyz - p;
-  return mix(EMBER, CREAM, .25) * LANTERN.w / (dot(d, d) + .9);
-}`
-
-/** The air between the eye and an object, which fades it toward the night sky behind. Needs NIGHT first. */
-export const AIR = `
-uniform highp samplerCube environment;
-vec3 atmosphere(vec3 c, vec3 fromEye) {
-  float air = 1. - exp(-length(fromEye) * .015);
-  vec3 ray = normalize(vec3(fromEye.x, abs(fromEye.y) * .5 + .02, fromEye.z));
-  return toDisplay(mix(toLight(c), toLight(textureLod(environment, ray, 5.).rgb), air));
-}`

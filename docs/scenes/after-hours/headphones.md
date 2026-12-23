@@ -26,4 +26,4 @@ node tools/blender/pack-after-hours.mjs
 
 Append `-- --clay` for a local clay export. The working files stay under `assets/after-hours/headphones/`. The live session uses `Headphones.blend`. Headless passes write separate files. Render frame 1 to see the [studio view](baseline/comparisons/06-headphones-studio.png).
 
-With Vite at `http://localhost:5173`, run `node tools/blender/after-hours-shoot.mjs headphones` to capture the fixed inspection views. The room renderer approximates contact shadows under the pads, headband and jacket from the same placement used by Blender.
+The room renderer approximates contact shadows under the pads, headband and jacket from the same placement used by Blender.

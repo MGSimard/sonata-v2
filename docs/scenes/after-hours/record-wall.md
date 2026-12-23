@@ -30,4 +30,4 @@ node tools/blender/pack-after-hours.mjs
 node tools/blender/pines.mjs
 ```
 
-Keep the exported `public/after-hours/turntable.glb` and `public/after-hours/pines.webp` with the scene. The work files, neutral renders and clay GLB stay under `assets/after-hours/record-wall/`. To inspect the finished assets with Vite running at localhost port 5173, run `node tools/blender/after-hours-shoot.mjs record-wall`. The setup writes four views in the workspace's `room/` directory. `node tools/blender/after-hours-shoot.mjs library <folder> [prefix]` shoots the whole wall, the books and the fixed opening, bench and third-person views.
+Keep the exported `public/after-hours/turntable.glb` and `public/after-hours/pines.webp` with the scene. The work files, neutral renders and clay GLB stay under `assets/after-hours/record-wall/`.

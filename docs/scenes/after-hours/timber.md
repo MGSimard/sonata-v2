@@ -25,5 +25,4 @@ New-Item -ItemType Directory -Force -Path assets/after-hours/timber
 curl.exe -fSL https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/walnut_veneer_02/walnut_veneer_02_diff_2k.jpg -o assets/after-hours/timber/walnut_veneer_02_diff_2k.jpg
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python tools/blender/timber.py
 node tools/blender/pack-after-hours.mjs
-node tools/blender/after-hours-shoot.mjs timber
 ```

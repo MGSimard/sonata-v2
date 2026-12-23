@@ -18,10 +18,9 @@ The plaster starts at the cut edge of the lining. Its coordinates follow the wal
 
 The room and Blender share `src/graphics/nook.json`. In the dedicated `assets/after-hours/nook/Nook.blend` workspace, use `runpy.run_path` with the absolute path to `tools/blender/nook.py`. Call `build(clay=True)` to study the end profile or `build()` for walnut and felt. Each creates a new scene. The walnut pass exports `public/after-hours/nook.glb`. Sonata adds the grain, plaster and light in its room shaders.
 
-For a separate working file, use the first command. With Vite running on port 5173, pack the model with the second command and use the third to capture the five fixed views.
+For a separate working file, use the first command. Pack the model with the second.
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python tools/blender/nook.py
 node tools/blender/pack-after-hours.mjs
-node tools/blender/after-hours-shoot.mjs nook
 ```

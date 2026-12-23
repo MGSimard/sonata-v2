@@ -1,5 +1,5 @@
 import { breath } from "../../graphics/breath"
-import { initial } from "../../graphics/groves"
+import { spruces } from "../../graphics/groves"
 import type { Quality } from "../../graphics/protocol"
 import { Matrix4, Quaternion, Vector3 } from "../../graphics/space"
 import { HAND_LANTERN, ROCKS, ROCK_KINDS, groundHeight, seeded } from "../../graphics/winter-place"
@@ -197,8 +197,8 @@ export async function plantForest(opening: Promise<Gpu>) {
     hang(opening, "spruce-needles-colour", {}, { srgb: true }), hang(opening, "spruce-needles-normal"), hang(opening, "spruce-needles-shade"),
     hang(opening, "spruce-far-colour", atlas, multiplied), hang(opening, "spruce-far-normal", atlas, multiplied),
   ])
-  const inner = ({ x, z }: { x: number; z: number }) => Math.hypot(x, z) < INNER, stands = initial().trees, front = stands.filter(inner), all = [...front, ...stands.filter(stand => !inner(stand))]
-  const each = buffer(Float32Array.from(all.flatMap(({ x, y, z, yaw, height, breadth = 1, layout }) => [x, y, z, yaw, height * breadth, height, layout, 0])), VERTEX)
+  const inner = ({ x, z }: { x: number; z: number }) => Math.hypot(x, z) < INNER, stands = spruces(), front = stands.filter(inner), all = [...front, ...stands.filter(stand => !inner(stand))]
+  const each = buffer(Float32Array.from(all.flatMap(({ x, y, z, yaw, height, breadth, layout }) => [x, y, z, yaw, height * breadth, height, layout, 0])), VERTEX)
   const wearing = bind(layout("picture", "picture", "picture"), colour, slopes, shade), painted = bind(layout("picture", "picture"), farColour, farNormal)
 
   function draw(on: GPURenderPassEncoder, model: typeof near, pipes: SprucePipes, seen: (heights: number) => boolean, { eye, planes }: View) {
@@ -208,7 +208,7 @@ export async function plantForest(opening: Promise<Gpu>) {
     on.setIndexBuffer(model.index, "uint16")
     for (const kind of DRESSED) {
       on.setPipeline(pipes[kind])
-      front.forEach(({ x, y, z, yaw, height, breadth = 1, layout }, i) => {
+      front.forEach(({ x, y, z, yaw, height, breadth, layout }, i) => {
         if (!seen(Math.hypot(eye[0] - x, eye[1] - y, eye[2] - z) / height)) return
         const s = Math.sin(yaw), c = Math.cos(yaw), wide = height * breadth
         for (const { from, count, base, centre, radius } of model.trees[layout]![kind]) {

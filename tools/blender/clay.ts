@@ -1,7 +1,7 @@
 // Isolated Vite entry. The winter scene's other assets stay unloaded during review.
 import * as T from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
-import { AIR, KEY, NIGHT, groundHeight } from "../../src/graphics/winter-place"
+import { KEY, LAMP, groundHeight } from "../../src/graphics/winter-place"
 
 const canvas = document.querySelector("canvas")!
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
@@ -24,7 +24,24 @@ const rim = new T.DirectionalLight(0xb8d8ff, 2)
 rim.position.set(4, 4, -6)
 scene.add(key, key.target, fill, rim)
 
-// Uniform studio sky for AIR until the tree goes into the full clearing.
+// A rough night for judging the masses: the sky's glow, the lantern's warmth and the air in between.
+const NIGHT = `
+uniform highp samplerCube environment;
+const vec3 SKYGLOW = vec3(.035,.050,.110), WARM = vec3(.9748,.4017,.1635);
+const vec4 LANTERN = vec4(${LAMP.map(v => v.toFixed(3)).join(",")});
+vec3 toLight(vec3 c) { return pow(max(c, vec3(0.)), vec3(2.2)); }
+vec3 toDisplay(vec3 c) { return pow(max(c, vec3(0.)), vec3(1. / 2.2)); }
+vec3 lanternLight(vec3 p, vec3 n) {
+  vec3 d = LANTERN.xyz - p;
+  float r2 = dot(d, d);
+  return WARM * LANTERN.w * max(dot(n, d) * inversesqrt(r2), 0.) / (r2 + .9) * 1.4;
+}
+vec3 atmosphere(vec3 c, vec3 fromEye) {
+  float air = 1. - exp(-length(fromEye) * .015);
+  vec3 ray = normalize(vec3(fromEye.x, abs(fromEye.y) * .5 + .02, fromEye.z));
+  return toDisplay(mix(toLight(c), toLight(textureLod(environment, ray, 5.).rgb), air));
+}`
+// A plain sky for the air to fade toward.
 const sky = document.createElement("canvas")
 sky.width = sky.height = 32
 const ctx = sky.getContext("2d")!
@@ -42,7 +59,7 @@ function clay(colour: number) {
       "#include <project_vertex>",
       "#include <project_vertex>\npoint = (modelMatrix * vec4(transformed, 1.)).xyz;"
     )
-    shader.fragmentShader = NIGHT + AIR + `
+    shader.fragmentShader = NIGHT + `
       uniform bool winter;
       varying vec3 point;
     ` + shader.fragmentShader.replace("#include <opaque_fragment>", `

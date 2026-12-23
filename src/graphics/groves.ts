@@ -1,16 +1,12 @@
 import { VALLEY_TREES, groundHeight, treeRoom } from "./winter-place"
 
-export const varieties = ["Classic", "Staggered", "Young", "Sapling", "High crown", "Windswept", "Snowbound", "Old growth"] as const
-export type Stand = { x: number, y: number, z: number, height: number, yaw: number, layout: number, breadth?: number }
+/** `layout` is the tree's variety: 0 to 7 for Spruce_A to Spruce_H, which tools/blender/spruce.py names. */
+export type Tree = { x: number, y: number, z: number, height: number, yaw: number, layout: number, breadth: number }
 
-export type Point = { x: number, z: number }
-export type Tree = Stand & { pinned?: boolean }
-export type Brush = "plant" | "clear" | "height" | "pin"
-export type Stroke = { brush: Brush, path: Point[], radius: number, strength: number, height: number, seed: number, layout?: number }
-export type Plan = { version: 1, seed: number, strokes: Stroke[], trees: Tree[] }
-export const limit = 1400
-export const inner = 17, outer = 75
-export const distance = (a: Point, b: Point) => Math.hypot(a.x-b.x, a.z-b.z)
+type Point = { x: number, z: number }
+const limit = 1400
+const inner = 17, outer = 75
+const distance = (a: Point, b: Point) => Math.hypot(a.x-b.x, a.z-b.z)
 const TAU = 2 * Math.PI
 const clamp = (v: number, min: number, max: number) => Math.min(max,Math.max(min,v))
 
@@ -22,8 +18,7 @@ function random(seed: number) {
   }
 }
 
-// The original placement stream consumes exactly one draw for shape.
-// Switching families must leave the entire rest of the grove in place.
+// Takes one draw for the shape, whatever it picks, so changing the choices leaves the rest of the grove in place.
 function form(height: number, breadth: number, roll: number) {
   const choices = height < 8.5 ? [2,2,2,3,3,3,1,2] :
     height < 11 ? [2,2,3,3,0,1,5,6] :
@@ -32,19 +27,9 @@ function form(height: number, breadth: number, roll: number) {
   return choices[Math.floor(roll*choices.length)]!
 }
 
-export function diversify(plan: Plan): Plan {
-  const trees = plan.trees.map(t => {
-    if (t.pinned) return t
-    const hash = Math.imul(Math.round(t.x*100),73856093) ^ Math.imul(Math.round(t.z*100),19349663)
-    return { ...t, layout: form(t.height,t.breadth ?? 1,random(hash ^ plan.seed)()) }
-  })
-  return { ...plan, trees }
-}
-
-function specimen(p: Point, height: number, breadth: number, rand: () => number, layout?: number): Tree {
+function specimen(p: Point, height: number, breadth: number, rand: () => number): Tree {
   const yaw = rand()*TAU
-  const automatic = form(height,breadth,rand())
-  return { ...p, y: groundHeight(p.x,p.z) - .2, height, breadth, yaw, layout: layout ?? automatic }
+  return { ...p, y: groundHeight(p.x,p.z) - .2, height, breadth, yaw, layout: form(height,breadth,rand()) }
 }
 
 function allowed(p: Point) {
@@ -52,22 +37,21 @@ function allowed(p: Point) {
   return r >= inner && r <= outer
 }
 
-function plant(trees: Tree[], p: Point, size: number, rand: () => number, crowd: number, layout?: number) {
+function plant(trees: Tree[], p: Point, size: number, rand: () => number, crowd: number) {
   if (trees.length >= limit || !allowed(p)) return
   const breadth = clamp(.96 - .25*crowd + (rand()-.5)*.2,.62,1.04)
   const height = clamp(size,4,23)
   for (const t of trees) {
-    const space = (height*breadth + t.height*(t.breadth ?? 1)) * .114 + .55
+    const space = (height*breadth + t.height*t.breadth) * .114 + .55
     if (Math.abs(p.x-t.x) < space && distance(t,p) < space) return
   }
-  trees.push(specimen(p, height, breadth, rand, layout))
+  trees.push(specimen(p, height, breadth, rand))
 }
 
 // Families of related crowns. Each has an elliptical footprint, a mature core
 // and a loose skirt of shorter trees. Keep a broken sightline behind the piano.
-export function initial(seed = 281, pins: Tree[] = []): Plan {
-  const rand = random(seed)
-  const trees = [...pins]
+export function spruces() {
+  const rand = random(281), trees: Tree[] = []
   function grove(x: number, z: number, size: number, radius: number, count: number) {
     const axis = TAU*rand(), a = Math.cos(axis), b = Math.sin(axis)
     for (let i=0; i<count; i++) {
@@ -105,73 +89,15 @@ export function initial(seed = 281, pins: Tree[] = []): Plan {
   // into the gap so the near crowns overlap the distant stand.
   grove(-27,-9,21,8,18)
   grove(-9,-20,20,6,10)
-  return { version:1, seed, trees:valley(trees,rand), strokes:[] }
+  return valley(trees,rand)
 }
 
 // Lower the forest behind the piano and step the sides in.
 function valley(trees: Tree[], rand: () => number) {
   const kept = trees.flatMap(t => {
-    if (t.pinned) return [t]
     const height = Math.min(t.height,treeRoom(t.x,t.z))
-    return height < 4 ? [] : [{ ...t, height, layout: height < 8.5 && height < t.height ? form(height,t.breadth ?? 1,rand()) : t.layout }]
+    return height < 4 ? [] : [{ ...t, height, layout: height < 8.5 && height < t.height ? form(height,t.breadth,rand()) : t.layout }]
   })
   const walls = VALLEY_TREES.map(([x,z,height]) => specimen({x,z},height,.92,rand))
-  return [...kept.filter(t => t.pinned || walls.every(w => distance(w,t) > 2.6)), ...walls].slice(0,limit)
-}
-
-export function apply(plan: Plan, stroke: Stroke): Plan {
-  const {brush, path, radius, strength, height} = stroke
-  const rand = random(stroke.seed)
-  let trees = [...plan.trees]
-  if (brush === "pin") {
-    const p = path[0]!
-    let nearest = 3, index = -1
-    trees.forEach((t,i) => {
-      const d = distance(t,p)
-      if (d < nearest) { nearest = d; index = i }
-    })
-    if (index >= 0) {
-      const t = trees[index]!
-      trees[index] = { ...t, pinned: !t.pinned }
-    } else if (allowed(p) && trees.length < limit) {
-      trees.push({ ...specimen(p,height,.9,rand,stroke.layout), pinned:true })
-    }
-  } else if (brush === "plant") {
-    // Sample only inside this stroke. Existing trees never move or reroll.
-    for (const [i,p] of path.entries()) {
-      const attempts = Math.ceil((i ? .14 : .44)*strength*radius*radius)
-      for (let j=0; j<attempts; j++) {
-        const a = TAU*rand(), f = j ? Math.sqrt(rand()) : 0
-        const q = { x:p.x+radius*f*Math.cos(a), z:p.z+radius*f*Math.sin(a) }
-        plant(trees, q, height*(1.04-.42*f*f + .32*(rand()-.5)), rand, (1-f)*strength, stroke.layout)
-      }
-    }
-  } else {
-    trees = trees.flatMap(t => {
-      if (t.pinned) return [t]
-      let d = radius
-      for (const p of path) d = Math.min(d,distance(t,p))
-      if (d >= radius) return [t]
-      if (brush === "clear") return rand() < strength ? [] : [t]
-      const weight = strength * Math.min(1, (1-d/radius)*2)
-      return [{ ...t, height: t.height + (height-t.height)*weight }]
-    })
-  }
-  if (trees.length === plan.trees.length && trees.every((t,i) => t === plan.trees[i])) return plan
-  return { ...plan, trees, strokes:[...plan.strokes,stroke] }
-}
-
-export function readPlan(source: string): Plan {
-  const p: Plan = JSON.parse(source)
-  const validPoint = (q: Point) => Number.isFinite(q.x) && Number.isFinite(q.z)
-  if (p.version !== 1 || !Number.isSafeInteger(p.seed) || !Array.isArray(p.trees) ||
-    p.trees.length > limit || !Array.isArray(p.strokes) ||
-    !p.strokes.every(s => ["plant","height","clear","pin"].includes(s.brush) &&
-      [s.seed,s.radius,s.strength,s.height].every(Number.isFinite) && Array.isArray(s.path) && s.path.every(validPoint)) ||
-    !p.trees.every(t => validPoint(t) && Math.hypot(t.x,t.z) >= 14 && Math.hypot(t.x,t.z) <= 125 && [t.y,t.yaw,t.height,t.breadth].every(Number.isFinite) &&
-      t.height >= 4 && t.height <= 23 && t.breadth! > 0 && t.breadth! <= 1.1 &&
-      Number.isInteger(t.layout) && t.layout >= 0 && t.layout < varieties.length && (t.pinned === undefined || typeof t.pinned === "boolean"))) {
-    throw new Error("Invalid spruce plan")
-  }
-  return p
+  return [...kept.filter(t => walls.every(w => distance(w,t) > 2.6)), ...walls].slice(0,limit)
 }

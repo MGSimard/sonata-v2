@@ -121,6 +121,6 @@ Two limits come from the piano itself:
 ## Rebuild the pictures
 
 - **Sky.** Put the five source paintings in `assets/infinite-horizon/cube/` as `0.png` to `4.png` and run `node tools/prepare-horizon.mjs` with ffmpeg on PATH.
-- **Reflected tree.** The piano and the player mirror six photographs of the sakura in `public/grove/`. Whenever the tree changes, start the dev server and run `node tools/prepare-grove.mjs`.
+- **Reflected tree.** The piano and the player mirror six photographs of the sakura in `public/grove/`. The old renderer took them, and nothing retakes them yet. If the tree changes, write that tool for the engine first. The old one is readable with `git show 8c778bd:tools/photograph-grove.ts`.
 
 The `assets/` folder is ignored by Git and exists only on the owner's machine.

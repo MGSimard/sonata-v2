@@ -1,5 +1,5 @@
-// Vite serves the exact same Three.js modules as the studio. The atlas is
-// resolved once in Chrome and saved as raw compressed RGBA without colour management.
+// Draws the pictures of distant trees in Chrome through the dev server (distance.ts),
+// and saves them as raw compressed RGBA without colour management.
 import { chromium } from "playwright-core"
 import { writeFile } from "node:fs/promises"
 
