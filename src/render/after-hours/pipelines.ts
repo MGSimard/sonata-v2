@@ -27,7 +27,7 @@ export type Dressed = keyof typeof FINISHES_BY
 const everywhere = 7, sampled = (viewDimension: GPUTextureViewDimension, sampleType: GPUTextureSampleType = "float") => ({ texture: { viewDimension, sampleType } })
 export const commonLayout: GPUBindGroupLayoutEntry[] = [
   { buffer: {} }, { buffer: { hasDynamicOffset: true } }, { buffer: {} }, { sampler: {} }, { sampler: {} }, sampled("cube"), sampled("cube"), sampled("cube"), sampled("2d", "depth"), sampled("2d", "depth"),
-  sampled("3d"), sampled("3d"), { sampler: {} }, sampled("2d"), sampled("2d"), sampled("3d"), sampled("2d"), { buffer: { type: "read-only-storage" } } as const,
+  sampled("3d"), sampled("3d"), { sampler: {} }, sampled("2d"), sampled("2d"), sampled("3d"), sampled("2d"), { buffer: { type: "read-only-storage" } } as const, sampled("2d"),
 ].map((kind, binding) => ({ binding, visibility: everywhere, ...kind }))
 
 /** Builds every pipeline while the Scene loads, so nothing stops to compile once it plays. */
@@ -41,7 +41,7 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
   }
   const surfaces = code(SURFACES, FINISHES), solid = code(BRONZE, SOLID_ROOM, SOLID), bakes = code(BAKES), stems = code(`const SPARKS = ${SPARKS}u;`, STEMS)
   const buffers: GPUVertexBufferLayout[] = [
-    ...floats({ sizes: [3] }), { arrayStride: 8, attributes: [{ shaderLocation: 1, offset: 0, format: "snorm16x4" }] }, { arrayStride: 8, attributes: [{ shaderLocation: 2, offset: 0, format: "float32x2" }] },
+    ...floats({ sizes: [3] }), { arrayStride: 8, attributes: [{ shaderLocation: 1, offset: 0, format: "snorm16x4" }] }, { arrayStride: 12, attributes: [{ shaderLocation: 2, offset: 0, format: "float32x2" }, { shaderLocation: 5, offset: 8, format: "unorm16x2" }] },
     { arrayStride: 16, attributes: [{ shaderLocation: 3, offset: 0, format: "float32x4" }] }, { arrayStride: 16, attributes: [{ shaderLocation: 4, offset: 0, format: "float32x4" }] },
   ]
   const over: GPUColorTargetState[] = [{ format: HDR, blend: BLEND.over }], light: GPUColorTargetState[] = [{ format: HDR, blend: BLEND.add }], unseen: GPUColorTargetState[] = [{ format: HDR, writeMask: 0 }]
@@ -67,6 +67,7 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
     pianoFromLamp: make(solid, { group: groups.solid, vertex: "solid", fragment: "away", buffers: solidIn, targets: distances, primitive: averted, depthStencil: nearest }),
     fromSun: make(surfaces, { vertex: "bare", buffers: buffers.slice(0, 1), depthStencil: nearest }),
     pianoFromSun: make(solid, { group: groups.solid, vertex: "solid", buffers: solidIn, depthStencil: nearest }),
+    kept: make(surfaces, { vertex: "laid", fragment: "keep", buffers: buffers.slice(0, 3), targets: [{ format: "rgba8unorm" }], depthStencil: nearest }),
     turned: make(bakes, { group: groups.one, fragment: "turned", targets: onHdr }),
     strings: make(solid, { group: groups.solid, vertex: "solid", fragment: "lamplit", buffers: solidIn, targets: [{ format: "rgba8unorm" }], primitive: back, depthStencil: nearest }),
     gather: compute("gather", groups.gather), field: compute("aroundPiano", groups.field),

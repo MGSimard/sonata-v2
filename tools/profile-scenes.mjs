@@ -168,7 +168,7 @@ try {
         await worker.evaluate(() => Object.assign(self.profile, { cpu: [], frames: [], passes: new Map(), stamped: 0, mode: "whole" }))
         await wait(1300)
         const { cpu, frames } = await worker.evaluate(() => ({ cpu: self.profile.cpu, frames: self.profile.frames }))
-        const line = { fps: frames.length / 1.3, gpu: mean(frames), gpuLate: late(frames), cpu: mean(cpu), cpuLate: late(cpu), passes: [] }
+        const line = { fps: frames.length / 1.3, gpu: mean(frames), gpuLate: late(frames), gpuLeast: [...frames].sort((a, b) => a - b).slice(0, Math.ceil(frames.length / 20)).at(-1), cpu: mean(cpu), cpuLate: late(cpu), passes: [] }
         if (PASSES !== "0") {
           await set({ mode: "off" }); await wait(60); await set({ mode: "passes", stamped: 0 })
           await wait(900)
@@ -188,7 +188,7 @@ try {
           await set({ without: [], mode: "off" })
         }
         kept[`${scene}: ${name}`] = line
-        console.log(`\n${scene}: ${name} | GPU ${line.gpu.toFixed(2)} (slowest 1% ${line.gpuLate.toFixed(2)}) | CPU ${line.cpu.toFixed(2)} (${line.cpuLate.toFixed(2)}) | ${Math.round(line.fps)} fps`)
+        console.log(`\n${scene}: ${name} | GPU ${line.gpu.toFixed(2)} (fastest 5% ${line.gpuLeast.toFixed(2)}, slowest 1% ${line.gpuLate.toFixed(2)}) | CPU ${line.cpu.toFixed(2)} (${line.cpuLate.toFixed(2)}) | ${Math.round(line.fps)} fps`)
         for (const { name, ms, often } of line.passes.sort((a, b) => b.ms - a.ms).filter(one => one.ms > .02)) console.log(`   ${ms.toFixed(3)}  ${name}${often < .98 ? `  in ${Math.round(often * 100)}% of frames` : ""}`)
         for (const { name, draws, triangles } of (line.drawn ?? []).sort((a, b) => b.triangles - a.triangles).filter(one => one.triangles > 500)) console.log(`   ${String(triangles).padStart(8)} triangles in ${draws} draws  ${name}`)
         for (const [some, gpu] of Object.entries(line.without ?? {})) console.log(`   ${gpu.toFixed(2)} without ${some}, so ${(line.gpu - gpu).toFixed(2)}`)

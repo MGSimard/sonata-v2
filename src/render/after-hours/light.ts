@@ -32,12 +32,12 @@ export const roomCameras = () => {
 }
 
 /** The pictures that hold the room's fixed light. Night comes first in each pair, then morning. */
-export function lightRoom({ target, volume, levelsOf }: Gpu) {
+export function lightRoom({ target, volume, levelsOf }: Gpu, size: [number, number]) {
   const cube = (size: number, format: GPUTextureFormat = HDR, levels = levelsOf(size)) => target(size, size, format, 1, { layers: 6, levels })
   const pair = <T>(make: () => T): [T, T] => [make(), make()], plate = () => target(...PLATE, "rgba8unorm", 1, { levels: levelsOf(...PLATE) })
   return {
     photos: pair(() => cube(PICTURE)), bulb: cube(SHADOW, "r16float", 1), sun: target(...SUN_MAP, DEPTH), player: target(...SUN_MAP, DEPTH),
-    bounces: pair(() => volume([BOUNCE_GRID[0] * 6, BOUNCE_GRID[1], BOUNCE_GRID[2]])), field: volume(PIANO_GRID, "rgba8unorm"), strings: pair(plate),
+    bounces: pair(() => volume([BOUNCE_GRID[0] * 6, BOUNCE_GRID[1], BOUNCE_GRID[2]])), field: volume(PIANO_GRID, "rgba8unorm"), map: target(...size, "rgba8unorm"), strings: pair(plate),
   }
 }
 export type Light = ReturnType<typeof lightRoom>
@@ -45,10 +45,10 @@ export type Light = ReturnType<typeof lightRoom>
 interface Making {
   at: ReturnType<typeof roomCameras>; light: Light; room: Room; piano: Instrument
   /** What the shaders may read at each step, for night and for morning. */
-  groups: { blind: GPUBindGroup; measuring: [GPUBindGroup, GPUBindGroup]; photographing: [GPUBindGroup, GPUBindGroup]; mirrored: [GPUBindGroup, GPUBindGroup] }
+  groups: { blind: GPUBindGroup; laying: GPUBindGroup; measuring: [GPUBindGroup, GPUBindGroup]; photographing: [GPUBindGroup, GPUBindGroup]; mirrored: [GPUBindGroup, GPUBindGroup] }
 }
 /** Traces the lamp's and the sun's shadows, then photographs the room by night and in the morning: first the light its surfaces send back, then the room itself, then the strings. Returns what to call once that is submitted. */
-export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built, film: Film, { at, light, room, piano, groups: { blind, measuring, photographing, mirrored } }: Making) {
+export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built, film: Film, { at, light, room, piano, groups: { blind, laying, measuring, photographing, mirrored } }: Making) {
   const { target, bind, shrinker, levelsOf } = gpu, made: GPUTexture[] = [], own = (...options: Parameters<typeof target>) => { const texture = target(...options); made.push(texture); return texture }
   const face = (texture: GPUTexture, side: number) => texture.createView({ dimension: "2d", baseArrayLayer: side, arrayLayerCount: 1, baseMipLevel: 0, mipLevelCount: 1 })
   const sides = [0, 1, 2, 3, 4, 5]
@@ -75,6 +75,13 @@ export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built,
     on.dispatchWorkgroups(...size.map(v => Math.ceil(v / 4)) as [number, number, number])
     on.end()
   }
+  // Once in the middle of every texel, then around it for those at the edge of a chart, which the first round leaves empty.
+  const laid = film.pass([fresh(light.map.createView())], depthOf(own(...room.size, DEPTH).createView()))
+  laid.setPipeline(pipes.kept)
+  laid.setBindGroup(0, laying, [0])
+  room.lay(laid)
+  laid.end()
+
   compute(pipes.field, measuring[0], bind(layouts.field, light.field), PIANO_GRID)
 
   const survey = own(PICTURE, PICTURE, HDR, 1, { layers: 6, levels: levelsOf(PICTURE) }), samples = own(PICTURE, PICTURE, HDR, 4).createView(), depths = own(PICTURE, PICTURE, DEPTH, 4).createView()

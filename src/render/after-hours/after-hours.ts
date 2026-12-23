@@ -74,16 +74,16 @@ export class AfterHours implements SceneView {
     this.#stemGroup = bind(built.groups.stems, { buffer: this.#stemData })
     this.#stemIndex = buffer(Uint16Array.from(STEM), INDEX)
 
-    const at = roomCameras(), fixed = at.cameras.buffer(gpu), light = lightRoom(gpu), linear = { magFilter: "linear", minFilter: "linear", mipmapFilter: "linear" } as const
+    const at = roomCameras(), fixed = at.cameras.buffer(gpu), light = lightRoom(gpu, room.size), linear = { magFilter: "linear", minFilter: "linear", mipmapFilter: "linear" } as const
     const tiled = device.createSampler({ ...linear, addressModeU: "repeat", addressModeV: "repeat", maxAnisotropy: 8 }), edge = device.createSampler(linear), exact = device.createSampler()
     const cube = (texture: GPUTexture) => texture.createView({ dimension: "cube" }), none = { flat: target(1, 1, HDR).createView(), cube: cube(target(1, 1, HDR, 1, { layers: 6 })), depth: target(1, 1, DEPTH).createView(), volume: volume([1, 1, 1]) }
     /** What is being drawn can't be read, so each step of the preparation sees only what is finished. */
-    const common = (views: GPUBuffer, lights: GPUBuffer, { photos, bulb, sun, player, bounces, field, strings }: Partial<Light>) => bind(layout, { buffer: this.#shared, size: 256 }, { buffer: views, size: 128 }, { buffer: lights }, tiled, edge,
+    const common = (views: GPUBuffer, lights: GPUBuffer, { photos, bulb, sun, player, bounces, field, map, strings }: Partial<Light>) => bind(layout, { buffer: this.#shared, size: 256 }, { buffer: views, size: 128 }, { buffer: lights }, tiled, edge,
       photos ? cube(photos[0]) : none.cube, photos ? cube(photos[1]) : none.cube, bulb ? cube(bulb) : none.cube, sun?.createView() ?? none.depth, player?.createView() ?? none.depth, bounces?.[0] ?? none.volume, bounces?.[1] ?? none.volume,
-      exact, strings?.[0].createView() ?? none.flat, strings?.[1].createView() ?? none.flat, field ?? none.volume, room.contact, { buffer: room.paints })
+      exact, strings?.[0].createView() ?? none.flat, strings?.[1].createView() ?? none.flat, field ?? none.volume, room.contact, { buffer: room.paints }, map?.createView() ?? none.flat)
     /** Lamps on at night and off in the morning. */
-    const state = (dawn: number, survey: number) => buffer(Float32Array.of(...this.#song.colour, dawn, 1 - dawn, survey, 0, 0), UNIFORM)
-    const both = (make: (dawn: number) => GPUBindGroup): [GPUBindGroup, GPUBindGroup] => [make(0), make(1)], { bulb, sun, bounces, photos, field } = light
+    const state = (dawn: number, survey: number) => buffer(Float32Array.of(...this.#song.colour, dawn, 1 - dawn, survey, ...room.size), UNIFORM)
+    const both = (make: (dawn: number) => GPUBindGroup): [GPUBindGroup, GPUBindGroup] => [make(0), make(1)], { bulb, sun, bounces, photos, field, map } = light
     const blind = common(fixed, state(0, 0), {})
     this.#common = common(this.#shared, this.#lights, light)
     const film = this.#film = new Film(gpu, this.#common)
@@ -99,8 +99,8 @@ export class AfterHours implements SceneView {
     }
     film.begin()
     const done = makeLight(gpu, built, film, { at, light, room, piano, groups: {
-      blind, measuring: both(dawn => common(fixed, state(dawn, 1), { bulb, sun })), photographing: both(dawn => common(fixed, state(dawn, 0), { bulb, sun, bounces })),
-      mirrored: both(dawn => common(fixed, state(dawn, 0), { bulb, sun, bounces, photos, field })),
+      blind, laying: common(fixed, state(0, 0), { bulb, sun }), measuring: both(dawn => common(fixed, state(dawn, 1), { bulb, sun, map })), photographing: both(dawn => common(fixed, state(dawn, 0), { bulb, sun, map, bounces })),
+      mirrored: both(dawn => common(fixed, state(dawn, 0), { bulb, sun, map, bounces, photos, field })),
     } })
     film.submit()
     done()

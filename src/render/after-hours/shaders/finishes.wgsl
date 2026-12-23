@@ -123,7 +123,7 @@ fn seenFrom(r: vec3f, blur: f32, spread: f32) -> vec3f {
 /** Spun brass, and brushed bronze (1), turned on a lathe. The turning lines tip the facets along the profile, so the room and the lamp stretch along it. */
 @fragment fn brass(i: Placed, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let s = seen(i, front); if (room.survey > 0.) { return measured(s, lighted(s)); }
-  let bronze = paint.kind == 1u; let METAL = select(.94, .89, bronze); let facing = lampVisibility(world, s.n);
+  let bronze = paint.kind == 1u; let METAL = select(.94, .89, bronze); let facing = shades.lamp;
   // The lamp turns about its stem, the table about its pedestal. The door's lever is not turned.
   let lamp = world.y > TABLE_TOP && length(world.xz - LAMP.xz) < .1; let radial = world.xz - select(TABLE_AT.xz, LAMP.xz, lamp); let turned = 1. - smoothstep(.5, .8, length(world.xz - TABLE_AT.xz));
   let around = normalize(vec3f(-radial.y, 0., radial.x) + vec3f(1e-5, 0., 0.)); let profile = normalize(cross(s.n, around) + vec3f(0., 1e-5, 0.));
@@ -137,7 +137,7 @@ fn seenFrom(r: vec3f, blur: f32, spread: f32) -> vec3f {
     around_ += w * seenFrom(reflect(eye, n), blur, 1.29 * a); bulb_ += w * lampInGloss(n, a);
   }
   // Nothing stands between the lamp's own brass and its shade.
-  let visible = select(facing, 1., lamp); let light = directLight(world, s.n, visible) + fillLight(world, s.n) * cornerShade(world, s.n);
+  let visible = select(facing, 1., lamp); let light = directFrom(world, s.n, Shades(visible, shades.cove, shades.fill, shades.sun)) + bounced(world, s.n) * shades.fill * cornerShade(world, s.n);
   return shown(s.albedo * (1. - METAL) * light + roomResponse(f0, rough, nv) * around_ + (f0 + (1. - f0) * pow(1. - nv, 5.)) * bulb_ * visible, .2);
 }
 

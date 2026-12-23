@@ -5,6 +5,7 @@ struct Room {
   dawn: f32,     // how far the sun has risen
   electric: f32, // how much of the lamps is left
   survey: f32,   // whether surfaces are only measured, for the light they bounce
+  map: vec2f,    // how many texels the light map has, while it is made
 }
 @group(0) @binding(2) var<uniform> room: Room;
 @group(0) @binding(5) var evening: texture_cube<f32>;
@@ -155,16 +156,17 @@ fn coveSent(p: vec3f, n: vec3f, sum: f32) -> vec3f {
 }
 /** The cove without the furniture's shadows, which never reach the piano. */
 fn coveOpen(p: vec3f, n: vec3f) -> vec3f { return coveSent(p, n, coveWash(p, n).sum); }
-fn coveLight(p: vec3f, n: vec3f) -> vec3f {
-  let wash = coveWash(p, n); var sum = wash.sum;
+/** How much of the cove's light gets past the furniture. */
+fn coveShade(p: vec3f, n: vec3f, wash: Wash) -> f32 {
   // The slot is long, so a piece of furniture under it casts a soft wedge rather than a column. Look toward where most of the light comes from, and to either side along the slot.
   if (wash.lines > 1e-4 && furniture(p, 1.6) < 1.6) {
     let nearest = wash.centre / wash.lines; let spread = .38 * (nearest.y - p.y) * normalize(wash.along + vec3f(1e-6, 0., 0.)); var shadow = 0.;
     for (var i = 0; i < 5; i++) { shadow += select(select(.16, .2, i == 1 || i == 3), .28, i == 2) * furnitureShadow(p + n * .02, nearest + f32(i - 2) * spread); }
-    sum *= shadow;
+    return shadow;
   }
-  return coveSent(p, n, sum);
+  return 1.;
 }
+fn coveLight(p: vec3f, n: vec3f) -> vec3f { let wash = coveWash(p, n); return coveSent(p, n, wash.sum * coveShade(p, n, wash)); }
 
 /** A point beside the shelved wall as if the wall were unrolled: how far along it, and how far behind its face. */
 fn panelPosition(p: vec3f) -> vec2f {
@@ -175,8 +177,8 @@ fn inBox(q: vec2f, b: vec4f) -> bool { return q.x > b.x && q.x < b.y && q.y > b.
 /** A small downlight behind the front lip of a cubby, grazing down the spines. */
 fn puck(p: vec3f, n: vec3f, at: vec3f) -> f32 { let d = at - p; let r2 = dot(d, d); let l = d * inverseSqrt(r2); return max(dot(n, l), 0.) * smoothstep(.15, .5, l.y) / (r2 + .02); }
 /** The lamps sit behind the lip of each opening, and each board shelters the bay below. */
-fn panelLight(p: vec3f, n: vec3f) -> vec3f {
-  let cove = coveLight(p, n); let along = panelPosition(p); let u = along.x; let depth = along.y;
+fn panelLight(p: vec3f, n: vec3f, cove: vec3f) -> vec3f {
+  let along = panelPosition(p); let u = along.x; let depth = along.y;
   if (p.z < BEND.y && p.x < BEND.x && depth > -.04 && inBox(vec2f(u, p.y), LIBRARY)) {
     // Inside the book grid the cove reaches only the front of each cubby. Two cubbies have their own small light.
     var c = cove * (1. - .94 * smoothstep(0., .06, depth));
@@ -193,15 +195,24 @@ fn panelLight(p: vec3f, n: vec3f) -> vec3f {
 }
 
 /** A little of the night comes in through the gap in the curtains, or the morning. */
-fn windowLight(p: vec3f, n: vec3f) -> vec3f {
+fn windowLight(p: vec3f, n: vec3f) -> vec3f { return windowOnto(p, n, true); }
+fn windowOnto(p: vec3f, n: vec3f, sunny: bool) -> vec3f {
   let d = WINDOW - p; let r2 = dot(d, d); let l = d * inverseSqrt(r2); let aperture = max(dot(n, l), 0.) * max(l.z, 0.) / (r2 + .3);
   if (room.dawn <= 0.) { return NIGHT * aperture; }
-  return mix(NIGHT * aperture, vec3f(4.4, 3.7, 3.35) * aperture + vec3f(16., 7.6, 3.18) * max(dot(n, normalize(MORNING)), 0.) * sunlit(p, n), room.dawn);
+  var sun = 0.; if (sunny) { sun = max(dot(n, normalize(MORNING)), 0.) * sunlit(p, n); }
+  return mix(NIGHT * aperture, vec3f(4.4, 3.7, 3.35) * aperture + vec3f(16., 7.6, 3.18) * sun, room.dawn);
 }
 /** Light straight from the lamp, the cove, the shelf strips and the window. */
 fn directLight(p: vec3f, n: vec3f, visibility: f32) -> vec3f {
-  var electric = vec3f(0.); if (room.electric > 0.) { electric = room.electric * panelLight(p, n); }
+  var electric = vec3f(0.); if (room.electric > 0.) { electric = room.electric * panelLight(p, n, coveLight(p, n)); }
   return lampLight(p, n, visibility) + electric + windowLight(p, n);
+}
+/** What never changes about the light on a surface: how much of the lamp and of the cove it sees, how much of the room's bounced light, and whether the sun can reach it. */
+struct Shades { lamp: f32, cove: f32, fill: f32, sun: f32 }
+fn shadesAt(p: vec3f, n: vec3f) -> Shades { return Shades(lampVisibility(p, n), coveShade(p, n, coveWash(p, n)), furnitureShade(p, n), sunlit(p, n)); }
+fn directFrom(p: vec3f, n: vec3f, shades: Shades) -> vec3f {
+  var electric = vec3f(0.); if (room.electric > 0.) { electric = room.electric * panelLight(p, n, coveSent(p, n, coveWash(p, n).sum * shades.cove)); }
+  return lampLight(p, n, shades.lamp) + electric + windowOnto(p, n, shades.sun > 0.);
 }
 
 /** The light that the room bounces toward a surface, from a grid that holds six directions side by side. */

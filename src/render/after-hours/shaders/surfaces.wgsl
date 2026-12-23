@@ -8,31 +8,40 @@ struct Paint {
 }
 @group(0) @binding(16) var contact: texture_2d<f32>;
 @group(0) @binding(17) var<storage, read> paints: array<Paint>;
+@group(0) @binding(18) var lightMap: texture_2d<f32>;
 @group(1) @binding(0) var picture: texture_2d<f32>;
 @group(1) @binding(1) var relief: texture_2d<f32>;
 
 /** `first` and `second` mean something else for each finish: a tint, a tangent, or where on its box a book is. */
 struct Placed {
   @builtin(position) @invariant at: vec4f, @location(0) world: vec3f, @location(1) N: vec3f, @location(2) uv: vec2f,
-  @location(3) first: vec4f, @location(4) second: vec4f, @location(5) @interpolate(flat) paint: u32,
+  @location(3) first: vec4f, @location(4) second: vec4f, @location(5) @interpolate(flat) paint: u32, @location(6) kept: vec2f,
 }
 /** The normal's fourth number says which paint. */
-fn placed(position: vec3f, normal: vec4f, uv: vec2f, first: vec4f, second: vec4f) -> Placed {
-  return Placed(view.vp * vec4f(position, 1.), position, normal.xyz, uv, first, second, u32(round(normal.w * 32767.)));
+fn placed(position: vec3f, normal: vec4f, uv: vec2f, first: vec4f, second: vec4f, kept: vec2f) -> Placed {
+  return Placed(view.vp * vec4f(position, 1.), position, normal.xyz, uv, first, second, u32(round(normal.w * 32767.)), kept);
 }
-@vertex fn plain(@location(0) position: vec3f, @location(1) normal: vec4f, @location(2) uv: vec2f) -> Placed { return placed(position, normal, uv, vec4f(0.), vec4f(0.)); }
-@vertex fn tinted(@location(0) position: vec3f, @location(1) normal: vec4f, @location(2) uv: vec2f, @location(3) first: vec4f) -> Placed { return placed(position, normal, uv, first, vec4f(0.)); }
-@vertex fn detailed(@location(0) position: vec3f, @location(1) normal: vec4f, @location(2) uv: vec2f, @location(3) first: vec4f, @location(4) second: vec4f) -> Placed { return placed(position, normal, uv, first, second); }
+@vertex fn plain(@location(0) position: vec3f, @location(1) normal: vec4f, @location(2) uv: vec2f, @location(5) kept: vec2f) -> Placed { return placed(position, normal, uv, vec4f(0.), vec4f(0.), kept); }
+@vertex fn tinted(@location(0) position: vec3f, @location(1) normal: vec4f, @location(2) uv: vec2f, @location(3) first: vec4f, @location(5) kept: vec2f) -> Placed { return placed(position, normal, uv, first, vec4f(0.), kept); }
+@vertex fn detailed(@location(0) position: vec3f, @location(1) normal: vec4f, @location(2) uv: vec2f, @location(3) first: vec4f, @location(4) second: vec4f, @location(5) kept: vec2f) -> Placed { return placed(position, normal, uv, first, second, kept); }
 /** A number for each record and book, from where it stands. */
 fn numbered(at: vec3f) -> f32 { return fract(dot(at, vec3f(12.9898, 78.233, 37.719))); }
-@vertex fn filed(@location(0) position: vec3f, @location(1) normal: vec4f, @location(2) uv: vec2f, @location(3) first: vec4f, @location(4) second: vec4f) -> Placed {
-  return placed(position, normal, uv, vec4f(first.x, numbered(second.xyz), first.z, 0.), vec4f(0.));
+@vertex fn filed(@location(0) position: vec3f, @location(1) normal: vec4f, @location(2) uv: vec2f, @location(3) first: vec4f, @location(4) second: vec4f, @location(5) kept: vec2f) -> Placed {
+  return placed(position, normal, uv, vec4f(first.x, numbered(second.xyz), first.z, 0.), vec4f(0.), kept);
 }
-@vertex fn bound(@location(0) position: vec3f, @location(1) normal: vec4f, @location(2) uv: vec2f, @location(3) first: vec4f, @location(4) second: vec4f) -> Placed {
+@vertex fn bound(@location(0) position: vec3f, @location(1) normal: vec4f, @location(2) uv: vec2f, @location(3) first: vec4f, @location(4) second: vec4f, @location(5) kept: vec2f) -> Placed {
   let side = u32(round(first.w)); var face = vec3f(0.); face[side % 3u] = select(1., -1., side > 2u);
-  return placed(position, normal, uv, vec4f(first.xyz, numbered(second.xyz)), vec4f(face, 0.));
+  return placed(position, normal, uv, vec4f(first.xyz, numbered(second.xyz)), vec4f(face, 0.), kept);
 }
 @vertex fn bare(@location(0) position: vec3f) -> @builtin(position) @invariant vec4f { return view.vp * vec4f(position, 1.); }
+/** The room laid out flat, once in the middle of each texel and then a little beside it, for the texels that the edge of a chart only touches. */
+@vertex fn laid(@builtin(instance_index) turn: u32, @location(0) position: vec3f, @location(1) normal: vec4f, @location(2) uv: vec2f, @location(5) kept: vec2f) -> Placed {
+  // 0, then nearest first: the 25 places from -1 to 1 in halves.
+  let far = array(12u, 7u, 11u, 13u, 17u, 6u, 8u, 16u, 18u, 2u, 10u, 14u, 22u, 1u, 3u, 5u, 9u, 15u, 19u, 21u, 23u, 0u, 4u, 20u, 24u)[turn];
+  var o = placed(position, normal, uv, vec4f(0.), vec4f(0.), kept); let beside = vec2f(f32(far % 5u), f32(far / 5u)) * .5 - 1.;
+  let at = kept + beside / room.map; o.at = vec4f(at.x * 2. - 1., 1. - at.y * 2., .5, 1.); return o;
+}
+@fragment fn keep(i: Placed) -> @location(0) vec4f { pixel = i.at.xy; let s = shadesAt(i.world, normalize(i.N)); return vec4f(s.lamp, s.cove, s.fill, select(0., 1., s.sun > 0.)); }
 @fragment fn nothing() -> @location(0) vec4f { return vec4f(0.); }
 
 var<private> world: vec3f;
@@ -40,6 +49,7 @@ var<private> uv: vec2f;
 var<private> eye: vec3f;
 var<private> N: vec3f;
 var<private> paint: Paint;
+var<private> shades: Shades;
 struct Surface {
   albedo: vec3f, // diffuse colour, linear
   n: vec3f,      // shading normal
@@ -49,14 +59,16 @@ struct Surface {
 }
 fn seen(i: Placed, front: bool) -> Surface {
   pixel = i.at.xy; world = i.world; uv = i.uv; paint = paints[i.paint]; eye = normalize(world - view.eye.xyz); N = normalize(i.N);
+  // The map holds the light on the front of each surface.
+  if (front) { let kept = textureSampleLevel(lightMap, edge, i.kept, 0.); shades = Shades(kept.r, kept.g, kept.b, kept.a); } else { shades = shadesAt(world, -N); }
   return Surface(paint.albedo, N * select(-1., 1., front), vec3f(0.), .5, 0.);
 }
 struct Lit { direct: vec3f, open: f32, lamp: f32, facing: f32 }
 fn lighted(s: Surface) -> Lit {
-  let open = mix(1., textureSampleLevel(contact, edge, (world.xz - CONTACT_AT) / CONTACT_SIZE, 0.).r, paint.shade); let lamp = lampVisibility(world, s.n);
-  return Lit(directLight(world, s.n, lamp), open, lamp, clamp(dot(s.n, -eye), 0., 1.));
+  let open = mix(1., textureSampleLevel(contact, edge, (world.xz - CONTACT_AT) / CONTACT_SIZE, 0.).r, paint.shade);
+  return Lit(directFrom(world, s.n, shades), open, shades.lamp, clamp(dot(s.n, -eye), 0., 1.));
 }
-fn diffuse(s: Surface, l: Lit) -> vec3f { return s.albedo * (l.direct + fillLight(world, s.n) * cornerShade(world, s.n)) * (1. + s.sheen * pow(1. - l.facing, 3.)); }
+fn diffuse(s: Surface, l: Lit) -> vec3f { return s.albedo * (l.direct + bounced(world, s.n) * shades.fill * cornerShade(world, s.n)) * (1. + s.sheen * pow(1. - l.facing, 3.)); }
 /** Light it mirrors, held back at a glancing angle on soft finishes. */
 fn mirrors(s: Surface, l: Lit) -> vec3f { return s.gloss + (max(vec3f(1. - s.blur), s.gloss) - s.gloss) * pow(1. - l.facing, 5.); }
 /** The lamp's bulb on a glossy surface, seen through its shade: a tight highlight on a polished finish, broad on a soft one. */

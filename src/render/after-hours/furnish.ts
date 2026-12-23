@@ -10,6 +10,7 @@ import type { Piece } from "../../graphics/shape"
 import { Matrix4, Quaternion, Vector3 } from "../../graphics/space"
 import { INDEX, STORAGE, VERTEX, type Gpu } from "../gpu"
 import { grouped, inView, type Plane, type Run } from "../groups"
+import { unfold } from "../unfold"
 import { open, picture, picturesIn, type GltfMaterial } from "../world"
 import type { Dressed } from "./pipelines"
 
@@ -43,6 +44,15 @@ const own = (linear: Rgb) => linear.map(v => (v < .0031308 ? 12.92 * v : 1.055 *
 /** A 0xrrggbb colour as light. */
 const light = (hex: number) => [16, 8, 0].map(shift => { const v = (hex >> shift & 255) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 })
 const clay = (tone: keyof typeof CLAY) => [1, 3, 5].map(i => (parseInt(CLAY[tone].slice(i, i + 2), 16) / 255) ** 2.2)
+
+/** How wide the map of the room's fixed light is, and how many metres of each finish one of its texels covers. */
+const LIGHT_MAP = 4096, FINE = .004, COARSE = .02
+const TEXEL: Partial<Record<Dressed, number>> = {
+  records: COARSE, books: COARSE, cubby: .01, felt: .01, velvet: .01, slats: .01, door: .01, display: .01, dark: .01,
+  turntable: FINE, brass: FINE, trim: FINE, shade: FINE, tray: FINE, headphones: FINE, jacket: FINE, print: FINE, glass: FINE,
+}
+/** Thin pieces that reach round a corner or round the room. */
+const REACHING = new Set<Dressed>(["joinery", "dark", "trim", "leather", "rug", "frame", "brass", "panel", "plaster", "cubby"])
 
 /** Collects the room's triangles in the world, then puts each surface that one shader can draw into one batch. */
 class Workbench {
@@ -106,19 +116,36 @@ class Workbench {
       for (const part of parts) { out.set(part, at); at += part.length }
       return out
     }
-    const batches = [...this.#piles.values()].map(({ look, position, normal, uv, first, second, index, count }) => {
+    const piles = [...this.#piles.values()].map(({ look, position, normal, uv, first, second, index, count }) => {
       const places = flat(position, 3, count), normals = new Int16Array(count * 4), all = new Uint32Array(index.reduce((sum, part) => sum + part.length, 0))
       let at = 0
       for (const part of normal) { normals.set(part, at); at += part.length }
       at = 0
       for (const part of index) { all.set(part, at); at += part.length }
-      const made = grouped(places, all, 4000, (x, y, z) => [x, y, z]), more = [first, second].filter(parts => parts.length).map(parts => flat(parts, 4, count))
-      return { look, ...made, count: all.length, corners: [places, normals, flat(uv, 2, count), ...more] }
+      return { look, places, normals, uv: flat(uv, 2, count), more: [first, second].filter(parts => parts.length).map(parts => flat(parts, 4, count)), index: all, count }
+    })
+    const map = unfold(piles.map(({ look: { as }, places, index }) => ({ position: places, index, texel: TEXEL[as] ?? .006, most: REACHING.has(as) ? .5 : undefined })), LIGHT_MAP)
+    const batches = piles.map(({ look, places, normals, uv, more, index, count }, i) => {
+      const { copies, at } = map.sheets[i]!, total = count + copies.length
+      const grown = <T extends Float32Array | Int16Array>(data: T, wide: number) => {
+        const out = new (data.constructor as new (size: number) => T)(total * wide)
+        out.set(data)
+        copies.forEach((from, k) => { for (let j = 0; j < wide; j++) out[(count + k) * wide + j] = data[from * wide + j]! })
+        return out
+      }
+      const where = grown(places, 3), seen = grown(uv, 2), flat = new Float32Array(total * 3), on = new Uint16Array(flat.buffer)
+      for (let v = 0; v < total; v++) {
+        flat[v * 3] = seen[v * 2]!
+        flat[v * 3 + 1] = seen[v * 2 + 1]!
+        on[v * 6 + 4] = Math.round(at[v * 2]! / map.width * 65535)
+        on[v * 6 + 5] = Math.round(at[v * 2 + 1]! / map.height * 65535)
+      }
+      return { look, ...grouped(where, index, 4000, (x, y, z) => [x, y, z]), count: index.length, corners: [where, grown(normals, 4), flat, ...more.map(data => grown(data, 4))] }
     })
     return async ({ buffer, bind, pixels, layout }: Gpu) => {
       const blank = pixels(Uint8Array.of(255, 255, 255, 255), 1), two = layout("picture", "picture")
       return {
-        paints: buffer(Float32Array.from(this.#paints), STORAGE),
+        size: [map.width, map.height] as [number, number], paints: buffer(Float32Array.from(this.#paints), STORAGE),
         batches: await Promise.all(batches.map(async ({ look: { as, thin = false, pictures }, groups, count, corners, index }): Promise<Batch> =>
           ({ as, thin, groups, count, group: bind(two, await pictures?.[0]?.view ?? blank, await pictures?.[1]?.view ?? blank), corners: corners.map(data => buffer(data, VERTEX)), index: buffer(index, INDEX) }))),
       }
@@ -239,7 +266,7 @@ export async function furnish(opening: Promise<Gpu>) {
   await breath()
   const finished = bench.finish()
   await breath()
-  const { bytes, wide, deep } = contactShadows(hems), gpu = await opening, { batches, paints } = await finished(gpu)
+  const { bytes, wide, deep } = contactShadows(hems), gpu = await opening, { batches, paints, size } = await finished(gpu)
   const opaque = batches.filter(({ as }) => as !== "glass"), glass = batches.filter(({ as }) => as === "glass")
 
   const send = (on: GPURenderPassEncoder, { corners, index }: Batch, runs: Run[], buffers = corners.length) => {
@@ -249,7 +276,15 @@ export async function furnish(opening: Promise<Gpu>) {
   }
   const whole = ({ count }: Batch): Run[] => [[0, count / 3]]
   return {
-    paints, contact: gpu.pixels(bytes, wide, deep),
+    paints, contact: gpu.pixels(bytes, wide, deep), size,
+    /** Every surface laid out flat on the light map. */
+    lay(on: GPURenderPassEncoder) {
+      for (const { corners, index, count } of batches) {
+        for (let i = 0; i < 3; i++) on.setVertexBuffer(i, corners[i]!)
+        on.setIndexBuffer(index, "uint32")
+        on.drawIndexed(count, 25)
+      }
+    },
     /** Only where things are. `one` picks a pipeline for surfaces that show one side, `both` for the others. */
     outline(on: GPURenderPassEncoder, { front, both }: Record<"front" | "both", GPURenderPipeline>, { planes, lightsOn = false, pane = true }: { planes?: Plane[]; lightsOn?: boolean; pane?: boolean } = {}) {
       for (const batch of opaque) {
