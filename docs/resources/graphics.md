@@ -49,6 +49,8 @@ The `sonata-foliage` skill sets the order for sourcing vegetation and how to jud
 - [Effekseer](https://effekseer.github.io/en/) · MIT · particle editor with a web runtime.
 - [Godot Shaders](https://godotshaders.com/) · CC0, MIT or GPLv3 per shader · community shaders for Godot.
 - [Keijiro Takahashi's repos](https://github.com/keijiro) · MIT or Unlicense · VFX Graph, shader and rendering experiments for Unity.
+- Engine rendering sources (reprojection, TAA and upscaling, foliage overdraw, image layers, impostors, frame extrapolation) · licence per source · judged for the custom engine, one line each with what it claims and its verdict, in `docs/engine/moving-the-camera-reading.md`.
+- Engine structure sources (what a scene hands over, frame plans, surface functions, baked and changing light, depth passes, automatic tuning) · licence per source · judged for the custom engine in `docs/engine/architecture-reading.md`.
 
 ## Three.js projects to learn from
 

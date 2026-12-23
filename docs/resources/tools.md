@@ -25,6 +25,7 @@ See the [README](README.md) for how to use and extend this list.
 ## glTF and GPU
 
 - [gltfpack](https://github.com/zeux/meshoptimizer/tree/master/gltf) · MIT · meshopt compression and quantization for GLB files. Sonata depends on its Node build, which cannot write WebP, so the Blender generators export WebP textures themselves.
+- [meshoptimizer's simplifier](https://github.com/zeux/meshoptimizer/tree/master/js) · MIT · makes coarser versions of a mesh on the same corners, in the browser. The engine uses it for the piano, the Pianist and Winter's rocks. Give normals a high weight, or reflections in lacquer break.
 - [glTF-Transform](https://gltf-transform.dev/) · MIT · CLI and JS toolkit to compress and optimise GLB files. Sonata already depends on `meshoptimizer`.
 - [RenderDoc](https://renderdoc.org/) · MIT · GPU frame, draw-call and shader debugger.
 
@@ -37,3 +38,7 @@ See the [README](README.md) for how to use and extend this list.
 ## Engineering
 
 - [Game Programming Patterns](https://gameprogrammingpatterns.com/) · free book · game loop, update method, state and other architecture patterns.
+- [Blood](https://github.com/anomalyco/blood) · MIT · pre-alpha systems language that compiles to WebAssembly with SIMD. Judged from its docs in December 2026, never run: a possible late port of the engine's CPU side, beside Rust. v0.0.19 has no Windows build, and its WebAssembly output needs Clang 19 or newer.
+- [caniuse data](https://github.com/Fyrd/caniuse) · CC BY 4.0 · which browser versions support what, with worldwide usage for each version. `data.json` lets you count two features together, which the site doesn't.
+- [naga](https://github.com/gfx-rs/wgpu/tree/trunk/naga) · MIT or Apache 2.0 · Rust library that translates shaders between WGSL, GLSL and others. The WebGL2 fallback uses 31.0.1, compiled to WebAssembly, in every build. It has no answer for storage buffers, sample masks or multisampled pictures in GLSL ES 3.00, so those are rewritten first.
+- [Mozilla's release archive](https://archive.mozilla.org/pub/firefox/releases/) · every Firefox ever released, for trying Sonata in an old one. [Playwright](https://github.com/microsoft/playwright)'s builds do the same for Chromium 109 and Safari 18.2's engine. Its Safari build for Windows has no sound and no OffscreenCanvas, so it only shows whether shaders compile and draw.

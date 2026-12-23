@@ -64,5 +64,6 @@ Confirm a licence at its source before anything ships, because listings drift. S
 | Task | Look in |
 | --- | --- |
 | Terms | `GLOSSARY.md` |
+| Custom engine: problems studied, techniques raced, what won and lost | `docs/engine/README.md` |
 | First notes, from before the repo | `docs/history/` |
 | Who made each shipped asset, under what licence | `src/ui/Credits.tsx`, `public/*/CREDITS.txt` |
