@@ -3,8 +3,10 @@
 @group(1) @binding(2) var shade: texture_2d<f32>;
 /** 1 for the finest model, which gives way to the middle one between these many tree heights from the eye. */
 override NEAR: bool = true;
+/** Whether some of its pixels may be left open, for the other model or the view of the piano. */
+override LOOSE: bool = true;
 struct Spruce {
-  @builtin(position) at: vec4f, @location(0) world: vec3f, @location(1) N: vec3f, @location(2) local: vec3f, @location(3) uv: vec2f, @location(4) @interpolate(flat) fade: f32,
+  @builtin(position) @invariant at: vec4f, @location(0) world: vec3f, @location(1) N: vec3f, @location(2) local: vec3f, @location(3) uv: vec2f, @location(4) @interpolate(flat) fade: f32,
 }
 @vertex fn spruce(@location(0) position: vec3f, @location(1) normal: vec4f, @location(2) uv: vec2f, @location(3) stand: vec4f, @location(4) size: vec4f) -> Spruce {
   let s = sin(stand.w); let c = cos(stand.w); let turn = mat3x3f(c, 0., -s, 0., 1., 0., s, 0., c); let world = stand.xyz + turn * (position * size.xyx);
@@ -31,14 +33,12 @@ fn openAir(local: vec3f) -> f32 { return smoothstep(.10, .85, length(local.xz) /
   let flake = grainAt(warped) + .32 * (fine - .5); let ridge = smoothstep(.27, .34, flake); let scale = floor(clamp(flake, 0., .99) * 6.) / 6.;
   let c = mix(vec3f(.031, .021, .018), mix(vec3f(.057, .035, .026), vec3f(.15, .121, .102), scale), ridge) * (.72 + .59 * fine);
   let m = raised(i.world, n, .003 * (ridge * .49 + scale * .46 + fine * .25));
-  if (hidden(i)) { discard; }
   return vec4f(forestLight(i.world, m, c, openAir(i.local)), 1.);
 }
 @fragment fn settled(i: Spruce, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let n = normalize(i.N) * select(-1., 1., front);
   // Small, shallow undulations soften the step from the sculpted snow to the painted pockets.
   let powder = grainAt(i.local * 186.); let crust = grainAt(i.local * 517.); let m = raised(i.world, n, .007 * powder + .0016 * crust);
-  if (hidden(i)) { discard; }
   return vec4f(forestLight(i.world, m, vec3f(.8, .835, .88) * (.915 + .10 * powder + .07 * crust), openAir(i.local)), 1.);
 }
 const CUT = .36;
@@ -48,11 +48,16 @@ const CUT = .36;
   let t = cross(py, plain) * ux.x + cross(plain, px) * uy.x; let b = cross(py, plain) * ux.y + cross(plain, px) * uy.y;
   let lean = (textureSample(slopes, tiled, i.uv).xyz * 2. - 1.) * vec3f(.78, .78, 1.); let scale = inverseSqrt(max(max(dot(t, t), dot(b, b)), 1e-20)) * handed(px, py, i.world);
   let n = normalize((t * lean.x + b * lean.y) * scale + plain * select(-1., 1., front) * lean.z); let hollow = (textureSample(shade, tiled, i.uv).r - 1.) * .65 + 1.;
-  if (alpha == 0. || hidden(i)) { discard; }
   // At a distance the tiny brown stems and needles blend into the same mip. Keep the green of the living tips in this mixture.
   let fir = mix(vec3f(.012, .041, .038), vec3f(.065, .15, .117), smoothstep(.014, .088, leaf.g)); let base = mix(leaf.rgb, fir, .84 * (1. - smoothstep(.11, .38, leaf.g)));
   return vec4f(forestLight(i.world, n, base * hollow, openAir(i.local)), alpha);
 }
-/** Only what a tree hides from the moon. */
+// Depth goes down first, so only what shows is shaded.
+@fragment fn cutNeedles(i: Spruce) -> @builtin(sample_mask) u32 {
+  let a = textureSample(colour, tiled, i.uv).a; let mask = coverage(smoothstep(CUT, CUT + fwidth(a), a), i.at.xy);
+  if (mask == 0u || (LOOSE && hidden(i))) { discard; }
+  return mask;
+}
 @fragment fn outline(i: Spruce) { if (hidden(i)) { discard; } }
+/** Only what a tree hides from the moon. */
 @fragment fn outlineNeedles(i: Spruce) { let a = textureSample(colour, tiled, i.uv).a; if (a < CUT || hidden(i)) { discard; } }

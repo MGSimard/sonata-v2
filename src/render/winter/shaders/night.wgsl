@@ -63,6 +63,11 @@ fn unshaded(p: vec2f) -> vec3f {
 fn handed(px: vec3f, py: vec3f, world: vec3f) -> f32 { return sign(dot(cross(px, py), view.eye.xyz - world)); }
 /** A pattern of thresholds that lets some pixels through. A parked picture's frames each shift it, so their average is smooth. */
 fn dither(at: vec2f) -> f32 { return fract(52.9829189 * fract(dot(at, vec2f(.06711056, .00583715))) + frame.jitter.x * .618034); }
+/** Turns the covered share of a pixel into that many of its four samples, a different few in each of four neighbours. */
+fn coverage(alpha: f32, at: vec2f) -> u32 {
+  let p = vec2u(at) & vec2u(1u); let late = array(.06, .56, .81, .31)[p.x + p.y * 2u];
+  return array(0u, 2u, 5u, 7u, 15u)[u32(clamp(floor(alpha * 4. - late) + 1., 0., 4.))];
+}
 /** A clear corridor from the eye to the piano, rounded at the eye. */
 fn corridor(world: vec3f) -> f32 {
   let piano = vec3f(0., .9, -.6); let path = vec3f(view.eye.x, abs(view.eye.y), view.eye.z) - piano;

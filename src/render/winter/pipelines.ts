@@ -9,7 +9,7 @@ import OUTDOORS from "../shaders/outdoors.wgsl?raw"
 import SOLID from "../shaders/solid.wgsl?raw"
 import { stillPipes } from "../still"
 import { all, back, BLEND, floats, mirroredBack, multisample, NEAREST, onHdr, strip, workshop } from "../workshop"
-import type { SprucePipes } from "./place"
+import type { CutPipes, SprucePipes } from "./place"
 import AURORA from "./shaders/aurora.wgsl?raw"
 import CARDS from "./shaders/cards.wgsl?raw"
 import FLAKES from "./shaders/flakes.wgsl?raw"
@@ -49,7 +49,7 @@ export const commonLayout: GPUBindGroupLayoutEntry[] = [
 
 /** Builds every pipeline while the Scene loads, so nothing stops to compile once it plays. */
 export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
-  const { device, layout, screen } = gpu, shop = workshop(gpu, common, `${PLACE}\n${NIGHT}`), { code, make } = shop, { nearest, behind, anywhere } = NEAREST
+  const { device, layout, screen } = gpu, shop = workshop(gpu, common, `${PLACE}\n${NIGHT}`), { code, make } = shop, { nearest, equal, behind, anywhere } = NEAREST
   const groups = {
     solid: solidLayout(gpu), three: layout("picture", "picture", "picture"), two: layout("picture", "picture"), curtains: layout("uniform"),
     flakes: layout("depths"),
@@ -68,7 +68,7 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
   const solid = code(BRONZE, LAMPLIGHT, OUTDOORS, SOLID_WINTER, SOLID), rock = code(ROCKS), spruce = code(FOREST_LIGHT, SPRUCE), cards = code(FOREST_LIGHT, CARDS), ground = code(GROUND), sky = code(SKY)
   const lantern = code(LANTERN), flakes = code(FLAKES), shadows = code(SHADOWS)
 
-  const standing = { targets: onHdr, depthStencil: nearest, multisample }, clear = { targets: mixed, depthStencil: behind, multisample }
+  const standing = { targets: onHdr, depthStencil: { ...nearest, depthCompare: "greater-equal" } as const, multisample }, clear = { targets: mixed, depthStencil: behind, multisample }
   /** What a view of the clearing is drawn with, straight or mirrored. */
   const seen = (primitive: GPUPrimitiveState) => all({
     solid: make(solid, { ...standing, group: groups.solid, vertex: "solid", fragment: "moonlitSolid", buffers: solidIn, primitive }),
@@ -78,12 +78,13 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
     brass: make(lantern, { ...standing, vertex: "lantern", fragment: "metal", buffers: placed, primitive, constants: { BRASS: 1 } }),
     glass: make(lantern, { ...clear, vertex: "lantern", fragment: "glass", buffers: placed, primitive }),
   })
-  const spruces = (frontFace: GPUFrontFace, NEAR: number): Promise<SprucePipes> => {
-    const one = (fragment: string, alphaToCoverageEnabled = false) =>
-      make(spruce, { ...standing, group: groups.three, vertex: "spruce", fragment, buffers: spruceIn, primitive: { frontFace }, multisample: { count: 4, alphaToCoverageEnabled }, constants: { NEAR } })
-    return all({ bark: one("bark"), settled: one("settled"), needles: one("needles", true) })
+  const spruces = (frontFace: GPUFrontFace): Promise<SprucePipes> => {
+    const one = (fragment: string) => make(spruce, { targets: onHdr, multisample, group: groups.three, vertex: "spruce", fragment, buffers: spruceIn, primitive: { frontFace }, depthStencil: equal })
+    return all({ bark: one("bark"), settled: one("settled"), needles: one("needles") })
   }
-  const forest = (frontFace: GPUFrontFace) => all({ near: spruces(frontFace, 1), middle: spruces(frontFace, 0) })
+  /** Depth alone, for all that stands. Wood that nothing dissolves needs no fragment shader. */
+  const depths = { depthStencil: nearest, multisample }, cut = (fragment?: string, constants?: Record<string, number>) => make(spruce, { ...depths, group: groups.three, vertex: "spruce", fragment, buffers: spruceIn, constants })
+  const cuts = (NEAR: number): Promise<CutPipes> => all({ wood: cut(), looseWood: cut("outline", { NEAR }), needles: cut("cutNeedles", { NEAR, LOOSE: 0 }), looseNeedles: cut("cutNeedles", { NEAR, LOOSE: 1 }) })
   const snow = (PART: number, MIRRORS = 1) => make(ground, { ...standing, group: groups.three, vertex: "ground", fragment: "snowfield", buffers: placed, constants: { PART, MIRRORS } })
   const outline = (fragment: string) => make(spruce, { group: groups.three, vertex: "spruce", fragment, buffers: spruceIn, depthStencil: nearest, constants: { NEAR: 0 } })
   const cast = (primitive: GPUPrimitiveState) => all({
@@ -94,7 +95,13 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
   const screened: GPUBlendComponent = { srcFactor: "one-minus-dst", dstFactor: "one" }
 
   const [glow, still, pipes] = await Promise.all([glowPipes(gpu, shop), stillPipes(gpu, shop), all({
-    straight: seen(back), mirrored: seen(mirroredBack), forest: forest("ccw"), forestInCube: forest("cw"),
+    straight: seen(back), mirrored: seen(mirroredBack), forest: spruces("ccw"), forestInCube: spruces("cw"),
+    cut: all({ near: cuts(1), middle: cuts(0) }),
+    cutSolid: make(solid, { ...depths, group: groups.solid, vertex: "solid", buffers: solidIn, primitive: back }),
+    cutRock: make(rock, { ...depths, group: groups.three, vertex: "rock", buffers: rockIn, primitive: back }),
+    cutCards: make(cards, { ...depths, group: groups.two, vertex: "card", fragment: "cutCard", buffers: standsIn, primitive: strip }),
+    cutGround: make(ground, { ...depths, group: groups.three, vertex: "ground", buffers: placed }),
+    cardsSeen: make(cards, { targets: onHdr, multisample, depthStencil: equal, group: groups.two, vertex: "card", fragment: "distantSeen", buffers: standsIn, primitive: strip }),
     cards: make(cards, { ...standing, group: groups.two, vertex: "card", fragment: "distant", buffers: standsIn, primitive: strip, multisample: { count: 4, alphaToCoverageEnabled: true } }),
     ground: snow(0), groundKept: snow(1), ice: snow(2), groundInCube: snow(0, 0),
     heavens: make(sky, { fragment: "heavens", targets: onHdr, depthStencil: behind, multisample }), skyAlone: make(sky, { fragment: "heavens", targets: onHdr }),

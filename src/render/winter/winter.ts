@@ -134,10 +134,15 @@ export class Winter implements SceneView {
     drawEnvironment()
     const samples = target(512, 512, HDR, 4), depths = target(512, 512, DEPTH, 4), raw = samples.createView(), depth = depths.createView(), bare = bind(groups.three, things.ice.relief, things.ice.layers, dark.flat)
     for (let i = 0; i < 6; i++) {
-      const camera = around + i, on = film.pass([fresh(raw, face(clearing, i))], depthOf(depth))
+      const camera = around + i, trees = things.forest.look(viewOf(cameras.eyes[camera]!, cameras.matrix(camera)))
+      let on = film.pass([], depthOf(depth))
+      on.setBindGroup(0, underSky, [camera * 256])
+      things.forest.cut(on, pipes.cut, trees)
+      on.end()
+      on = film.pass([fresh(raw, face(clearing, i))], depthOf(depth, "load"))
       on.setBindGroup(0, underSky, [camera * 256])
       things.rocks(on, pipes.mirrored.stone, pipes.mirrored.cap)
-      things.forest.draw(on, pipes.forestInCube, viewOf(cameras.eyes[camera]!, cameras.matrix(camera)))
+      things.forest.draw(on, pipes.forestInCube, trees)
       things.forest.drawCards(on, pipes.cards, false)
       on.setBindGroup(1, bare)
       things.snow(on, pipes.groundInCube)
@@ -259,9 +264,8 @@ export class Winter implements SceneView {
     if (lens.waterFrom < 1) this.#drawMirror(anew, sight.firstPerson)
     const { raw, depth, picture, groups } = this.#targets, { pipes } = this.#built
     if (!anew && !still.done) this.#settle()
-    const on = film.pass([fresh(raw, picture)], depthOf(depth))
-    if (anew) this.#drawStanding(on, VIEW.straight, pipes.ground, this.#playing(sight.firstPerson, true))
-    else {
+    const on = anew ? this.#drawStanding(fresh(raw, picture), VIEW.straight, pipes.ground, this.#playing(sight.firstPerson, true)) : film.pass([fresh(raw, picture)], depthOf(depth))
+    if (!anew) {
       still.show(film, on)
       on.setBindGroup(1, groups.ice)
       this.#things.snow(on, pipes.ice)
@@ -281,18 +285,30 @@ export class Winter implements SceneView {
     return inView(whole ? [...still, ...firstPerson ? [] : pianist, ...action] : still, sides(this.#lens.camera(view)))
   }
 
-  /** All that stands in the clearing, except the lantern, which flickers. */
-  #drawStanding(on: GPURenderPassEncoder, view: number, ground: GPURenderPipeline, solids: Run[]) {
-    const { piano, rocks, forest, snow } = this.#things, { pipes } = this.#built, { eye } = this.#lens
+  /** All that stands in the clearing, except the lantern, which flickers. Leaves its pass open. */
+  #drawStanding(colour: GPURenderPassColorAttachment, view: number, ground: GPURenderPipeline, solids: Run[]) {
+    const film = this.#film, { depth, groups } = this.#targets, { piano, rocks, forest, snow } = this.#things, { pipes } = this.#built, trees = forest.look(viewOf(this.#lens.eye, this.#lens.camera(view)))
+    const lab = (globalThis as { lab?: string }).lab ?? "solid,rock,cards,ground"
+    // Depth first, so no surface is shaded that something else covers.
+    let on = film.pass([], depthOf(depth))
+    on.setBindGroup(0, this.#common, [view])
+    if (lab.includes("solid")) piano.draw(on, pipes.cutSolid, solids)
+    if (lab.includes("rock")) rocks(on, pipes.cutRock, pipes.cutRock)
+    if (lab.includes("ground")) { on.setBindGroup(1, groups.ice); snow(on, pipes.cutGround) }
+    forest.cut(on, pipes.cut, trees)
+    if (lab.includes("cards")) forest.drawCards(on, pipes.cutCards, false)
+    on.end()
+    on = film.pass([colour], depthOf(depth, "load"))
     on.setBindGroup(0, this.#common, [view])
     piano.draw(on, pipes.straight.solid, solids)
     rocks(on, pipes.straight.stone, pipes.straight.cap)
-    forest.draw(on, pipes.forest, viewOf(eye, this.#lens.camera(view)))
-    forest.drawCards(on, pipes.cards, false)
-    on.setBindGroup(1, this.#targets.groups.ice)
+    forest.draw(on, pipes.forest, trees)
+    forest.drawCards(on, lab.includes("cards") ? pipes.cardsSeen : pipes.cards, false)
+    on.setBindGroup(1, groups.ice)
     snow(on, ground)
     on.setPipeline(pipes.heavens)
     on.draw(3)
+    return on
   }
 
   /** The lantern, with its pool of light if the ice under it is in the picture. */
@@ -308,9 +324,7 @@ export class Winter implements SceneView {
 
   /** One more frame for the parked picture, which leaves the ice open. */
   #settle() {
-    const { raw, depth } = this.#targets, on = this.#film.pass([fresh(raw)], depthOf(depth))
-    this.#drawStanding(on, VIEW.still, this.#built.pipes.groundKept, this.#playing(false, false, VIEW.still))
-    on.end()
+    this.#drawStanding(fresh(this.#targets.raw), VIEW.still, this.#built.pipes.groundKept, this.#playing(false, false, VIEW.still)).end()
     this.#still.settle(this.#film)
   }
 

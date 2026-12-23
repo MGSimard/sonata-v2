@@ -12,6 +12,12 @@ type View = { eye: Vec3; planes: Plane[] }
 export const viewOf = (eye: Vec3, camera: Float32Array): View => ({ eye, planes: sides(camera) })
 const outside = (planes: Plane[], [x, y, z]: Vec3, r: number) => planes.some(p => p[0] * x + p[1] * y + p[2] * z + p[3] < -r)
 
+/** How far a point is from the line between the eye and the piano, along which the trees give way. */
+function offPath([x, y, z]: Vec3, eye: Vec3) {
+  const [a, b, c] = [eye[0], Math.abs(eye[1]) - .9, eye[2] + .6], t = Math.min(1, Math.max(0, (x * a + (y - .9) * b + (z + .6) * c) / (a * a + b * b + c * c)))
+  return Math.hypot(x - t * a, y - .9 - t * b, z + .6 - t * c)
+}
+
 /** `flipped` pictures start at their bottom row, as the models' coordinates do. */
 const picture = (name: string, options?: ImageBitmapOptions) => load(`/winter/${name}.webp`, options)
 const flipped = { imageOrientation: "flipY" } as const
@@ -141,9 +147,12 @@ export async function standLantern(opening: Promise<Gpu>) {
   }
 }
 
-export const DRESSED = ["bark", "settled", "needles"] as const
+const DRESSED = ["bark", "settled", "needles"] as const
 type Dressed = typeof DRESSED[number]
 export type SprucePipes = Record<Dressed, GPURenderPipeline>
+/** For the depth of a model, whole or with some of its pixels left open. */
+export type CutPipes = Record<"wood" | "looseWood" | "needles" | "looseNeedles", GPURenderPipeline>
+interface Seen { from: number; count: number; base: number; i: number; loose: boolean }
 interface Bough { from: number; count: number; base: number; centre: Vec3; radius: number }
 /** Eight varieties of spruce, each one unit tall with its foot at the origin, in three kinds of surface. */
 async function family(opening: Promise<Gpu>, url: string) {
@@ -201,31 +210,58 @@ export async function plantForest(opening: Promise<Gpu>) {
   const each = buffer(Float32Array.from(all.flatMap(({ x, y, z, yaw, height, breadth, layout }) => [x, y, z, yaw, height * breadth, height, layout, 0])), VERTEX)
   const wearing = bind(layout("picture", "picture", "picture"), colour, slopes, shade), painted = bind(layout("picture", "picture"), farColour, farNormal)
 
-  function draw(on: GPURenderPassEncoder, model: typeof near, pipes: SprucePipes, seen: (heights: number) => boolean, { eye, planes }: View) {
+  const wear = (on: GPURenderPassEncoder, model: typeof near) => {
     on.setBindGroup(1, wearing)
     model.corners.forEach((data, i) => on.setVertexBuffer(i, data))
     on.setVertexBuffer(3, each)
     on.setIndexBuffer(model.index, "uint16")
-    for (const kind of DRESSED) {
-      on.setPipeline(pipes[kind])
-      front.forEach(({ x, y, z, yaw, height, breadth, layout }, i) => {
-        if (!seen(Math.hypot(eye[0] - x, eye[1] - y, eye[2] - z) / height)) return
-        const s = Math.sin(yaw), c = Math.cos(yaw), wide = height * breadth
-        for (const { from, count, base, centre, radius } of model.trees[layout]![kind]) {
-          const a = centre[0] * wide, b = centre[2] * wide
-          if (!outside(planes, [x + c * a + s * b, y + centre[1] * height, z + c * b - s * a], radius * Math.max(wide, height))) on.drawIndexed(count, 1, from, base, i)
+  }
+  /** The boughs of a model that a view sees, nearest tree first. `loose` ones may leave some pixels open. */
+  function look(model: typeof near, seen: (heights: number) => boolean, { eye, planes }: View) {
+    const boughs: Record<Dressed, Seen[]> = { bark: [], settled: [], needles: [] }
+    front.map((stand, i) => ({ ...stand, i, away: Math.hypot(eye[0] - stand.x, eye[1] - stand.y, eye[2] - stand.z) })).sort((a, b) => a.away - b.away)
+      .forEach(({ x, y, z, yaw, height, breadth, layout, i, away }) => {
+        const heights = away / height
+        if (!seen(heights)) return
+        const s = Math.sin(yaw), c = Math.cos(yaw), wide = height * breadth, fading = heights > 3.45 && heights < 4.05
+        for (const kind of DRESSED) for (const { from, count, base, centre, radius } of model.trees[layout]![kind]) {
+          const a = centre[0] * wide, b = centre[2] * wide, at: Vec3 = [x + c * a + s * b, y + centre[1] * height, z + c * b - s * a], far = radius * Math.max(wide, height)
+          if (!outside(planes, at, far)) boughs[kind].push({ from, count, base, i, loose: fading || offPath(at, eye) - far < 1.9 })
         }
       })
-    }
+    return boughs
+  }
+  const list = (on: GPURenderPassEncoder, pipe: GPURenderPipeline, boughs: Seen[]) => {
+    if (!boughs.length) return
+    on.setPipeline(pipe)
+    for (const { from, count, base, i } of boughs) on.drawIndexed(count, 1, from, base, i)
   }
   return {
     /** The models, each at the level of detail that its distance asks for. Between two levels both are drawn, and share the pixels. */
-    draw(on: GPURenderPassEncoder, pipes: Record<"near" | "middle", SprucePipes>, view: View) {
-      draw(on, near, pipes.near, heights => heights < 4, view)
-      draw(on, middle, pipes.middle, heights => heights > 3.5, view)
+    look: (view: View) => ({ near: look(near, heights => heights < 4, view), middle: look(middle, heights => heights > 3.5, view) }),
+    /** The depth of what `look` found, which decides whose pixels are whose. */
+    cut(on: GPURenderPassEncoder, pipes: Record<"near" | "middle", CutPipes>, seen: SeenForest) {
+      for (const [model, pipe, { bark, settled, needles }] of [[near, pipes.near, seen.near], [middle, pipes.middle, seen.middle]] as const) {
+        wear(on, model)
+        const wood = [...bark, ...settled]
+        list(on, pipe.wood, wood.filter(bough => !bough.loose))
+        list(on, pipe.looseWood, wood.filter(bough => bough.loose))
+        list(on, pipe.needles, needles.filter(bough => !bough.loose))
+        list(on, pipe.looseNeedles, needles.filter(bough => bough.loose))
+      }
+    },
+    draw(on: GPURenderPassEncoder, pipes: SprucePipes, seen: SeenForest) {
+      for (const [model, boughs] of [[near, seen.near], [middle, seen.middle]] as const) {
+        wear(on, model)
+        for (const kind of DRESSED) list(on, pipes[kind], boughs[kind])
+      }
     },
     /** What the models hide from the moon. */
-    cast(on: GPURenderPassEncoder, pipes: SprucePipes, view: View) { draw(on, middle, pipes, () => true, view) },
+    cast(on: GPURenderPassEncoder, pipes: SprucePipes, view: View) {
+      const boughs = look(middle, () => true, view)
+      wear(on, middle)
+      for (const kind of DRESSED) list(on, pipes[kind], boughs[kind])
+    },
     /** The pictures of the distant trees, or of `every` tree, which is enough for the ice. */
     drawCards(on: GPURenderPassEncoder, pipe: GPURenderPipeline, every: boolean) {
       on.setPipeline(pipe)
@@ -235,4 +271,5 @@ export async function plantForest(opening: Promise<Gpu>) {
     },
   }
 }
+type SeenForest = Record<"near" | "middle", Record<Dressed, Seen[]>>
 export type Forest = Awaited<ReturnType<typeof plantForest>>

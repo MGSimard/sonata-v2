@@ -13,7 +13,7 @@ if (scenes.some(scene => !available.includes(scene))) throw Error(`Choose from $
 /** Runs in the drawing worker before anything else. */
 function patch() {
   const clock = performance.now.bind(performance), state = { mode: "off", skip: 0, playing: false, turning: false, cpu: [], frames: [], passes: new Map(), pending: [], sent: 0, without: [], drawn: new Map(), counting: false }
-  let skipped = 0, scene, base, device, set, spare = [], id = 1e6, step = 0, nextNote = 0
+  let skipped = 0, turns = 0, scene, base, device, set, spare = [], id = 1e6, step = 0, nextNote = 0
   self.profile = state
   performance.now = () => clock() + skipped
   addEventListener("message", ({ data }) => { if (data.type === "scene") { scene = data; base ??= data.camera } })
@@ -34,7 +34,8 @@ function patch() {
   }
   const request = self.requestAnimationFrame.bind(self)
   self.requestAnimationFrame = callback => request(time => {
-    skipped += state.skip
+    // Now and then a jump that the app takes for a pause, or it would find 20 frames a second slow and draw fewer pixels.
+    if (state.skip) skipped += turns++ % 14 ? state.skip : 260
     if (scene) {
       play()
       const place = { ...base, ...state.view }
@@ -143,7 +144,7 @@ try {
     page.on("console", message => { const text = message.text().slice(0, 600); if (message.type() === "error" && !said.has(text) && said.size < 5) console.error([...said.add(text)].at(-1)) })
     await page.route(/render\/worker\.ts|assets\/worker-/, async route => {
       const response = await route.fetch()
-      await route.fulfill({ response, body: `;(${patch})();\n${await response.text()}` })
+      await route.fulfill({ response, body: `${process.env.LAB ? `self.lab = ${JSON.stringify(process.env.LAB)};` : ""};(${patch})();\n${await response.text()}` })
     })
     await page.goto(url, { waitUntil: "domcontentloaded" })
     await page.getByText("Play in window", { exact: true }).click({ timeout: 60000 })

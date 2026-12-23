@@ -1,7 +1,7 @@
 @group(1) @binding(0) var colour: texture_2d<f32>;
 @group(1) @binding(1) var bumps: texture_2d<f32>;
 @group(1) @binding(2) var shade: texture_2d<f32>;
-struct Rock { @builtin(position) at: vec4f, @location(0) world: vec3f, @location(1) N: vec3f, @location(2) uv: vec2f, @location(3) above: f32 }
+struct Rock { @builtin(position) @invariant at: vec4f, @location(0) world: vec3f, @location(1) N: vec3f, @location(2) uv: vec2f, @location(3) above: f32 }
 @vertex fn rock(@location(0) position: vec3f, @location(1) normal: vec3f, @location(2) uv: vec2f, @location(3) x: vec4f, @location(4) y: vec4f, @location(5) z: vec4f, @location(6) place: vec4f) -> Rock {
   let turn = mat3x3f(x.xyz, y.xyz, z.xyz); let world = turn * position + place.xyz;
   return Rock(view.vp * vec4f(world, 1.), world, turn * normal, uv, world.y - place.w);

@@ -1,7 +1,7 @@
 @group(1) @binding(0) var relief: texture_2d<f32>;
 @group(1) @binding(1) var layers: texture_2d<f32>;
 @group(1) @binding(2) var mirror: texture_2d<f32>;
-struct Ground { @builtin(position) at: vec4f, @location(0) world: vec3f, @location(1) N: vec3f }
+struct Ground { @builtin(position) @invariant at: vec4f, @location(0) world: vec3f, @location(1) N: vec3f }
 @vertex fn ground(@location(0) position: vec3f, @location(1) normal: vec3f) -> Ground { return Ground(view.vp * vec4f(position, 1.), position, normal); }
 
 /** Metres from the ice's edge: negative on the ice, positive on the snow. */
