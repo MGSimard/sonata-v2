@@ -44,15 +44,18 @@ fn sunlit(p: vec3f, n: vec3f) -> f32 {
 fn sunShaft(eye: vec3f, toSurface: vec3f) -> vec3f {
   if (room.dawn <= 0.) { return vec3f(0.); }
   let from_ = onPane(eye); let delta = onPane(eye + toSurface) - from_;
-  let t = (vec2f(.18, .82) - from_.x) / select(delta.x, 1e-5, abs(delta.x) < 1e-5);
-  let start = max(0., min(t.x, t.y)); let end = min(1., max(t.x, t.y)); if (end <= start) { return vec3f(0.); }
+  // Only the part between the shaft's sides holds dust.
+  let slope = select(delta, vec3f(1e-5), abs(delta) < vec3f(1e-5)); let low = (vec3f(.18, .035, 0.) - from_) / slope; let high = (vec3f(.82, .94, 1.) - from_) / slope;
+  let near = min(low, high); let far = max(low, high); let start = max(0., max(near.x, max(near.y, near.z))); let end = min(1., min(far.x, min(far.y, far.z))); if (end <= start) { return vec3f(0.); }
+  // Sixteen steps across the whole width of the shaft, and as many of them as this part is long.
+  let steps = clamp(ceil(16. * (end - start) / (min(1., far.x) - max(0., near.x))), 1., 16.);
   let offset = fract(screenHash(pixel) + frame.jitter.x * .618034); var density = 0.;
-  for (var i = 0; i < 16; i++) {
-    let q = from_ + delta * mix(start, end, (f32(i) + offset) / 16.);
+  for (var i = 0.; i < steps; i += 1.) {
+    let q = from_ + delta * mix(start, end, (i + offset) / steps);
     let veil = (1. - smoothstep(.12, .32, abs(q.x - .5))) * (1. - .74 * q.z) * smoothstep(.035, .25, q.y) * (1. - smoothstep(.84, .94, q.y));
     density += sunshine(q) * veil * (.78 + .15 * sin(51. * q.y + q.x * 8.) + .07 * cos(183. * q.y));
   }
-  let forward = max(0., dot(normalize(toSurface), normalize(MORNING))); let air = length(toSurface) * (end - start) * density / 16.;
+  let forward = max(0., dot(normalize(toSurface), normalize(MORNING))); let air = length(toSurface) * (end - start) * density / steps;
   return room.dawn * vec3f(.223, .107, .034) * (1. - exp(-air * (.93 + .8 * pow(forward, 6.))));
 }
 fn atmosphere(c: vec3f, fromEye: vec3f) -> vec3f {
