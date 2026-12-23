@@ -19,8 +19,21 @@ it("marks sharps", () => {
 })
 
 it.each(LAYOUTS)("gives every key a different name in %s", (layout) => {
-  const names = keyNamesFor(layout)
+  const names = new Map(keyNamesFor(layout))
+  // The extra European key repeats another one on some layouts.
+  names.delete("IntlBackslash")
   expect(new Set(names.values()).size).toBe(names.size)
+})
+
+it.each([
+  ["QWERTY", ";", "\\", "/"],
+  ["AZERTY", "m", "<", "!"],
+  ["QWERTZ", "ö", "<", "-"],
+  ["Dvorak", "s", "\\", "z"],
+  ["Colemak", "o", "-", "/"],
+] as const)("names the punctuation keys in %s", (layout, ...printed) => {
+  const codes = ["Semicolon", "IntlBackslash", "Slash"]
+  expect(codes.map((code) => nameOfKey(code, keyNamesFor(layout)))).toEqual(printed)
 })
 
 it("names control keys in words", () => {

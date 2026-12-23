@@ -19,6 +19,7 @@ How Virtual Piano, Perfect Piano, Online Piano, MidiToVirtualPianoMacro, midi-co
 
 - [MDN](https://developer.mozilla.org/) · reference · APIs and CSS properties, with browser support.
 - [Keyboard Map](https://wicg.github.io/keyboard-map/) · draft spec, Chromium only · tells a page what each key types without Shift. Good for letters, not for Shift symbols: `docs/research/keyboard-symbols.md`.
+- [xkeyboard-config's US layouts](https://github.com/xkbcommon/libxkbcommon/blob/master/test/data/symbols/us) · reference · what every key types on Linux. Used for Colemak, which Windows doesn't ship.
 - [CSS Working Group drafts](https://drafts.csswg.org/) · specs · multi-column, fragmentation and `text-fit` were read for the sheet reader.
 - [Readium CSS](https://readium.org/css/docs/CSS04-multicolumn_layout.html) · reference · how e-readers choose one or two columns.
 

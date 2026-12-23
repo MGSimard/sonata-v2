@@ -2,21 +2,27 @@ import { PLAYING_KEYS, type KeyPress } from "../engine/keymap"
 
 // The piano follows key positions, so these only decide which letters are shown.
 
-/** What each letter key prints, in QWERTY position order, then Backquote and Slash. */
+/** What each letter key prints, in QWERTY position order, then each key in PUNCTUATION. */
 const LETTERS = {
-  QWERTY: "qwertyuiopasdfghjklzxcvbnm`/",
-  AZERTY: "azertyuiopqsdfghjklwxcvbn,²!",
-  QWERTZ: "qwertzuiopasdfghjklyxcvbnm^-",
-  Dvorak: "',.pyfgcrlaoeuidhtn;qjkxbm`z",
-  Colemak: "qwfpgjluy;arstdhneizxcvbkm`/",
+  QWERTY: "qwertyuiopasdfghjklzxcvbnm" + "`-=[]\\;'\\,./",
+  AZERTY: "azertyuiopqsdfghjklwxcvbn," + "²)=^$*mù<;:!",
+  QWERTZ: "qwertzuiopasdfghjklyxcvbnm" + "^ß´ü+#öä<,.-",
+  Dvorak: "',.pyfgcrlaoeuidhtn;qjkxbm" + "`[]/=\\s-\\wvz",
+  Colemak: "qwfpgjluy;arstdhneizxcvbkm" + "`-=[]\\o'-,./",
 } as const
+
+/** These never play a note, but controls can use them. IntlBackslash is next to left Shift on European keyboards. */
+const PUNCTUATION = [
+  "Backquote", "Minus", "Equal", "BracketLeft", "BracketRight", "Backslash", "Semicolon", "Quote", "IntlBackslash",
+  "Comma", "Period", "Slash",
+]
 
 export type Layout = keyof typeof LETTERS
 export const LAYOUTS = Object.keys(LETTERS) as Layout[]
 
 export type KeyNames = ReadonlyMap<string, string>
 
-const LETTER_CODES = [...PLAYING_KEYS.filter((code) => code.startsWith("Key")), "Backquote", "Slash"]
+const LETTER_CODES = [...PLAYING_KEYS.filter((code) => code.startsWith("Key")), ...PUNCTUATION]
 const KEY_NAMES = new Map<Layout, KeyNames>(
   LAYOUTS.map((layout) => [layout, new Map(LETTER_CODES.map((code, i) => [code, LETTERS[layout][i]!]))]),
 )
