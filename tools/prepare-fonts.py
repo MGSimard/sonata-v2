@@ -44,7 +44,7 @@ FONTS = {
         'source': ('30485dad1f47216a16c95042e455d0a3105e031c/ofl/firacode/FiraCode%5Bwght%5D.ttf',
                    '9335b082b3c7850d98a64b584f3417f65355f3471278bb5eeb8c6c0e8657aeeb'),
         'covers': 'U+0000-10FFFF',
-        'axes': {'wght': (300, 400)},
+        'axes': {'wght': 400},
         # Without its coding ligatures, which no Sheet or number triggers. They would add 10 KB to the core.
         'features': ['zero', 'mark', 'mkmk', 'frac', 'numr', 'dnom'],
     },

@@ -733,6 +733,7 @@
       margin-inline-end: 0.25rem;
       color: var(--blush);
       font-family: var(--font-mono);
+      font-weight: 400;
       font-variant-ligatures: none;
       white-space: pre;
     }
