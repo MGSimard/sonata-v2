@@ -140,8 +140,6 @@ Use the files in `docs/icons/` as they are. Before drawing or changing one, load
 | `close.svg` | An X, closing a panel |
 | `sheet-list.svg` | An arrow turning back, to all Sheets |
 | `sheet-display.svg` | Two sliding tabs for Sheet text size and columns |
-| `copy.svg` | Two stacked pages, copying a Sheet's notes |
-| `copied.svg` | A check, the notes are copied |
 | `export.svg` | An arrow into a tray, saving a Sheet as a file |
 | `pop-out.svg` | An arrow leaving a frame, a Sheet in its own window |
 | `youtube.svg` | A play button on a screen, the song on YouTube |

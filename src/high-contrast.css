@@ -1,0 +1,223 @@
+/*
+ * High contrast mode, called contrast themes in Windows 11: the browser swaps in the player's own colours.
+ * It drops every gradient and shadow and repaints most backgrounds, so what those drew is a border or a solid fill here.
+ * Imported by src/styles.css into a layer of its own after the others, so any selector here wins over the normal look.
+ *
+ * Highlight can be close to Canvas (2.4:1 in Windows 10's High Contrast #2) or to CanvasText (1.5:1 in its Black).
+ * So it never marks anything alone: a ring in HighlightText or Canvas goes with it, and one of the two always shows.
+ * The browser puts a Canvas box behind all text, which hides HighlightText, unless forced-color-adjust is none.
+ */
+
+/* Surfaces */
+
+.glass, .tip, .soundfont-menu, [data-slot="select-content"], .notice, .readout {
+  border: 1px solid CanvasText;
+  background: Canvas;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.sheet-panel::after { background: Canvas; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sheet-panel::before { border: 1px solid CanvasText; }
+.blur-edge { display: none; }
+
+/* Text that is faded in the normal look */
+
+.sheet-credit, .sheet-label, .sheet-btn, .sheet-rows small, .soundfont, .soundfont-item small,
+.settings [data-slot="dialog-description"], .settings-group h3, .credits h3, .credits .credit-note, .setting .unit, .bindings-foot [role="status"] {
+  opacity: 1;
+}
+
+/* Icons ui-sdk draws as a background behind a mask. They would inherit the normal text colour, not the player's. */
+
+:is([data-slot="select-trigger"], [data-slot="accordion-trigger"])::after,
+[data-slot="select-item-indicator"]::before,
+:is([data-slot="number-input-decrement"], [data-slot="number-input-increment"])::before,
+.dot {
+  background-color: var(--icon, ButtonText);
+}
+
+/* Focus, on whatever stands out for each control */
+
+:focus-visible:not([data-slot$="-content"], [data-slot="select-item"], [data-slot="menu-radio-item"]),
+.transpose [data-slot="slider-thumb"]:has(:focus-visible),
+.wheel [data-slot="slider-control"]:has(:focus-visible),
+.miniature [data-slot="slider-control"]:has(:focus-visible) svg {
+  outline: 3px solid CanvasText;
+  outline-offset: 2px;
+}
+.sheet-scroll:has(> :focus-visible) { outline: 3px solid CanvasText; }
+/* Inside these, so it has to show on Highlight too. The browser would turn currentColor into Highlight. */
+:is(.sheet-btn, .soundfont, .sheet-rows [data-slot="button"]):focus-visible { outline-color: var(--icon, ButtonText); outline-offset: -3px; }
+/* Out over the Scene, so it has an edge on both sides. */
+.transpose [data-slot="slider-thumb"]:has(:focus-visible) { forced-color-adjust: none; box-shadow: 0 0 0 7px Canvas; }
+
+/* Buttons */
+
+.btn-primary, .btn-quiet, .start-play, .start-window, .start-credits, .keycap, .soundfont, .notice button, .sheet-transpose:not([data-matches]) {
+  border: 1px solid ButtonText;
+  background: ButtonFace;
+}
+.sheet-btn { color: ButtonText; }
+kbd, .glass-ui kbd { border: 1px solid; }
+:is(button, [data-slot]):is(:disabled, [data-disabled]) { --icon: GrayText; opacity: 1; border-color: GrayText; color: GrayText; }
+
+[data-slot="select-item"][data-highlighted],
+.soundfont-item[data-highlighted],
+.keycap[data-waiting],
+.sheet-btn:is(:active, [data-open], [data-pressed]):not([data-matches]),
+.soundfont[data-open] {
+  --icon: HighlightText;
+  forced-color-adjust: none;
+  background: Highlight;
+  color: HighlightText;
+}
+/* Which option the arrow keys are on. */
+:is([data-slot="select-item"], .soundfont-item)[data-highlighted] { outline: 2px solid HighlightText; outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  :is(
+    .btn-primary, .btn-quiet, .start-play, .start-window, .start-credits, .keycap, .soundfont, .notice button, .sheet-btn,
+    .sheet-rows [data-slot="button"], .bar-controls button, .bar-scene [data-slot="select-trigger"],
+    [data-slot="number-input-decrement"], [data-slot="number-input-increment"]
+  ):hover:not(:disabled, [data-disabled]) {
+    --icon: HighlightText;
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    text-shadow: none;
+  }
+}
+
+/* Start screen: a solid column, with the Scene on either side */
+
+.start {
+  width: min(100%, 44rem);
+  margin-inline: auto;
+  border-inline: 1px solid CanvasText;
+  background: Canvas;
+}
+.start-logo { filter: none; }
+.start-play {
+  border-width: 2px;
+  border-radius: 0.5rem;
+  &::before, &::after { content: none; }
+}
+.start-actions { gap: 0.75rem; }
+.start-progress [data-slot="progress-track"] { height: 0.75rem; border: 1px solid CanvasText; background: Canvas; }
+.start-progress [data-slot="progress-indicator"] { background: CanvasText; }
+
+/* Top bar */
+
+.bar-shade { --shade: 1; height: 100%; border-bottom: 1px solid CanvasText; background: Canvas; }
+.brand, .bar .icon { filter: none; }
+.brand::after { background: CanvasText; opacity: 1; }
+.bar-controls button::after { background: none; }
+
+/* Settings and display options */
+
+[data-slot="segmented-control-indicator"] { border: 2px solid HighlightText; background: Highlight; }
+[data-slot="segmented-control-item"][data-checked] { forced-color-adjust: none; color: HighlightText; }
+[data-slot="switch"] {
+  border-color: ButtonText;
+  background: Canvas;
+  &[data-checked] { background: Highlight; }
+}
+[data-slot="switch-thumb"] {
+  background: ButtonText;
+  &[data-checked] { background: HighlightText; }
+}
+:is(.reading-options, .setting) :is([data-slot="number-input-group"], [data-slot="segmented-control"]) { border: 1px solid ButtonText; }
+
+/* Sheets */
+
+.sheet-where {
+  height: 0.5rem;
+  border: 1px solid CanvasText;
+  background: Canvas;
+  span { background: CanvasText; }
+}
+
+/* Its underline is a gradient, which the browser would drop. */
+.stray { forced-color-adjust: none; color: CanvasText; }
+
+/* Inside the panel's rounded corner. */
+button[data-resize-handle="se"]::after { right: 0.875rem; bottom: 0.875rem; border-width: 0 2px 2px 0; }
+
+/* Overlay piano */
+
+/* Isolated, as the blur kept its parts below the Sheet panel. */
+.piano { isolation: isolate; border-top: 1px solid CanvasText; background: Canvas; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* The gaps between the naturals are the lines. */
+.keys-frame { background: CanvasText; }
+.key { forced-color-adjust: none; }
+.key::before { box-shadow: none; }
+.natural {
+  background: Canvas;
+  color: CanvasText;
+  &::before { border-bottom: 1px solid CanvasText; background: Canvas; }
+  &::after { content: none; }
+}
+.sharp {
+  background: CanvasText;
+  color: Canvas;
+  &::before { background: none; }
+  &::after, &[data-pressed]::after { content: none; }
+}
+.key[data-pressed] {
+  color: HighlightText;
+  &::before { border: 2px solid HighlightText; border-top: 0; background: Highlight; }
+}
+.sharp[data-pressed]::before { border-color: Canvas; }
+
+.wheel::after { background: CanvasText; opacity: 1; }
+.wheel[data-normal]::after { height: 3px; margin-top: -1px; }
+.wheel [data-slot="slider-control"] { background: Canvas; }
+.wheel [data-slot="slider-control"]::after { border: 1px solid CanvasText; }
+.ribs i { height: 1px; background: CanvasText; }
+.wheel [data-slot="slider-thumb"] {
+  border-block: 1px solid CanvasText;
+  background: Canvas;
+  &::before { content: none; }
+}
+.wheel[data-held] [data-slot="slider-thumb"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+
+.pad { forced-color-adjust: none; background: ButtonFace; color: ButtonText; }
+.pad::after { border: 1px solid; box-shadow: none; }
+.pad .face {
+  border-bottom: 1px solid;
+  background: ButtonFace;
+  box-shadow: none;
+  &::before, &::after { content: none; }
+  i { background: currentColor; }
+}
+.pad[data-pressed] .face {
+  border: 2px solid HighlightText;
+  background: Highlight;
+  color: HighlightText;
+  i { background: currentColor; box-shadow: none; }
+}
+
+/* Read by the canvas: the object's own colour, and the edge that sets it off from the Scene. */
+.transpose canvas { color: CanvasText; outline-color: Canvas; }
+/* Over the focus ring. */
+.transpose .name { z-index: 1; }
+.transpose .home { height: 3px; background: CanvasText; }
+.transpose[data-shifted] .home { opacity: 1; }
+
+.edge-menu { --menu-fill: 1; }
+.edge-menu .soundfont::before { inset: auto 0 0; height: 0.25rem; background: ButtonText; }
+
+.miniature svg { background: CanvasText; }
+.mini-natural { fill: Canvas; }
+.mini-sharp { fill: CanvasText; }
+.miniature rect[data-pressed] { fill: Highlight; }
+.miniature [data-slot="slider-thumb"] { border: 3px solid Highlight; outline: 1px solid HighlightText; }
+
+/* A new Volume, Transpose or Sustain while the piano is hidden, on a solid strip */
+
+.floor { --floor: 1; }
+body:not(:has(.piano)) .floor { height: 5rem; border-top: 1px solid CanvasText; background: Canvas; }
+.ghost-line { background: CanvasText; }
+.ghost-level::before { inset: -2px auto auto 0; width: calc(var(--part) * 100%); height: 5px; background: CanvasText; }
+.ghost-level::after { height: 0.625rem; background: CanvasText; opacity: 1; }
+.ghost-sustain::before { inset-block-start: -2px; height: 5px; background: CanvasText; }

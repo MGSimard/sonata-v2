@@ -35,7 +35,7 @@ Piano music written as the QWERTY keyboard characters to press, with a title and
 _Avoid_: Score, song, music sheet, tab
 
 **Preset**:
-A **Sheet** that comes with Sonata, chosen by the owner. Players can read, export and copy it, but not change it.
+A **Sheet** that comes with Sonata, chosen by the owner. Players can read and export it, but not change it.
 _Avoid_: Default sheet, built-in, example
 
 ### Visuals

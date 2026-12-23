@@ -1,10 +1,11 @@
-@layer ui-sdk, base, components;
+@layer ui-sdk, base, components, high-contrast;
 
 @import "./reset.css";
 @import "./fonts.css";
 @import "@ui-sdk/core/layer.css";
 @import "@ui-sdk/core/web.css";
 @import "./ui/piano/piano.css" layer(components);
+@import "./high-contrast.css" layer(high-contrast) (forced-colors: active);
 
 :root {
   color-scheme: dark;
@@ -94,6 +95,10 @@
     inset: 0;
     display: flex;
     flex-direction: column;
+  }
+
+  .app,
+  .sheet-popout {
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
@@ -539,7 +544,7 @@
     inset: 0 0 auto;
     z-index: -1;
     height: 200%;
-    opacity: 0.6;
+    opacity: var(--shade, 0.6);
     background: linear-gradient(
       #17142d,
       rgb(23 20 45 / 0.92) 25%,
@@ -1282,28 +1287,6 @@
     gap: 0.25rem;
   }
 
-  /* Both icons stay mounted, so the swap runs as smoothly either way. */
-  .sheet-copy {
-    display: grid;
-    place-items: center;
-
-    .icon {
-      grid-area: 1 / 1;
-      transition: opacity 130ms var(--ease-out-cubic), scale 160ms var(--ease-out-quart);
-    }
-
-    .icon-copied,
-    &[data-copied] .icon-copy {
-      opacity: 0;
-      scale: 0.85;
-    }
-
-    &[data-copied] .icon-copied {
-      opacity: 1;
-      scale: 1;
-    }
-  }
-
   .visually-hidden {
     position: absolute;
     width: 1px;
@@ -1384,8 +1367,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .sheet-btn,
-    .sheet-copy .icon {
+    .sheet-btn {
       transition: none;
     }
   }
@@ -1441,6 +1423,12 @@
 
     [data-slot="scroll-area-content"] {
       padding: 0;
+    }
+
+    /* It cuts off a ring around what scrolls inside it. */
+    &:has(> :focus-visible) {
+      outline: var(--focus-outline);
+      outline-offset: 0.25rem;
     }
   }
 
@@ -1565,7 +1553,6 @@
     font-variant-numeric: slashed-zero;
     text-wrap: wrap;
     scrollbar-color: rgb(241 213 212 / 0.3) transparent;
-    outline-offset: 0.25rem;
 
     &[data-columns] {
       columns: var(--columns);
@@ -1585,31 +1572,10 @@
     break-inside: avoid;
   }
 
-  /* Moves to the next line whole. The underlines would otherwise let a line break inside a chord. */
-  .stray-word {
-    display: inline-block;
-    max-width: 100%;
-    text-indent: 0;
-  }
-
-  /* Shorter than its letter, so neighbours stay separate, and placed from the baseline. */
-  .stray::after {
-    content: "";
-    position: relative;
-    top: 0.26em;
-    display: inline-block;
-    width: 0.76ch;
-    height: 1px;
-    margin-inline: -0.88ch 0.12ch;
-    background: currentColor;
-  }
-
-  .stray-prefix {
-    font-size: 0;
-  }
-
-  .stray.tail::after {
-    top: 0.4em;
+  /* Shorter than its letter, so neighbours stay separate, and below every tail. */
+  .stray {
+    background: linear-gradient(currentColor, currentColor) center bottom / 76% 1px no-repeat;
+    padding-bottom: 2px;
   }
 
   .sheet-details {

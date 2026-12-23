@@ -88,12 +88,10 @@ export interface NotePart {
   stray: boolean
 }
 
-/** Splits a line into words and the spaces between them. In each, "_h" becomes h as a Stray note. */
-export function readLine(line: string): NotePart[][] {
-  return line.split(/(\s+)/).filter(Boolean).map((word) =>
-    word.split(/(_[a-z0-9])/).filter(Boolean).map((text) =>
-      /^_[a-z0-9]$/.test(text) ? { text: text[1]!, stray: true } : { text, stray: false },
-    ),
+/** Splits a line where Stray notes start and end. "_h" becomes h as a Stray note. */
+export function readLine(line: string): NotePart[] {
+  return line.split(/(_[a-z0-9])/).filter(Boolean).map((text) =>
+    /^_[a-z0-9]$/.test(text) ? { text: text[1]!, stray: true } : { text, stray: false },
   )
 }
 

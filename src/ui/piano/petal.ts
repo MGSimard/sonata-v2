@@ -12,6 +12,8 @@ export interface Moment {
   up: number
   lift: number
   seconds: number
+  /** In high contrast mode, the only two colours to use: the shape in one, with an edge in the other. */
+  plain: { shape: string; edge: string } | null
 }
 export interface SceneObject {
   /** Where the number goes, in rem above the edge. */
@@ -49,7 +51,7 @@ export function petal(): SceneObject {
   return {
     top: 1.375,
     stir: (side, hard) => void (turn.speed -= (Math.sign(side) || 1) * 2.3 * hard),
-    draw({ pen, unit, speed, up, lift, seconds }) {
+    draw({ pen, unit, speed, up, lift, seconds, plain }) {
       const aloft = Math.max(0, Math.min(1, lift))
       // Falling petals swing from side to side, and tilt into each swing.
       rocking += seconds * 6.5
@@ -62,6 +64,21 @@ export function petal(): SceneObject {
       const open = Math.min(1, Math.abs(turn.at) / 0.7 + aloft * 0.5)
       const flat = 0.58 + 0.42 * open
       const x = rock * unit * 0.3
+
+      if (plain) {
+        pen.save()
+        pen.translate(x, -unit * 0.22 - up)
+        pen.rotate(REST + turn.at)
+        pen.scale(size * flat, size)
+        pen.lineJoin = "round"
+        pen.lineWidth = 6
+        pen.strokeStyle = plain.edge
+        pen.fillStyle = plain.shape
+        for (const half of HALVES) pen.stroke(half)
+        for (const half of HALVES) pen.fill(half)
+        pen.restore()
+        return busy || aloft > 0
+      }
 
       // In the shine of the keys below.
       pen.save()

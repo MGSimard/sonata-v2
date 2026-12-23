@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "WebFetch(domain:virtualpianosheets.com)",
+      "WebFetch(domain:*.virtualpianosheets.com)",
+      "Bash(*virtualpianosheets.com*)",
+      "PowerShell(*virtualpianosheets.com*)",
+      "Monitor(*virtualpianosheets.com*)",
+      "mcp__claude-in-chrome__navigate(url:*virtualpianosheets.com*)",
+      "mcp__t3-code__preview_open(url:*virtualpianosheets.com*)",
+      "mcp__t3-code__preview_navigate(url:*virtualpianosheets.com*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__t3-code__preview_navigate",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "! grep -qi 'virtualpianosheets\\.com' || { echo 'Blocked site: see AGENTS.md' >&2; exit 2; }"
+          }
+        ]
+      }
+    ]
+  }
+}

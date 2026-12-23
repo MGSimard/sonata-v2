@@ -54,6 +54,8 @@ Confirm a licence at its source before anything ships, because listings drift. S
 | Layout, glass, controls, overlay piano, sheet reader | `docs/interface.md` |
 | Colours, type, sizing, icons, start screen | `DESIGN.md` |
 | How hands-busy readers avoid scrolling | `docs/research/sheet-reader-layout.md` |
+| How Sheets are written | `collection/_template.md`. Reasons and progress: `docs/sheets/README.md` |
+| Piano scores found for the Presets: metre, measures, links | `docs/sheets/scores.md` |
 | ui-sdk components | `node_modules/@ui-sdk/solid/docs/` |
 | Icon files; logo construction | `docs/icons/`; `docs/logo.md` |
 

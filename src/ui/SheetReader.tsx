@@ -7,12 +7,11 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/s
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/solid/segmented-control"
 import { ScrollArea, ScrollAreaContent, ScrollAreaViewport } from "@ui-sdk/solid/scroll-area"
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js"
-import copiedIcon from "../../docs/icons/copied.svg?raw"
-import copyIcon from "../../docs/icons/copy.svg?raw"
 import exportIcon from "../../docs/icons/export.svg?raw"
 import popOutIcon from "../../docs/icons/pop-out.svg?raw"
 import sheetDisplayIcon from "../../docs/icons/sheet-display.svg?raw"
 import youtubeIcon from "../../docs/icons/youtube.svg?raw"
+import { inLayout } from "../input/layouts"
 import { MAX_SHEET_TEXT, MIN_SHEET_TEXT, type Settings } from "../settings"
 import type { StoredSheet } from "../sheets/sheet"
 import { readLine } from "../sheets/sheet"
@@ -46,6 +45,8 @@ export function SheetReader(props: Props) {
   const [columns, setColumns] = createSignal(1)
   const [where, setWhere] = createSignal({ first: 0, total: 1 })
   const lines = createMemo(() => props.sheet.notes.split("\n"))
+  const names = createMemo(() => props.sonata.keyNames())
+  const partsOf = (line: string) => readLine(line).map(({ text, stray }) => ({ text: inLayout(text, names()), stray }))
   const matches = () => settings().transpose === props.sheet.transpose
   // A typical long line rather than the longest, so one stray line wraps instead of narrowing every column.
   const typicalLine = createMemo(() => {
@@ -126,7 +127,7 @@ export function SheetReader(props: Props) {
   }
 
   createEffect(
-    () => [sheetId(), text(), single(), typicalLine()] as const,
+    () => [sheetId(), text(), single(), typicalLine(), names()] as const,
     ([id, , isSingle, typical], before) => {
       if (id !== before?.[0]) place = START
       fit(isSingle, typical)
@@ -205,26 +206,15 @@ export function SheetReader(props: Props) {
             <For each={lines()} keyed={false}>
               {(line) => (
                 <div class="sheet-line">
-                  <For each={readLine(line())}>
-                    {(word) =>
-                      word.some(({ stray }) => stray) ? (
-                        <span class="stray-word">
-                          <For each={word}>
-                            {({ text, stray }) =>
-                              stray ? (
-                                <span class={/[gjpqy]/.test(text) ? "stray tail" : "stray"}>
-                                  {/* Invisible, but copied with the note. */}
-                                  <span class="stray-prefix">_</span>
-                                  {text}
-                                </span>
-                              ) : (
-                                text
-                              )
-                            }
-                          </For>
+                  <For each={partsOf(line())}>
+                    {({ text, stray }) =>
+                      stray ? (
+                        <span class="stray">
+                          <span class="visually-hidden">stray&nbsp;</span>
+                          {text}
                         </span>
                       ) : (
-                        word[0]!.text
+                        text
                       )
                     }
                   </For>
@@ -251,20 +241,8 @@ export function SheetReader(props: Props) {
 
 /** What can be done with the Sheet, as icons named by their tips. */
 function SheetActions(props: Props) {
-  const copied = () => props.sheets.copied()
-  const copy = () => void props.sheets.copy(props.sheet)
-
   return (
     <>
-      <Tip label={copied() ? "Copied" : "Copy notes"}>
-        {(trigger) => (
-          <Button {...trigger} class="sheet-btn sheet-icon sheet-copy" data-copied={copied() ? "" : undefined} onClick={copy}>
-            <span class="icon icon-copy" aria-hidden="true" innerHTML={copyIcon} />
-            <span class="icon icon-copied" aria-hidden="true" innerHTML={copiedIcon} />
-          </Button>
-        )}
-      </Tip>
-      <span class="visually-hidden" role="status">{copied() ? "Notes copied" : ""}</span>
       <Tip label="Export">
         {(trigger) => (
           <Button {...trigger} class="sheet-btn sheet-icon" onClick={() => props.sheets.export(props.sheet)}>

@@ -103,5 +103,21 @@ Settled:
 - Transpose shows the Sheet's value, and pressing it sets the piano to it. There is no separate Apply button.
 - Close is an icon button with an X.
 - The size of the notes is set under Display options in the reader.
+- Notes show in the player's own keyboard layout, following Layout in Settings. Sharps on the number keys are `! @ $ % ^ * (` for everyone, because players know them that way: `docs/research/keyboard-symbols.md`.
+- Export saves the Sheet as it was written, in QWERTY. Notes can't be copied.
+
+Tried for sharps and not chosen: an arrow with the key, such as ⇧6, and guessing the symbol each keyboard types.
 
 Tried for the reader's columns and not chosen: a Pages count from 1 to 4 on the reader, shrinking the notes to fit, a dimmed next column always in view, following the notes played, one column that glides as the player plays, rows of columns stacked downward, and balanced columns that scroll down together.
+
+## High contrast mode
+
+Some players replace every site's colours with their own, through what Windows 11 calls contrast themes. The styles are in `src/high-contrast.css`.
+
+- Only the player's colours are used, and every panel is solid.
+- Naturals take the background colour and sharps the text colour, so in dark themes the sharps are white. Pressed keys then stand out most: 14.4:1 in Windows 10's Black theme, against 1.5:1 with white naturals.
+- The highlight colour never marks anything alone, because in some themes it is close to the background and in others to the text. A ring goes with it.
+- The start screen is a solid column with the Scene on both sides. Straight on the Scene, the logo is too faint in light themes.
+- The petal and the snowflake are plain shapes with an edge.
+
+To see it, open Chrome's DevTools, go to Rendering and set "Emulate CSS media feature forced-colors" to active.
