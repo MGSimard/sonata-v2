@@ -6,7 +6,7 @@ struct Thread { at: vec2f, run: vec2f, along: f32, bend: f32, lift: f32, hem: f3
 @group(1) @binding(1) var<storage, read> threads: array<Thread>;
 @group(1) @binding(1) var<storage, read_write> spun: array<Thread>;
 const ROWS = 23u;
-const COLUMNS = 3200u;
+const COLUMNS = 1000u;
 /** Kilometres right of the valley's line, brightness, how far it wanders, when it appears. */
 const BANDS = array(vec4f(-18., 1., 1., 0.), vec4f(-118., .72, .8, .25), vec4f(88., .62, .9, .4), vec4f(205., .42, .8, .55), vec4f(-245., .36, .7, .6));
 const SEEDS = array(1.7, 5.1, 9.4, 13.8, 21.3);

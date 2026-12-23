@@ -22,7 +22,7 @@ const LINGERS = 4
 /** Gold around the lantern and the moon, fading to a cold blue veil. */
 const TINTS: Tints = [[.100, .090, .078], [.130, .100, .068], [.115, .078, .045], [.075, .052, .032], [.040, .036, .040], [.024, .030, .046], [.016, .024, .042]]
 /** Quads along and up each of the aurora's bands. */
-const WEAVE = [3200, 22] as const
+const WEAVE = [1000, 22] as const
 /** The ice never needs a sharper picture of the clearing than these sizes hold. */
 const MIRROR_LEVELS = 5
 
@@ -126,13 +126,14 @@ export class Winter implements SceneView {
       on.setBindGroup(1, waving)
       on.setPipeline(pipes.curtain)
       on.setIndexBuffer(quads, "uint32")
-      on.drawIndexed(weave.length, 5)
+      on.drawIndexed(((globalThis as { lab?: string }).lab ?? "").includes("noquads") ? 3 : weave.length, 5)
       on.end()
-      shrinkCurtains(film.encoder)
+      if (!((globalThis as { lab?: string }).lab ?? "").includes("noshrink")) shrinkCurtains(film.encoder)
     }
     this.#drawSky = (time, sky, pulses) => {
-      if (sky.open > 0) drawAurora(time, sky, pulses)
-      drawEnvironment()
+      const lab = (globalThis as { lab?: string }).lab ?? ""
+      if (sky.open > 0 && !lab.includes("noaurora")) drawAurora(time, sky, pulses)
+      if (!lab.includes("noenv")) drawEnvironment()
     }
 
     // The piano and the Pianist mirror the clearing as it stands without them, under a sky with neither moon nor aurora, because those come and go.
