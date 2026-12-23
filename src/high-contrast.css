@@ -23,7 +23,7 @@
 /* Text that is faded in the normal look */
 
 .sheet-credit, .sheet-label, .sheet-btn, .sheet-rows small, .soundfont, .soundfont-item small,
-.settings [data-slot="dialog-description"], .settings-group h3, .credits h3, .credits .credit-note, .setting .unit, .bindings-foot [role="status"] {
+.settings-group h3, .credits p, .start-shortcuts, .setting .unit, .bindings-foot [role="status"] {
   opacity: 1;
 }
 
@@ -53,7 +53,7 @@
 
 /* Buttons */
 
-.btn-primary, .btn-quiet, .start-play, .start-window, .start-credits, .keycap, .soundfont, .notice button, .sheet-transpose:not([data-matches]) {
+.start-primary, .start-secondary, .keycap, .soundfont, .sheet-transpose:not([data-matches]) {
   border: 1px solid ButtonText;
   background: ButtonFace;
 }
@@ -75,7 +75,7 @@ kbd, .glass-ui kbd { border: 1px solid; }
 :is([data-slot="select-item"], .soundfont-item)[data-highlighted] { outline: 2px solid HighlightText; outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) {
   :is(
-    .btn-primary, .btn-quiet, .start-play, .start-window, .start-credits, .keycap, .soundfont, .notice button, .sheet-btn,
+    .start-primary, .start-secondary, .keycap, .soundfont, .sheet-btn,
     .sheet-rows [data-slot="button"], .bar-controls button, .bar-scene [data-slot="select-trigger"],
     [data-slot="number-input-decrement"], [data-slot="number-input-increment"]
   ):hover:not(:disabled, [data-disabled]) {
@@ -96,14 +96,23 @@ kbd, .glass-ui kbd { border: 1px solid; }
   background: Canvas;
 }
 .start-logo { filter: none; }
-.start-play {
+.start-primary {
   border-width: 2px;
   border-radius: 0.5rem;
   &::before, &::after { content: none; }
 }
 .start-actions { gap: 0.75rem; }
-.start-progress [data-slot="progress-track"] { height: 0.75rem; border: 1px solid CanvasText; background: Canvas; }
-.start-progress [data-slot="progress-indicator"] { background: CanvasText; }
+
+/* Loading */
+
+.loading [data-slot="progress-track"] { height: 0.75rem; border: 1px solid CanvasText; background: Canvas; }
+.loading [data-slot="progress-indicator"] { background: CanvasText; }
+/* Standing still, a full bar would look finished. */
+@media (prefers-reduced-motion: reduce) {
+  .loading [data-slot="progress-indicator"][data-indeterminate] { width: 40%; margin-inline: auto; }
+}
+/* On the bottom strip the line has the whole width. */
+.low-line.loading [data-slot="progress-track"] { height: 5px; border: 0; }
 
 /* Top bar */
 

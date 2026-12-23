@@ -1,13 +1,14 @@
 import { Button } from "@ui-sdk/solid/button"
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@ui-sdk/solid/dialog"
-import { Progress, ProgressIndicator, ProgressLabel, ProgressTrack } from "@ui-sdk/solid/progress"
 import { Show } from "solid-js"
+import close from "../../docs/icons/close.svg?raw"
 import mark from "../../docs/logo.svg?raw"
 import wordmark from "../../docs/logo-wordmark.svg?raw"
-import { SOUNDFONTS } from "../audio/soundfonts"
 import { nameOfKey } from "../input/layouts"
 import type { Sonata } from "../sonata"
 import { Credits } from "./Credits"
+import { Loading } from "./Loading"
+import { Tip } from "./Tip"
 
 const hasKeyboard = matchMedia("(any-pointer: fine)").matches
 
@@ -29,27 +30,22 @@ export function StartScreen(props: { sonata: Sonata }) {
           when={sonata.stage() !== "failed"}
           fallback={
             <div class="start-failed">
-              <p role="alert">The piano sound could not be loaded. Check your connection and try again.</p>
-              <Button class="btn-primary" onClick={() => void sonata.load()}>Try again</Button>
-              <Show when={sonata.settings().soundfont !== "grand"}>
-                <Button class="btn-quiet" onClick={() => void sonata.chooseSoundfont("grand")}>
-                  Use {SOUNDFONTS.grand.name} instead
-                </Button>
-              </Show>
+              <p class="start-message" role="alert">The piano didn't load.</p>
+              <Button class="again" onClick={() => void sonata.load()}>Try again</Button>
             </div>
           }
         >
           <Show when={ready()} fallback={
-            <Progress class="start-progress" value={Math.round(sonata.progress() * 100)}>
-              <ProgressLabel>{sonata.stage() === "ready" ? "Loading the scene" : "Loading the piano"}</ProgressLabel>
-              <ProgressTrack><ProgressIndicator /></ProgressTrack>
-            </Progress>
+            <Loading
+              label={sonata.stage() === "ready" ? "Loading the scene" : "Loading the piano"}
+              value={sonata.stage() === "ready" ? null : sonata.progress()}
+            />
           }>
-            <Button class="start-play" onClick={() => void sonata.play({ fullscreen: sonata.canFullscreen })}>
+            <Button class="start-primary" onClick={() => void sonata.play({ fullscreen: sonata.canFullscreen })}>
               Play
             </Button>
             <Show when={sonata.canFullscreen}>
-              <Button class="start-window" onClick={() => void sonata.play({ fullscreen: false })}>
+              <Button class="start-secondary" onClick={() => void sonata.play({ fullscreen: false })}>
                 Play in window
               </Button>
             </Show>
@@ -57,33 +53,38 @@ export function StartScreen(props: { sonata: Sonata }) {
         </Show>
       </div>
 
-      <section class="start-help" aria-label="How to play">
-        <Show when={hasKeyboard} fallback={
-          <p>Tap the piano keys to play. Tap the sustain pedal to let the notes ring.</p>
-        }>
-          <p>Play with the number and letter keys.</p>
-          <div class="start-keys">
-            <span><kbd>Shift</kbd> Sharps</span>
-            <span><kbd>{keyName("sustain")}</kbd> {"Sustain"}</span>
-            <span><kbd>Ctrl</kbd> Stray notes</span>
-          </div>
-          <p class="start-shortcuts">
-            In a window, hold <kbd>{keyName("stray")}</kbd> instead of Ctrl to avoid browser shortcuts.
-          </p>
-        </Show>
-      </section>
-
-      <Dialog>
-        <DialogTrigger class="start-credits">Credits</DialogTrigger>
-        <DialogBackdrop class="settings-backdrop" />
-        <DialogContent class="settings glass glass-ui credits-dialog">
-          <header class="settings-head">
-            <DialogTitle>Credits</DialogTitle>
-            <DialogClose class="sheet-btn">Close</DialogClose>
-          </header>
-          <div class="settings-scroll"><Credits /></div>
-        </DialogContent>
-      </Dialog>
+      <Show when={ready()}>
+        <footer class="start-foot">
+          <Show when={hasKeyboard}>
+            <p class="start-hint">Play with your keyboard.</p>
+            <div class="start-keys">
+              <span><kbd>Shift</kbd> Sharps</span>
+              <span><kbd>{keyName("sustain")}</kbd> Sustain</span>
+              <span><kbd>Ctrl</kbd> Stray notes</span>
+            </div>
+            <p class="start-shortcuts">
+              In a window, hold <kbd>{keyName("stray")}</kbd> instead of Ctrl to avoid browser shortcuts.
+            </p>
+          </Show>
+          <Dialog>
+            <DialogTrigger class="start-secondary">Credits</DialogTrigger>
+            <DialogBackdrop class="settings-backdrop" />
+            <DialogContent class="settings glass glass-ui credits-dialog">
+              <header class="settings-head">
+                <DialogTitle>Credits</DialogTitle>
+                <Tip label="Close">
+                  {(trigger) => (
+                    <DialogClose {...trigger} class="sheet-btn sheet-icon">
+                      <span class="icon" aria-hidden="true" innerHTML={close} />
+                    </DialogClose>
+                  )}
+                </Tip>
+              </header>
+              <div class="settings-scroll"><Credits /></div>
+            </DialogContent>
+          </Dialog>
+        </footer>
+      </Show>
     </main>
   )
 }

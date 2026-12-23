@@ -3,6 +3,7 @@ import { createSheets } from "../sheets/sheets"
 import type { Sonata } from "../sonata"
 import { Brief } from "./piano/Brief"
 import { OverlayPiano } from "./piano/OverlayPiano"
+import { Loading } from "./Loading"
 import { Readout } from "./Readout"
 import { SettingsDialog } from "./SettingsDialog"
 import { SheetPanel } from "./SheetPanel"
@@ -74,13 +75,13 @@ export function App(props: { sonata: Sonata }) {
         <TopBar sonata={props.sonata} sheets={sheets} onSettings={() => openSettings(true)} />
         {/* The piano shows how a Soundfont change is going on its own glass. */}
         <Show when={!pianoShown()}>
-          <SoundfontStatus sonata={props.sonata} class="notice" />
+          <SoundfontStatus sonata={props.sonata} />
         </Show>
         <Show when={props.sonata.sceneLoading()}>
-          <p class="notice">Loading scene…</p>
+          <Loading class="notice" label="Loading the scene" value={null} />
         </Show>
         <Show when={props.sonata.sceneFailed()}>
-          <p class="notice">This browser can't show the 3D view. The piano below still plays.</p>
+          <p class="notice">The 3D view isn't available.</p>
         </Show>
         <Show when={sheets.panelOpen()}>
           <SheetPanel sonata={props.sonata} sheets={sheets} />

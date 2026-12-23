@@ -151,10 +151,15 @@ Use the files in `docs/icons/` as they are. Before drawing or changing one, load
 | Gaps | 1 unit between parts of one object; the two switches in Settings are 2 apart |
 | Colour | One, taken from the text colour around it |
 
+## Words
+
+- Leave out what the player can see or work out. Never explain how to play a piano.
+- An error says what didn't work, in one short sentence. Never guess at the cause or give advice.
+
 ## Start screen
 
-Keep the Scene visible behind the centred mark, wordmark and Play action. The title enters over 720ms, Play over 480ms after 90ms, and the guide over 480ms after 160ms. Respect reduced motion.
+Keep the Scene visible behind the centred mark, wordmark and Play action. The title enters over 720ms, Play over 480ms after 90ms, and the foot over 480ms after 160ms. Respect reduced motion.
 
-Use a shortcut strip with a separate browser shortcut warning. Show the player's actual alternate key for the lowest and highest notes. Touch players get a short explanation of the keys and sustain pedal. Credits opens on request. Settings stays in the playing view, where players can see the effects of changes.
+Loading and error screens show only the logo and the message. The shortcut strip, its browser shortcut warning and Credits come with Play. Show the player's actual keys. Touch players get no strip. What's in the middle sits at the exact middle of the screen, so nothing moves when Play appears. Only Play looks like Play: "Try again" is an underlined link, as on the piano.
 
 The glass card, dedication prompt, hidden help, prose guide and side guide were set aside in favour of visible, scannable controls.

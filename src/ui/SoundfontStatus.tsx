@@ -2,27 +2,23 @@ import { Button } from "@ui-sdk/solid/button"
 import { Show } from "solid-js"
 import { SOUNDFONTS } from "../audio/soundfonts"
 import type { Sonata } from "../sonata"
+import { Loading } from "./Loading"
 
-/** How a Soundfont change is going. Shows nothing once it has worked. */
-export function SoundfontStatus(props: { sonata: Sonata; class?: string }) {
+/** How a Soundfont change is going while the piano is hidden. Shows nothing once it has worked. */
+export function SoundfontStatus(props: { sonata: Sonata }) {
   return (
     <>
       <Show when={props.sonata.switchingTo()}>
-        {(id) => (
-          <p class={props.class} data-soundfont="loading">
-            Loading {SOUNDFONTS[id()].name}… {Math.round(props.sonata.progress() * 100)}%
-          </p>
-        )}
+        {(id) => <Loading class="low-line" label={`Loading ${SOUNDFONTS[id()].name}`} value={props.sonata.progress()} />}
       </Show>
       <Show when={props.sonata.switchFailed()}>
         {(id) => (
-          <div class={props.class} data-soundfont="failed" role="alert">
-            <p>
-              {SOUNDFONTS[id()].name} could not be loaded, so you are still playing{" "}
-              {SOUNDFONTS[props.sonata.settings().soundfont].name}.
-            </p>
-            <Button onClick={() => void props.sonata.chooseSoundfont(id())}>Try again</Button>
-            <Button onClick={() => props.sonata.dismissSwitchFailure()}>Dismiss</Button>
+          <div class="low-line" role="alert">
+            <p>{SOUNDFONTS[id()].name} didn't load.</p>
+            <div>
+              <Button class="again" onClick={() => void props.sonata.chooseSoundfont(id())}>Try again</Button>
+              <Button class="again" onClick={() => props.sonata.dismissSwitchFailure()}>Dismiss</Button>
+            </div>
           </div>
         )}
       </Show>

@@ -10,6 +10,8 @@
   --blossom: #d8658a;
   --blush: #f1d5d4;
   --halo: rgb(23 20 45 / 0.2);
+  /* For text straight on the Scene. */
+  --scene-shadow: 0 0 0.25rem rgb(23 20 45 / 0.8), 0 0 0.75rem rgb(23 20 45 / 0.8);
 
   /* Glass */
   --tint: 35%;
@@ -481,7 +483,7 @@ body:has(.piano) .floor::before { content: ""; position: absolute; inset: auto 0
   width: 0;
   pointer-events: none;
   opacity: 0;
-  text-shadow: 0 0 0.25rem rgb(23 20 45 / 0.8), 0 0 0.75rem rgb(23 20 45 / 0.8);
+  text-shadow: var(--scene-shadow);
   transition: opacity 250ms var(--ease-out-quad);
 }
 .transpose .value { position: absolute; bottom: 0; left: 0; translate: -50% 0; }
@@ -531,7 +533,7 @@ body:has(.piano) .floor::before { content: ""; position: absolute; inset: auto 0
 .soundfont-item small { font-size: 0.75rem; opacity: 0.72; }
 .dot { position: absolute; top: 1rem; left: 0.625rem; width: 0.25rem; height: 0.25rem; border-radius: 50%; background: var(--blush); }
 
-.edge-menu { position: absolute; z-index: 2; right: 0; bottom: 100%; display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; pointer-events: none; text-shadow: 0 0 0.25rem rgb(23 20 45 / 0.8), 0 0 0.75rem rgb(23 20 45 / 0.8); }
+.edge-menu { position: absolute; z-index: 2; right: 0; bottom: 100%; display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; pointer-events: none; text-shadow: var(--scene-shadow); }
 .edge-menu .soundfont { position: relative; isolation: isolate; overflow: hidden; height: 2rem; margin: 0 0 0.25rem; opacity: 1; }
 .edge-menu p { padding-bottom: 0.25rem; }
 /* The background fills while a Soundfont loads, then fades away. */
@@ -542,7 +544,7 @@ body:has(.piano) .floor::before { content: ""; position: absolute; inset: auto 0
 
 /* A new Volume, Transpose or Sustain while the piano is hidden. */
 
-body:has(.ghost[data-shown]) .floor { opacity: var(--floor); transition: none; }
+body:has(.ghost[data-shown], .low-line) .floor { opacity: var(--floor); transition: none; }
 .ghost {
   --keys-height: clamp(6.5rem, 20vh, var(--key-height));
   --lip: calc(2.75rem * tan(var(--angle)));
@@ -552,7 +554,7 @@ body:has(.ghost[data-shown]) .floor { opacity: var(--floor); transition: none; }
   height: 0;
   font: 300 0.875rem/1.5 var(--font-sans);
   letter-spacing: 0.009em;
-  text-shadow: 0 0 0.25rem rgb(23 20 45 / 0.8), 0 0 0.75rem rgb(23 20 45 / 0.8);
+  text-shadow: var(--scene-shadow);
   color: var(--blush);
   pointer-events: none;
 }
@@ -581,6 +583,32 @@ body:has(.ghost[data-shown]) .floor { opacity: var(--floor); transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .ghost-sustain::before, .ghost-line, .ghost-place { transition: none; }
 }
+
+/* A Soundfont loading, or one that failed, on the same line. */
+.low-line {
+  position: fixed;
+  inset: auto 0 calc(var(--rest) - 1px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem 1.25rem;
+  padding: 0 var(--edge) 0.75rem;
+  color: var(--blush);
+  font: 300 0.875rem/1.5 var(--font-sans);
+  letter-spacing: 0.009em;
+  text-align: center;
+  text-shadow: var(--scene-shadow);
+  transition: opacity 250ms var(--ease-out-cubic);
+}
+.low-line.loading { display: block; width: auto; }
+.low-line:not(.loading)::after { content: ""; }
+.low-line:not(.loading)::after, .low-line.loading [data-slot="progress-track"] { position: absolute; inset: auto 0 0; height: 1px; background: linear-gradient(90deg, transparent, rgb(241 213 212 / 0.28) 20% 80%, transparent); }
+.low-line .again { margin: 0; }
+.low-line .again + .again { margin-left: 1.25rem; }
+.low-line.loading [data-slot="progress-indicator"] { background: linear-gradient(90deg, transparent, var(--blush) min(12rem, 60%)); }
+/* A new Volume or Transpose takes the line for as long as it shows. */
+body:has(.ghost[data-shown]) .low-line { opacity: 0; transition: none; }
 
 /* Narrow screens: a miniature of the whole piano. */
 

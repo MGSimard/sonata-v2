@@ -41,7 +41,7 @@ export function SheetList(props: { sheets: Sheets }) {
               </For>
             </ul>
             <Show when={!found().length}>
-              <p class="sheet-empty">No Sheet matches “{query().trim()}”.</p>
+              <p class="sheet-empty">No Sheets found</p>
             </Show>
           </ScrollAreaContent>
         </ScrollAreaViewport>

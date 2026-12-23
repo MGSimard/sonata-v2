@@ -1,54 +1,46 @@
-import { For } from "solid-js"
+import { For, Show } from "solid-js"
 
-type Link = { label: string; href?: string }
-
-const CREDITS: { name: Link; by: Link; licences: Link[]; note: string }[] = [
-  { name: { label: "After Hours rain and thunder", href: "/after-hours/CREDITS.txt" }, by: { label: "Recordings by Mjeno, unfa, richwise and ESKVY" }, licences: [{ label: "CC0 1.0", href: "https://creativecommons.org/publicdomain/zero/1.0/" }], note: "Edited, equalised and positioned at the window for Sonata." },
-  { name: { label: "Grand and Mellow sounds" }, by: { label: "Accurate-Salamander and Noct-Salamander 6.3 by Chisato Yamauchi, based on the Salamander Grand Piano by Alexander Holm" }, licences: [{ label: "CC BY 4.0", href: "https://creativecommons.org/licenses/by/4.0/" }, { label: "CC BY 3.0", href: "https://creativecommons.org/licenses/by/3.0/" }], note: "Shortened, converted and levelled for Sonata." },
-  { name: { label: "Bright sound" }, by: { label: "Steinway B from the Versilian Community Sample Library", href: "https://github.com/sgossner/VCSL" }, licences: [{ label: "CC0 1.0", href: "https://creativecommons.org/publicdomain/zero/1.0/" }], note: "Shortened, converted, levelled and retuned for Sonata." },
-  { name: { label: "Felt sound" }, by: { label: "Fuchs & Möhr Felt Piano by Tom Guder", href: "https://www.polyphone.io/en/soundfonts/pianos/683-fuchs-mohr-felt-piano" }, licences: [{ label: "Public domain" }], note: "Shortened, converted, levelled and retuned for Sonata." },
-  { name: { label: "Open Grand", href: "https://github.com/o-zhu/open_grand" }, by: { label: "by Oliver Zhu and Open Grand contributors" }, licences: [{ label: "MIT", href: "/piano/Open-Grand-LICENSE.txt" }], note: "Adapted the instrument geometry, action and materials for Sonata." },
+const CREDITS: { work: string; href: string; by: string; licences?: [name: string, href: string][] }[] = [
+  {
+    work: "Open Grand",
+    href: "https://github.com/o-zhu/open_grand",
+    by: "Oliver Zhu and contributors",
+    licences: [["MIT", "/piano/Open-Grand-LICENSE.txt"]],
+  },
+  {
+    work: "Accurate-Salamander and Noct-Salamander",
+    href: "https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/",
+    by: "Chisato Yamauchi, from the Salamander Grand Piano by Alexander Holm",
+    licences: [
+      ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"],
+      ["CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"],
+    ],
+  },
+  { work: "Steinway B", href: "https://github.com/sgossner/VCSL", by: "Versilian Community Sample Library" },
+  { work: "Fuchs & Möhr Felt Piano", href: "https://www.polyphone.io/en/soundfonts/pianos/683-fuchs-mohr-felt-piano", by: "Tom Guder" },
+  { work: "Rain and thunder", href: "/after-hours/CREDITS.txt", by: "Mjeno, unfa, richwise and ESKVY" },
 ]
 
-/** Who made each sound and model, and under what licence. */
+/** Who made each sound and model. The licence shows where it has to. */
 export function Credits() {
   return (
-    <section class="credits" aria-labelledby="credits-heading">
-      <h3 id="credits-heading">Credits</h3>
-      <dl>
-        <For each={CREDITS}>
-          {(entry) => (
-            <div class="credit">
-              <dt>
-                <Anchor link={entry.name} />
-              </dt>
-              <dd>
-                <p>
-                  <Anchor link={entry.by} />
-                  <For each={entry.licences}>
-                    {(licence, i) => (
-                      <>
-                        {i() === 0 ? ", " : " and "}
-                        <Anchor link={licence} />
-                      </>
-                    )}
-                  </For>
-                  .
-                </p>
-                <p class="credit-note">{entry.note}</p>
-              </dd>
-            </div>
-          )}
-        </For>
-      </dl>
-    </section>
-  )
-}
-
-function Anchor(props: { link: Link }) {
-  return props.link.href ? (
-    <a href={props.link.href} target="_blank" rel="noreferrer">{props.link.label}</a>
-  ) : (
-    <>{props.link.label}</>
+    <div class="credits">
+      <For each={CREDITS}>
+        {(entry) => (
+          <p>
+            <a href={entry.href} target="_blank" rel="noreferrer">{entry.work}</a> by {entry.by}
+            <Show when={entry.licences}>
+              {(licences) => (
+                <For each={licences()}>
+                  {([name, href]) => <>, <a href={href} target="_blank" rel="noreferrer">{name}</a></>}
+                </For>
+              )}
+            </Show>
+          </p>
+        )}
+      </For>
+      {/* CC BY asks for changes to be stated. */}
+      <p>All adapted for Sonata.</p>
+    </div>
   )
 }

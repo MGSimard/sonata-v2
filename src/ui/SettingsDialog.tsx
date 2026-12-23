@@ -1,6 +1,6 @@
 import { Button } from "@ui-sdk/solid/button"
-import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@ui-sdk/solid/dialog"
-import { Field, FieldDescription, FieldLabel } from "@ui-sdk/solid/field"
+import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from "@ui-sdk/solid/dialog"
+import { Field, FieldLabel } from "@ui-sdk/solid/field"
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/solid/segmented-control"
 import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from "@ui-sdk/solid/select"
 import { Switch, SwitchThumb } from "@ui-sdk/solid/switch"
@@ -39,10 +39,7 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
       <DialogBackdrop class="settings-backdrop" />
       <DialogContent class="settings glass glass-ui">
         <header class="settings-head">
-          <div>
-            <DialogTitle>Settings</DialogTitle>
-            <DialogDescription>Saved in this browser.</DialogDescription>
-          </div>
+          <DialogTitle>Settings</DialogTitle>
           <Tip label="Close">
             {(trigger) => (
               <DialogClose {...trigger} class="sheet-btn sheet-icon">
@@ -58,7 +55,6 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
             <Field class="setting">
               <div class="setting-text">
                 <FieldLabel>Layout</FieldLabel>
-                <FieldDescription>Changes the letters shown. The piano always runs left to right.</FieldDescription>
               </div>
               <Select
                 items={layouts()}
