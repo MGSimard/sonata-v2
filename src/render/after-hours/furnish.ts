@@ -46,10 +46,10 @@ const light = (hex: number) => [16, 8, 0].map(shift => { const v = (hex >> shift
 const clay = (tone: keyof typeof CLAY) => [1, 3, 5].map(i => (parseInt(CLAY[tone].slice(i, i + 2), 16) / 255) ** 2.2)
 
 /** How wide the map of the room's fixed light is, and how many metres of each finish one of its texels covers. */
-const LIGHT_MAP = 4096, FINE = .004, COARSE = .02
+const LIGHT_MAP = 4096, FINE = .006, COARSE = .025
 const TEXEL: Partial<Record<Dressed, number>> = {
-  records: COARSE, books: COARSE, cubby: .01, felt: .01, velvet: .01, slats: .01, door: .01, display: .01, dark: .01,
-  turntable: FINE, brass: FINE, trim: FINE, shade: FINE, tray: FINE, headphones: FINE, jacket: FINE, print: FINE, glass: FINE,
+  records: COARSE, books: COARSE, cubby: .013, felt: .013, velvet: .013, slats: .013, door: .013, display: .013, dark: .013,
+  leather: FINE, turntable: FINE, brass: FINE, trim: FINE, shade: FINE, tray: FINE, headphones: FINE, jacket: FINE, print: FINE, glass: FINE,
 }
 /** Thin pieces that reach round a corner or round the room. */
 const REACHING = new Set<Dressed>(["joinery", "dark", "trim", "leather", "rug", "frame", "brass", "panel", "plaster", "cubby"])
@@ -124,7 +124,7 @@ class Workbench {
       for (const part of index) { all.set(part, at); at += part.length }
       return { look, places, normals, uv: flat(uv, 2, count), more: [first, second].filter(parts => parts.length).map(parts => flat(parts, 4, count)), index: all, count }
     })
-    const map = unfold(piles.map(({ look: { as }, places, index }) => ({ position: places, index, texel: TEXEL[as] ?? .006, most: REACHING.has(as) ? .5 : undefined })), LIGHT_MAP)
+    const map = unfold(piles.map(({ look: { as }, places, index }) => ({ position: places, index, texel: TEXEL[as] ?? .009, most: REACHING.has(as) ? .5 : undefined })), LIGHT_MAP)
     const batches = piles.map(({ look, places, normals, uv, more, index, count }, i) => {
       const { copies, at } = map.sheets[i]!, total = count + copies.length
       const grown = <T extends Float32Array | Int16Array>(data: T, wide: number) => {

@@ -13,8 +13,9 @@ fn shore(p: vec2f) -> f32 {
   return min(ring, run) - h * h * .45;
 }
 fn noisy(p: vec2f) -> vec4f { return textureSample(noise, tiled, p); }
-/** The drawn edge of the snow: broken into lobes and crumbs. */
-fn edgeOf(p: vec2f) -> f32 { return shore(p) + (noisy(p * .11).r - .5) * 1.5 + (noisy(p * .42 + .2).g - .5) * .55 + (noisy(p * 1.9).r - .5) * .10; }
+/** The drawn edge of the snow: broken into lobes and crumbs, which reach 1.1 metres to either side. */
+fn edgeOf(p: vec2f) -> f32 { return shore(p) + crumbs(p); }
+fn crumbs(p: vec2f) -> f32 { return (noisy(p * .11).r - .5) * 1.5 + (noisy(p * .42 + .2).g - .5) * .55 + (noisy(p * 1.9).r - .5) * .10; }
 
 const ICE_TILE = 8.;
 /** `sky` is the cold light that reaches the ice, `drift` how much extra snow has blown over it, `lit` how much lamplight gets past whatever stands around. */
@@ -77,24 +78,30 @@ override MIRRORS: bool = true;
 override PART: u32 = 0u;
 @fragment fn snowfield(i: Ground) -> @location(0) vec4f {
   let world = i.world; let n = normalize(i.N); let v = normalize(view.eye.xyz - world);
-  // The wind leaves fine ripples in the snow.
-  let g = vec2f(noisy(world.xz * .35).r, noisy(world.xz * .35 + .5).g) - .5; var ns = normalize(n + vec3f(g.x, 0., g.y) * .3);
-  let off = edgeOf(world.xz); let px2 = fwidth(off); let covered = smoothstep(-.012 - px2, .012 + px2, off);
+  let cell = world.xz * 24.; let px = fwidth(cell.x) + fwidth(cell.y);
+  var off = shore(world.xz); if (off < 2.2 + fwidth(off)) { off += crumbs(world.xz); }
+  let px2 = fwidth(off); let covered = smoothstep(-.012 - px2, .012 + px2, off);
   // A metre of snow stays with the ice, so the soft edge of the shore is all in the live part. That part reaches a little under the kept one.
   if (PART == 1u && (off < 1. || covered < 1.)) { return vec4f(0., 0., 0., 2.); }
   if (PART == 2u && off >= 1. + 2. * px2 && covered >= 1.) { discard; }
-  // The crust ends in a rounded lip a few centimetres high.
-  if (abs(off) < .5) {
-    let lip = .09 / .14 * exp(-max(off, 0.) / .14); let out_ = vec2f(edgeOf(world.xz + vec2f(.03, 0.)), edgeOf(world.xz + vec2f(0., .03))) - off;
-    ns = normalize(ns - vec3f(out_.x, 0., out_.y) / .03 * lip);
+  let open = unshaded(world.xz); var snow = vec3f(0.);
+  if (covered > 0.) {
+    // The wind leaves fine ripples in the snow.
+    let g = vec2f(noisy(world.xz * .35).r, noisy(world.xz * .35 + .5).g) - .5; var ns = normalize(n + vec3f(g.x, 0., g.y) * .3);
+    // The crust ends in a rounded lip a few centimetres high.
+    if (abs(off) < .5) {
+      let lip = .09 / .14 * exp(-max(off, 0.) / .14); let out_ = vec2f(edgeOf(world.xz + vec2f(.03, 0.)), edgeOf(world.xz + vec2f(0., .03))) - off;
+      ns = normalize(ns - vec3f(out_.x, 0., out_.y) / .03 * lip);
+    }
+    let light = nightsky() * (.55 + .45 * ns.y) * open.z + skyglow() * max(dot(ns, KEY), 0.) * open.y + lanternLight(world, ns) * open.x;
+    snow = vec3f(.86, .90, 1.) * light;
+    // Tiny sharp glints that come and go as the eye moves.
+    let id = floor(cell);
+    if (hashed(id) >= .982 && hashed(id + floor(dot(v, vec3f(13., 7., 11.)) * 1.5)) >= .6) {
+      let at = vec2f(hashed(id + 3.1), hashed(id + 7.3)) * .8 + .1; let glint = (1. - smoothstep(0., max(.07, px * .6), length(fract(cell) - at))) * min(1., .5 / px);
+      snow += glint * (skyglow() * 2.2 * open.y + lanternLight(world, vec3f(0., 1., 0.)) * 3. * open.x);
+    }
   }
-  let open = unshaded(world.xz);
-  let light = nightsky() * (.55 + .45 * ns.y) * open.z + skyglow() * max(dot(ns, KEY), 0.) * open.y + lanternLight(world, ns) * open.x;
-  // Tiny sharp glints that come and go as the eye moves.
-  let cell = world.xz * 24.; let id = floor(cell); let at = vec2f(hashed(id + 3.1), hashed(id + 7.3)) * .8 + .1; let px = fwidth(cell.x) + fwidth(cell.y);
-  let facet = hashed(id + floor(dot(v, vec3f(13., 7., 11.)) * 1.5));
-  let glint = step(.982, hashed(id)) * step(.6, facet) * (1. - smoothstep(0., max(.07, px * .6), length(fract(cell) - at))) * min(1., .5 / px);
-  let snow = vec3f(.86, .90, 1.) * light + glint * (skyglow() * 2.2 * open.y + lanternLight(world, vec3f(0., 1., 0.)) * 3. * open.x);
   var c = snow;
   if (covered < 1.) {
     let sky = nightsky() * open.z + skyglow() * KEY.y * open.y;
