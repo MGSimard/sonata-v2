@@ -23,7 +23,7 @@
 /* Text that is faded in the normal look */
 
 .sheet-credit, .sheet-label, .sheet-btn, .sheet-rows small, .soundfont, .soundfont-item small,
-.settings-group h3, .credits p, .start-shortcuts, .setting .unit {
+.settings-group h3, .binding small, .credits p, .setting .unit {
   opacity: 1;
 }
 
@@ -101,7 +101,7 @@ kbd, .glass-ui kbd { border: 1px solid; }
   border-radius: 0.5rem;
   &::before, &::after { content: none; }
 }
-.start-actions { gap: 0.75rem; }
+.start-actions, .start-foot { gap: 0.75rem; }
 
 /* Loading */
 
@@ -123,6 +123,7 @@ kbd, .glass-ui kbd { border: 1px solid; }
 
 /* Settings and display options */
 
+.how-to-play { border: 1px solid CanvasText; }
 [data-slot="segmented-control-indicator"] { border: 2px solid HighlightText; background: Highlight; }
 [data-slot="segmented-control-item"][data-checked] { forced-color-adjust: none; color: HighlightText; }
 [data-slot="switch"] {

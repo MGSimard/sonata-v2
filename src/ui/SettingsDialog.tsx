@@ -13,6 +13,7 @@ import type { Settings } from "../settings"
 import type { Sonata } from "../sonata"
 import close from "../../docs/icons/close.svg?raw"
 import { Credits } from "./Credits"
+import { HowToPlay } from "./HowToPlay"
 import { Tip } from "./Tip"
 
 
@@ -50,6 +51,8 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
         </header>
 
         <div class="settings-scroll">
+          <HowToPlay sonata={props.sonata} />
+
           <section class="settings-group" aria-labelledby="settings-keyboard">
             <h3 id="settings-keyboard">Keyboard</h3>
             <Field class="setting">
@@ -173,7 +176,10 @@ function Bindings(props: { sonata: Sonata; open: boolean }) {
       <For each={CONTROLS}>
         {({ control, label }) => (
           <div class="setting binding">
-            <span>{label}</span>
+            <span>
+              {label}
+              {control === "stray" && <small>In a window, use <kbd>{nameFor(control)}</kbd> instead.</small>}
+            </span>
             <Button
               class="keycap"
               data-waiting={waiting() === control ? "" : undefined}

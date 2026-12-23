@@ -4,19 +4,14 @@ import { Show } from "solid-js"
 import close from "../../docs/icons/close.svg?raw"
 import mark from "../../docs/logo.svg?raw"
 import wordmark from "../../docs/logo-wordmark.svg?raw"
-import { nameOfKey } from "../input/layouts"
 import type { Sonata } from "../sonata"
 import { Credits } from "./Credits"
 import { Loading } from "./Loading"
 import { Tip } from "./Tip"
 
-const hasKeyboard = matchMedia("(any-pointer: fine)").matches
-
-export function StartScreen(props: { sonata: Sonata }) {
+export function StartScreen(props: { sonata: Sonata; onHowToPlay: () => void }) {
   const { sonata } = props
   const ready = () => sonata.stage() === "ready" && !sonata.sceneLoading() && !sonata.switchingTo()
-  const keyName = (control: "stray" | "sustain") =>
-    nameOfKey(sonata.settings().bindings[control], sonata.keyNames())
 
   return (
     <main class="start glass-ui">
@@ -55,17 +50,7 @@ export function StartScreen(props: { sonata: Sonata }) {
 
       <Show when={ready()}>
         <footer class="start-foot">
-          <Show when={hasKeyboard}>
-            <p class="start-hint">Play with your keyboard.</p>
-            <div class="start-keys">
-              <span><kbd>Shift</kbd> Sharps</span>
-              <span><kbd>{keyName("sustain")}</kbd> Sustain</span>
-              <span><kbd>Ctrl</kbd> Stray notes</span>
-            </div>
-            <p class="start-shortcuts">
-              In a window, hold <kbd>{keyName("stray")}</kbd> instead of Ctrl to avoid browser shortcuts.
-            </p>
-          </Show>
+          <Button class="start-secondary" onClick={() => props.onHowToPlay()}>How to play</Button>
           <Dialog>
             <DialogTrigger class="start-secondary">Credits</DialogTrigger>
             <DialogBackdrop class="settings-backdrop" />

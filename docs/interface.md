@@ -29,7 +29,7 @@ Controls that affect the piano go on the Overlay piano. The others go in the top
 | Top bar, left | Logo lockup with the short horizontal line after it |
 | Top bar, right | Icons for Sheets, camera (first or third person), Overlay piano, fullscreen and Settings |
 | Overlay piano | Transpose, Volume, Sustain and Soundfont |
-| Settings | Keyboard layout, control keys, whether the Sustain key is held or pressed on and off, background sound, and the rest of what is there now |
+| Settings | How to play, keyboard layout, control keys, whether the Sustain key is held or pressed on and off, background sound, and the rest of what is there now |
 
 ### Behaviour
 
@@ -40,6 +40,15 @@ Controls that affect the piano go on the Overlay piano. The others go in the top
 - Hiding the Overlay piano hides its controls too. Their keyboard shortcuts still work, and changing Volume or Transpose that way briefly shows the new value.
 - For now, Sustain lights up whenever it is active, whether clicked or held by key, and shows its key.
 - Only the look of the piano keys changes, not how they work.
+
+### How to play
+
+A callout at the top of Settings, always open, that says what a Sheet's marks mean: `a s d` Steady, `asd` Quicker, `[asd]` Together, `{asd}` Roll and `a | s` Pause. It's one small row on a wide screen.
+
+- It shows the player's own keyboard layout.
+- Sustain and Stray notes are left out because Control keys, further down, already lists them. Sharps are left out because a Sheet shows the character to type.
+- Which key to use for Stray notes in a window is under Stray notes in Control keys.
+- One or two words each. "Nearly together, in order" and "Wait a step" were too much.
 
 ### Top bar
 

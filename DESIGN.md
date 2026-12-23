@@ -160,6 +160,6 @@ Use the files in `docs/icons/` as they are. Before drawing or changing one, load
 
 Keep the Scene visible behind the centred mark, wordmark and Play action. The title enters over 720ms, Play over 480ms after 90ms, and the foot over 480ms after 160ms. Respect reduced motion.
 
-Loading and error screens show only the logo and the message. The shortcut strip, its browser shortcut warning and Credits come with Play. Show the player's actual keys. Touch players get no strip. What's in the middle sits at the exact middle of the screen, so nothing moves when Play appears. Only Play looks like Play: "Try again" is an underlined link, as on the piano.
+Loading and error screens show only the logo and the message. How to play and Credits come with Play, on every device. How to play opens Settings, where the explanation is the first thing. What's in the middle sits at the exact middle of the screen, so nothing moves when Play appears. Only Play looks like Play: "Try again" is an underlined link, as on the piano.
 
-The glass card, dedication prompt, hidden help, prose guide and side guide were set aside in favour of visible, scannable controls.
+Nothing here explains only part of how to play, because a player would take it for all there is. The shortcut strip went for that reason, and so did a row of shortcuts with two Sheet marks. Also set aside: a glass card, a dedication prompt, a prose guide, a side guide, and showing every mark here as a legend, a table, an annotated line of music, dots or a line that plays itself. They all competed with Play.

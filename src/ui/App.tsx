@@ -67,7 +67,7 @@ export function App(props: { sonata: Sonata }) {
                 <OverlayPiano sonata={props.sonata} />
               </div>
             </Show>
-            <StartScreen sonata={props.sonata} />
+            <StartScreen sonata={props.sonata} onHowToPlay={() => openSettings(true)} />
           </>
         }
       >
