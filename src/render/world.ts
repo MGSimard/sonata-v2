@@ -12,7 +12,7 @@ type Matrix = ArrayLike<number>
 type Finish = [number, number, number, number, number]
 interface Node { name?: string; mesh?: number; children?: number[]; matrix?: number[]; rotation?: number[]; scale?: number[]; translation?: number[]; extras?: { parts: string[]; palette: Finish[] } }
 interface Piece { attributes: Record<string, number>; indices: number; material: number }
-interface Material { pbrMetallicRoughness: { baseColorFactor?: number[]; roughnessFactor?: number; metallicFactor?: number }; normalTexture?: { extensions: { KHR_texture_transform: { offset: number[]; scale: number[] } } } }
+interface Material { name?: string; pbrMetallicRoughness: { baseColorFactor?: number[]; roughnessFactor?: number; metallicFactor?: number }; normalTexture?: { extensions: { KHR_texture_transform: { offset: number[]; scale: number[] } } } }
 interface Gltf {
   accessors: { bufferView: number; byteOffset?: number; componentType: keyof typeof ARRAYS; type: keyof typeof WIDE; count: number; normalized?: boolean }[]
   bufferViews: { byteOffset?: number; byteLength: number; byteStride?: number; extensions?: { EXT_meshopt_compression?: { count: number; byteStride: number; byteOffset?: number; byteLength: number; mode: string; filter?: string } } }[]
@@ -25,7 +25,7 @@ interface Gltf {
   textures: { extensions: { EXT_texture_webp: { source: number } } }[]
 }
 
-async function open(url: string) {
+export async function open(url: string) {
   const response = await fetch(url)
   if (!response.ok) throw new Error(`Could not load ${url}`)
   const file = await response.arrayBuffer(), long = new DataView(file).getUint32(12, true), start = 28 + long
@@ -50,7 +50,7 @@ async function open(url: string) {
   }
   return { json, read, bytes: (accessor: number) => views[json.accessors[accessor]!.bufferView]!.bytes, view: (index: number) => views[index]!.bytes }
 }
-type File = Awaited<ReturnType<typeof open>>
+export type File = Awaited<ReturnType<typeof open>>
 
 const local = ({ matrix, rotation = [0, 0, 0, 1], scale = [1, 1, 1], translation = [0, 0, 0] }: Node): Matrix => {
   if (matrix) return matrix
@@ -153,9 +153,15 @@ function addBench(mesh: Mesh, file: File) {
   for (const root of json.scenes[0]!.nodes) walk(root, poses[json.nodes[root]!.name ?? ""] ?? still)
 }
 
+/** The pictures inside a file, in the order of its textures. */
+export const picturesIn = ({ json, view }: File) => Promise.all(json.textures.map(texture => {
+  const { bufferView, mimeType } = json.images[texture.extensions.EXT_texture_webp.source]!
+  return createImageBitmap(new Blob([view(bufferView) as BlobPart], { type: mimeType }), { colorSpaceConversion: "none", premultiplyAlpha: "none" })
+}))
+
 /** The Pianist in the pose of the export. There every joint undoes the packing the same way, so one matrix serves all. */
 function addPianist(mesh: Mesh, file: File) {
-  const { json, read, view } = file, skin = json.skins[0]!, parent = new Map<number, number>()
+  const { json, read } = file, skin = json.skins[0]!, parent = new Map<number, number>()
   json.nodes.forEach((node, i) => node.children?.forEach(child => parent.set(child, i)))
   const world = (i: number): Matrix => parent.has(i) ? times(world(parent.get(i)!), local(json.nodes[i]!)) : local(json.nodes[i]!)
   const seated = times(world(skin.joints[0]!), read(skin.inverseBindMatrices).subarray(0, 16))
@@ -178,10 +184,7 @@ function addPianist(mesh: Mesh, file: File) {
   }
   return {
     skeleton: { nodes: json.nodes, joints: skin.joints, root: json.scenes[0]!.nodes[0]! }, held,
-    pictures: Promise.all(json.textures.map(texture => {
-      const { bufferView, mimeType } = json.images[texture.extensions.EXT_texture_webp.source]!
-      return createImageBitmap(new Blob([view(bufferView) as BlobPart], { type: mimeType }), { colorSpaceConversion: "none", premultiplyAlpha: "none" })
-    })),
+    pictures: picturesIn(file),
   }
 }
 

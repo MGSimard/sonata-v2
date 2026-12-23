@@ -5,6 +5,7 @@ import { PerformanceMotion } from "../graphics/motion"
 import { AutoResolution } from "../graphics/resolution"
 import { openGpu } from "./gpu"
 import { openHorizon } from "./horizon"
+import { openWinter } from "./winter/winter"
 
 const ORIGIN = performance.now()
 /** Press time of a key that was never used. */
@@ -16,14 +17,14 @@ const send = (message: FromWorker) => postMessage(message)
 const fail = (error: unknown) => send({ type: "failed", reason: String(error) })
 const slowest1Percent = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) * 0.99)] ?? 0
 
-async function run({ canvas, quality, camera: firstCamera, size: firstSize }: Extract<ToWorker, { type: "init" }>) {
+async function run({ canvas, quality, scene, camera: firstCamera, size: firstSize }: Extract<ToWorker, { type: "init" }>) {
   const gpu = await openGpu(canvas)
   let lost = false
   gpu.device.lost.then(({ message }) => { lost = true; fail(`The graphics device was lost. ${message}`) })
   send({ type: "context" })
   /** Onset, release and velocity per key, then pedal state and transition time. */
   const presses = new Float32Array((HIGHEST_NOTE - LOWEST_NOTE + 1) * 3 + 2).fill(UNUSED)
-  const view = await openHorizon(gpu, quality, presses)
+  const view = await (scene === "winter" ? openWinter : openHorizon)(gpu, quality, presses)
   view.onMoment = (moment) => send({ type: "moment", moment })
 
   const resolution = new AutoResolution()

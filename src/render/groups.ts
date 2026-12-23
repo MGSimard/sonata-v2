@@ -6,7 +6,7 @@ type Place = (x: number, y: number, z: number) => Vec3
 /** A run of triangles, `from` up to `to`, with the ball that holds it. */
 export interface Group { from: number; to: number; centre: Vec3; radius: number; low: number; high: number }
 export type Run = [from: number, to: number]
-type Plane = readonly [number, number, number, number]
+export type Plane = readonly [number, number, number, number]
 
 /** Puts the nearer half of all[from..to] along one axis before `half`, the farther half after it, and leaves each unordered. */
 function halved(all: Uint32Array, middle: Float32Array, axis: number, from: number, to: number, half: number) {

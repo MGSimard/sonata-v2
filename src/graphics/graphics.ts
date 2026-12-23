@@ -9,8 +9,8 @@ import GraphicsWorker from "./worker?worker"
 /** Sharpness limit per quality, in device pixels per CSS pixel. */
 const MAX_PIXEL_RATIO: Record<Quality, number> = { low: 1, medium: 1.5, high: 3 }
 
-/** ?engine in the address draws Infinite Horizon with Sonata's own engine. The other Scenes aren't on it yet. */
-const onEngine = (scene: SceneId) => scene === "horizon" && new URLSearchParams(location.search).has("engine")
+/** ?engine in the address draws with Sonata's own engine. After Hours isn't on it yet. */
+const onEngine = (scene: SceneId) => scene !== "after-hours" && new URLSearchParams(location.search).has("engine")
 
 const supported = () => "transferControlToOffscreen" in HTMLCanvasElement.prototype
 

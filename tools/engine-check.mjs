@@ -1,14 +1,16 @@
-// Looks for errors in the new engine where a picture alone won't show them: node tools/engine-check.mjs <folder> wake|change [port]
+// Looks for errors in the new engine where a picture alone won't show them: node tools/engine-check.mjs <folder> wake|change|aurora [engine|today] [port]
+// The aurora takes 75 seconds, because it only comes to someone who plays for half a minute.
 import { chromium } from "playwright-core"
-const [folder, what, port = 5311] = process.argv.slice(2)
+const [folder, what, which = "engine", port = 5311] = process.argv.slice(2)
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] })
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }), said = new Set()
 page.on("console", message => { if (["error", "warning"].includes(message.type())) said.add(message.text().slice(0, 1200)) })
 page.on("pageerror", error => said.add("page: " + error.message))
-const shot = name => page.screenshot({ path: `${folder}/${what}-${name}.png` })
+if (what === "aurora") await page.addInitScript(() => { if (!localStorage.getItem("sonata")) localStorage.setItem("sonata", JSON.stringify({ scene: "winter" })) })
+const shot = name => page.screenshot({ path: `${folder}/${what}-${name}-${which}.png` })
 const drag = async (dx, dy) => { await page.mouse.move(800, 250); await page.mouse.down(); await page.mouse.move(800 + dx, 250 + dy, { steps: 20 }); await page.mouse.up() }
 try {
-  await page.goto(`http://localhost:${port}/?engine`)
+  await page.goto(`http://localhost:${port}/${which === "engine" ? "?engine" : ""}`)
   await page.getByRole("button", { name: "Play in window" }).or(page.getByRole("button", { name: "Play" })).first().click({ timeout: 40000 })
   await page.waitForTimeout(1500)
   if (what === "wake") {
@@ -19,6 +21,19 @@ try {
       if (i % 90 === 89) await shot(`${Math.round((43000 - until + Date.now()) / 1000)}s`)
     }
     await drag(120, 0); await shot("end")
+  } else if (what === "aurora") {
+    const play = async (seconds, together = 1) => {
+      const keys = "tyuiopasdfghjkl", until = Date.now() + seconds * 1000
+      for (let i = 0; Date.now() < until; i++) {
+        const now = Array.from({ length: together }, (_, k) => keys[(i * 4 + k * 2) % keys.length])
+        await Promise.all(now.map(key => page.keyboard.down(key))); await page.waitForTimeout(110); await Promise.all(now.map(key => page.keyboard.up(key)))
+      }
+    }
+    await play(32); await play(1, 3); await play(4); await shot("hush")
+    await play(13); await shot("opening"); await play(14); await shot("full")
+    await drag(-300, 60); await play(2); await shot("turned")
+    for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -200)
+    await play(2); await shot("near")
   } else {
     await page.setViewportSize({ width: 1100, height: 800 }); await page.waitForTimeout(700); await shot("resized")
     await page.setViewportSize({ width: 1600, height: 900 })

@@ -3,7 +3,7 @@ import HALVE from "./shaders/halve.wgsl?raw"
 // WebGPU's usage flags as numbers, because TypeScript only has the types of the API.
 export const COPY_SRC = 4, COPY_DST = 8, INDEX = 16, VERTEX = 32, UNIFORM = 64, STORAGE = 128
 const MAP_READ = 1, QUERY_RESOLVE = 512
-const TEXTURE_COPY_DST = 2, TEXTURE = 4, STORAGE_TEXTURE = 8, TARGET = 16
+const TEXTURE_COPY_SRC = 1, TEXTURE_COPY_DST = 2, TEXTURE = 4, STORAGE_TEXTURE = 8, TARGET = 16
 const FRAGMENT = 2, BOTH = 3
 
 export const HDR = "rgba16float", DEPTH = "depth32float"
@@ -40,41 +40,56 @@ export async function openGpu(canvas: OffscreenCanvas) {
   }
   const room = (size: number, usage: number) => device.createBuffer({ size, usage: usage | COPY_DST })
   const layout = (...names: (keyof typeof KINDS)[]) => device.createBindGroupLayout({
-    entries: names.map((name, binding) => ({ binding, visibility: name === "storage" ? BOTH : FRAGMENT, ...KINDS[name] })),
+    entries: names.map((name, binding) => ({ binding, visibility: name === "storage" || name === "uniform" ? BOTH : FRAGMENT, ...KINDS[name] })),
   })
   const bind = (to: GPUBindGroupLayout, ...resources: GPUBindingResource[]) =>
     device.createBindGroup({ layout: to, entries: resources.map((resource, binding) => ({ binding, resource })) })
-  const target = (width: number, height: number, format: GPUTextureFormat, sampleCount = 1) =>
-    device.createTexture({ size: [Math.max(1, width), Math.max(1, height)], format, sampleCount, usage: TARGET | TEXTURE })
+  const target = (width: number, height: number, format: GPUTextureFormat, sampleCount = 1, { layers = 1, levels = 1, copied = false } = {}) => device.createTexture({
+    size: [Math.max(1, width), Math.max(1, height), layers], format, sampleCount, mipLevelCount: levels, usage: TARGET | TEXTURE | (copied ? TEXTURE_COPY_SRC | TEXTURE_COPY_DST : 0),
+  })
 
-  const halve = device.createShaderModule({ code: HALVE })
-  const smooth = device.createSampler({ magFilter: "linear", minFilter: "linear" })
-  const halving = device.createRenderPipeline({ layout: "auto", vertex: { module: halve }, fragment: { module: halve, targets: [{ format: "rgba8unorm" }] } })
-  function picture([width, height]: readonly [number, number], layers: number, fill: (texture: GPUTexture) => void) {
-    const mipLevelCount = Math.floor(Math.log2(Math.max(width, height))) + 1
-    const texture = device.createTexture({ size: [width, height, layers], format: "rgba8unorm", mipLevelCount, usage: TARGET | TEXTURE | TEXTURE_COPY_DST })
+  const halve = device.createShaderModule({ code: HALVE }), smooth = device.createSampler({ magFilter: "linear", minFilter: "linear" })
+  const halfIn = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: FRAGMENT, texture: {} }, { binding: 1, visibility: FRAGMENT, sampler: {} }] })
+  const halving = new Map<GPUTextureFormat, GPURenderPipeline>()
+  /** Readies a picture's smaller sizes. Call the result with an encoder whenever the largest has changed. */
+  function shrinker(texture: GPUTexture) {
+    const { format, mipLevelCount, depthOrArrayLayers } = texture
+    let pipe = halving.get(format)
+    if (!pipe) halving.set(format, pipe = device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [halfIn] }), vertex: { module: halve }, fragment: { module: halve, targets: [{ format }] } }))
+    const steps = Array.from({ length: depthOrArrayLayers }, (_, baseArrayLayer) => {
+      const at = (baseMipLevel: number) => texture.createView({ dimension: "2d", baseArrayLayer, arrayLayerCount: 1, baseMipLevel, mipLevelCount: 1 })
+      return Array.from({ length: mipLevelCount - 1 }, (_, i) => ({ view: at(i + 1), group: bind(halfIn, at(i), smooth) }))
+    }).flat()
+    return (encoder: GPUCommandEncoder) => {
+      for (const { view, group } of steps) {
+        const pass = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: "clear", storeOp: "store" }] })
+        pass.setPipeline(pipe)
+        pass.setBindGroup(0, group)
+        pass.draw(3)
+        pass.end()
+      }
+    }
+  }
+  /** How many sizes a picture has, down to a single pixel. */
+  const levelsOf = (width: number, height = width) => Math.floor(Math.log2(Math.max(width, height))) + 1
+  function picture([width, height]: readonly [number, number], layers: number, fill: (texture: GPUTexture) => void, format: GPUTextureFormat = "rgba8unorm") {
+    const texture = device.createTexture({ size: [width, height, layers], format, mipLevelCount: levelsOf(width, height), usage: TARGET | TEXTURE | TEXTURE_COPY_DST })
     fill(texture)
     const encoder = device.createCommandEncoder()
-    for (let layer = 0; layer < layers; layer++) for (let level = 1; level < mipLevelCount; level++) {
-      const at = (mip: number) => texture.createView({ dimension: "2d", baseArrayLayer: layer, arrayLayerCount: 1, baseMipLevel: mip, mipLevelCount: 1 })
-      const pass = encoder.beginRenderPass({ colorAttachments: [{ view: at(level), loadOp: "clear", storeOp: "store" }] })
-      pass.setPipeline(halving)
-      pass.setBindGroup(0, bind(halving.getBindGroupLayout(0), at(level - 1), smooth))
-      pass.draw(3)
-      pass.end()
-    }
+    shrinker(texture)(encoder)
     queue.submit([encoder.finish()])
     return texture
   }
 
   return {
-    device, queue, context, screen, light, buffer, room, layout, bind, target,
+    device, queue, context, screen, light, buffer, room, layout, bind, target, shrinker, levelsOf,
     timed: wanted.includes("timestamp-query"),
     /** A square picture from its pixels, with its smaller sizes. */
     pixels: (data: ArrayBufferView, width: number) =>
       picture([width, width], 1, texture => queue.writeTexture({ texture }, data as BufferSource, { bytesPerRow: width * 4 }, [width, width])).createView(),
-    image: (source: ImageBitmap) => picture([source.width, source.height], 1, texture =>
-      queue.copyExternalImageToTexture({ source }, { texture }, [source.width, source.height])).createView(),
+    /** `srgb` holds colours that the shader reads as light, `premultipliedAlpha` colours that are already multiplied by their alpha. */
+    image: (source: ImageBitmap, { srgb = false, premultipliedAlpha = false } = {}) => picture([source.width, source.height], 1, texture =>
+      queue.copyExternalImageToTexture({ source }, { texture, premultipliedAlpha }, [source.width, source.height]), srgb ? "rgba8unorm-srgb" : "rgba8unorm").createView(),
     cube: (images: ImageBitmap[]) => picture([images[0]!.width, images[0]!.width], 6, texture => images.forEach((source, layer) =>
       queue.copyExternalImageToTexture({ source }, { texture, origin: [0, 0, layer], premultipliedAlpha: true }, [source.width, source.height]))).createView({ dimension: "cube" }),
     volume: (size: readonly [number, number, number]) => device.createTexture({ size: [...size], dimension: "3d", format: HDR, usage: TEXTURE | STORAGE_TEXTURE }).createView(),
