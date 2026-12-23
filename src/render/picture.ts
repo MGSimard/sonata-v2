@@ -4,11 +4,13 @@ import SHOW from "./shaders/still-show.wgsl?raw"
 import { depthOf, type Film, fresh, onto } from "./film"
 import type { Scene } from "./frame"
 import { DEPTH, HDR, type Gpu } from "./gpu"
-import { inView, sides, type Group, type Plane, type Run } from "./groups"
+import { sides, type Plane } from "./groups"
 import { VIEW } from "./lens"
 import { draw, drawAll, drawDepth, drawShown } from "./surfaces"
 import { all, averaged, multisample, NEAREST, onHdr, type Workshop } from "./workshop"
 
+/** The share of a pixel that a coarser model may be off. */
+const UNSEEN = .5
 /** Frames averaged into a picture that is kept. */
 const FRAMES = 24
 
@@ -21,8 +23,9 @@ export interface Seen {
   planes: Plane[]
   /** All of it, or only what stands still, or only what moves over that. */
   part: "whole" | "kept" | "live"
-  /** The parts of the piano and the Pianist to draw, and whether the Pianist is left out. */
-  solids: Run[]
+  /** Metres that nobody can see, for each metre from the eye. */
+  fine: number
+  /** Whether the Pianist is left out. */
   alone: boolean
   /** What is kept is in fixed lights, so whatever mirrors a changing light must be drawn in every frame too. */
   fixed: boolean
@@ -119,12 +122,12 @@ export abstract class Picture {
   }
 
   draw(alone: boolean) {
-    const { film, piano } = this.scene, { anew } = this, view = this.mirrored ? VIEW.water : VIEW.straight
+    const { film } = this.scene, { anew } = this, view = this.mirrored ? VIEW.water : VIEW.straight
     if (!anew && !this.done) this.settle()
     let on: GPURenderPassEncoder | undefined, seen: Seen
-    if (anew) on = this.stand(...this.samples(), seen = this.see(view, piano.whole(alone), { alone }))
+    if (anew) on = this.stand(...this.samples(), seen = this.see(view, { alone }))
     else {
-      seen = this.see(view, [], { alone, solids: piano.moving(alone), fixed: this.fixed, part: "live" })
+      seen = this.see(view, { alone, fixed: this.fixed, part: "live" })
       on = this.resume()
       if (on) {
         film.from(on, view)
@@ -137,9 +140,9 @@ export abstract class Picture {
     last.end()
   }
 
-  protected see(view: number, solids: Group[] = [], more: Partial<Seen> = {}): Seen {
-    const { lens } = this.scene, [x, y, z] = lens.eye, planes = sides(lens.camera(view))
-    return { view, eye: [x, this.mirrored ? -y : y, z], planes, mirrored: this.mirrored, part: "whole", alone: true, fixed: false, solids: inView(solids, planes), ...more }
+  protected see(view: number, more: Partial<Seen> = {}): Seen {
+    const { lens } = this.scene, [x, y, z] = lens.eye, camera = lens.camera(view)
+    return { view, eye: [x, this.mirrored ? -y : y, z], planes: sides(camera), fine: UNSEEN * 2 / this.size[1] / Math.hypot(camera[1]!, camera[5]!, camera[9]!), mirrored: this.mirrored, part: "whole", alone: true, fixed: false, ...more }
   }
 
   /** Draws everything in sight and leaves the pass open. */
@@ -274,11 +277,11 @@ export class Plain extends Picture {
 
   /** The fixed lights take turns, one in each frame, and the depth they share gets a frame of its own, so no frame costs much more than its picture. Until each light has had its first turn, the picture is shown in the light as it was when they started. */
   protected settle() {
-    const { raw } = this.#targets, { film, piano } = this.scene, kept = this.#kept ??= this.#start(), turn = this.turn
+    const { raw } = this.#targets, { film } = this.scene, kept = this.#kept ??= this.#start(), turn = this.turn
     const behind = this.#wanted.filter(light => this.#shot(kept, light).average.turns === turn), starting = !turn && behind.length > 1 && !kept.standIn
     // The light that comes last lends its place to the stand-in.
     const light = (starting ? behind.at(-1) : behind[0])!, { view, average } = kept.shots[light]!
-    const seen = this.see(this.mirrored ? VIEW.mirror : VIEW.still, piano.still, { part: "kept", fixed: this.#fixed }), held = this.#fixed ? kept.held ??= this.#hold() : undefined, { depth, samples } = held ?? this.#targets
+    const seen = this.see(this.mirrored ? VIEW.mirror : VIEW.still, { part: "kept", fixed: this.#fixed }), held = this.#fixed ? kept.held ??= this.#hold() : undefined, { depth, samples } = held ?? this.#targets
     // What nothing covers stays open.
     const open = [{ ...fresh(raw), clearValue: [0, 0, 0, 2] }]
     if (held && !starting) {

@@ -12,7 +12,6 @@ import { Lens, NEAR } from "../lens"
 import { photographer } from "../photo"
 import { Plain, type Seen } from "../picture"
 import { draw, type Batch } from "../surfaces"
-import { inView } from "../groups"
 import { buildPipelines, commonLayout, KEPT_GLOW, KEPT_SKY, type Built } from "./pipelines"
 import { flakes, loadIce, plantForest, layRocks, laySnow, standLantern, viewOf } from "./place"
 import { shadowCameras, traceShadows } from "./shadows"
@@ -195,11 +194,11 @@ class Winter implements Scene {
   }
 
   /** Under the aurora the sky moves, and the piano's lacquer mirrors it, so both are drawn with what moves. */
-  look({ mirrored, part, fixed, alone, eye, planes, solids }: Seen): Batch[] {
-    const { piano, rocks, forest, snow } = this.#things, { pipes } = this.#built, looks = pipes[mirrored ? "mirrored" : "straight"]
-    if (part === "live") return [...mirrored ? [] : [snow(pipes.ice, this.#ice)], piano.batch(looks.piano, fixed ? inView(piano.whole(alone), planes) : solids), ...fixed ? [this.#heavens] : []]
+  look(seen: Seen): Batch[] {
+    const { mirrored, part, fixed, eye, planes } = seen, { piano, rocks, forest, snow } = this.#things, { pipes } = this.#built, looks = pipes[mirrored ? "mirrored" : "straight"]
+    if (part === "live") return [...mirrored ? [] : [snow(pipes.ice, this.#ice)], ...piano.look(looks.piano, fixed ? { ...seen, part: "whole" } : seen), ...fixed ? [this.#heavens] : []]
     const near = mirrored ? [] : [snow(part === "kept" ? pipes.groundKept : pipes.ground, this.#ice), ...forest.look(pipes.forest, { eye, planes })]
-    return [...fixed ? [] : [piano.batch(mirrored ? looks.piano : pipes.solid, solids), this.#heavens], ...near, forest.cards(looks.cards, mirrored), ...rocks(looks.stone, looks.cap)]
+    return [...fixed ? [] : [...piano.look(mirrored ? looks.piano : pipes.solid, seen), this.#heavens], ...near, forest.cards(looks.cards, mirrored), ...rocks(looks.stone, looks.cap, seen)]
   }
 
   /** The lantern, which flickers, with its pool of light on the ice. */

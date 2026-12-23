@@ -3,8 +3,10 @@ import { spruces } from "../../graphics/groves"
 import type { Quality } from "../../graphics/protocol"
 import { Matrix4, Quaternion, Vector3 } from "../../graphics/space"
 import { HAND_LANTERN, ROCKS, ROCK_KINDS, seeded } from "../../graphics/winter-place"
+import { coarser, levelAt, type Level } from "../detail"
 import { INDEX, VERTEX, type Gpu } from "../gpu"
 import { sides, type Plane } from "../groups"
+import type { Seen } from "../picture"
 import type { Batch, Draw, Surface } from "../surfaces"
 import { open, picture as load, picturesIn, type File } from "../world"
 import { moldSnow } from "./snow"
@@ -54,8 +56,8 @@ export async function flakes(opening: Promise<Gpu>, quality: Quality) {
 }
 
 const mesh = ({ buffer }: Gpu, { json, read }: File, which: number) => {
-  const { attributes: { POSITION, NORMAL, TEXCOORD_0 }, indices } = json.meshes[which]!.primitives[0]!, position = read(POSITION!), index = read(indices)
-  return { position: position as Float32Array, normal: read(NORMAL!) as Float32Array, uv: TEXCOORD_0 === undefined ? new Float32Array(position.length / 3 * 2) : read(TEXCOORD_0) as Float32Array, index: buffer(index, INDEX), count: index.length }
+  const { attributes: { POSITION, NORMAL, TEXCOORD_0 }, indices } = json.meshes[which]!.primitives[0]!, position = read(POSITION!), corners = read(indices) as Uint16Array
+  return { position: position as Float32Array, normal: read(NORMAL!) as Float32Array, uv: TEXCOORD_0 === undefined ? new Float32Array(position.length / 3 * 2) : read(TEXCOORD_0) as Float32Array, corners, index: buffer(corners, INDEX), count: corners.length }
 }
 
 /** Snow-capped boulders gathered toward the trees. */
@@ -72,11 +74,28 @@ export async function layRocks(opening: Promise<Gpu>) {
       { normalTexture: { index: number }; pbrMetallicRoughness: Record<"baseColorTexture" | "metallicRoughnessTexture", { index: number }> }
     const groups = [bind(layout("picture", "picture", "picture"), image(pictures[baseColorTexture.index]!, { srgb: true }), image(pictures[normalTexture.index]!), image(pictures[metallicRoughnessTexture.index]!))]
     return file.json.nodes.map(({ name, mesh: which }) => {
-      const { position, normal, uv, index, count } = mesh(gpu, file, which!)
-      return { snowy: name === "Snow", shape: { groups, corners: [position, normal, uv, each].map(data => buffer(data, VERTEX)), index, wide: "uint16", draws: [[count, standing.length]] } as const }
+      const { position, normal, uv, corners, index, count } = mesh(gpu, file, which!)
+      let radius = 0
+      for (let i = 0; i < position.length; i += 3) radius = Math.max(radius, Math.hypot(position[i]!, position[i + 1]!, position[i + 2]!))
+      return {
+        snowy: name === "Snow", count, radius, standing, levels: coarser(gpu, { position, normal, apart: [uv], index: corners, parts: [[0, count / 3]] }),
+        shape: { groups, corners: [position, normal, uv, each].map(data => buffer(data, VERTEX)), index, wide: "uint16" } as const,
+      }
     })
   }))
-  return (stone: Surface, cap: Surface): Batch[] => all.flat().map(({ snowy, shape }) => ({ surface: snowy ? cap : stone, ...shape }))
+  /** Without a view, all of them at their finest. */
+  return (stone: Surface, cap: Surface, seen?: Seen): Batch[] => all.flat().flatMap(({ snowy, count, radius, standing, levels, shape }) => {
+    const surface = snowy ? cap : stone
+    if (!seen) return { surface, ...shape, draws: [[count, standing.length]] }
+    const { eye, planes, fine } = seen, found = new Map<Level | undefined, Draw[]>()
+    standing.forEach(({ x, y, z, size }, which) => {
+      if (outside(planes, [x, y, z], radius * size)) return
+      const level = levelAt(levels, (Math.hypot(eye[0] - x, eye[1] - y, eye[2] - z) / size - radius) * fine), draws = found.get(level) ?? []
+      draws.push([level ? level.runs[0]![1] * 3 : count, 1, 0, 0, which])
+      found.set(level, draws)
+    })
+    return [...found].map(([level, draws]) => ({ surface, ...shape, ...level && { index: level.index, wide: "uint32" }, draws }))
+  })
 }
 
 /** How far the lantern is turned, so its tubes frame the flame both from the opening view and from the player's seat. */

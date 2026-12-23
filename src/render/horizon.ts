@@ -142,10 +142,10 @@ class Lit extends Picture {
   }
 
   protected settle() {
-    const { film, piano } = this.scene
+    const { film } = this.scene
     for (const { average, swaying } of this.#layers) {
       if (average.done) continue
-      this.stand(...this.#into("lit"), this.see(this.mirrored ? VIEW.mirror : VIEW.still, swaying ? [] : piano.still, { part: "kept", swaying })).end()
+      this.stand(...this.#into("lit"), this.see(this.mirrored ? VIEW.mirror : VIEW.still, { part: "kept", swaying })).end()
       average.add(film, this.#easel.sampled.lit)
     }
   }
@@ -242,11 +242,11 @@ class Horizon implements Scene {
     return { relit: false, busy: playing }
   }
 
-  look({ mirrored, part, eye, planes, solids, swaying }: Seen): Batch[] {
-    const { pipes } = this.#built, { look } = this.pictures[1], tree = this.#tree, kept = part === "kept"
-    if (part === "live") return [this.piano.batch(pipes[mirrored ? "liveBelow" : "live"].solid, solids)]
-    const looks = mirrored ? pipes.mirror[kept ? "lit" : look] : kept ? pipes.still : pipes.moving[look], piano = this.piano.batch(looks.solid, solids)
-    return swaying === false ? [piano] : [piano, ...tree.look(looks, woodInView(tree.groups, planes, eye), mirrored)]
+  look(seen: Seen): Batch[] {
+    const { mirrored, part, eye, planes, swaying } = seen, { pipes } = this.#built, { look } = this.pictures[1], tree = this.#tree, kept = part === "kept"
+    if (part === "live") return this.piano.look(pipes[mirrored ? "liveBelow" : "live"].solid, seen)
+    const looks = mirrored ? pipes.mirror[kept ? "lit" : look] : kept ? pipes.still : pipes.moving[look]
+    return [...swaying ? [] : this.piano.look(looks.solid, seen), ...swaying === false ? [] : tree.look(looks, woodInView(tree.groups, planes, eye), mirrored)]
   }
 
   /** The embers, the mist and everything the music set loose. */

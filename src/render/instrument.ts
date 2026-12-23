@@ -1,6 +1,8 @@
 import { mechanism } from "../graphics/grand.mjs"
+import { coarser, levelAt, type Level } from "./detail"
 import { INDEX, STORAGE, VERTEX, type Gpu } from "./gpu"
-import type { Group, Run } from "./groups"
+import { inView, nearest, type Group, type Run } from "./groups"
+import type { Seen } from "./picture"
 import { triangles, type Batch, type Surface } from "./surfaces"
 import { seatPianist } from "./pianist"
 import GLAZE from "./shaders/glaze.wgsl?raw"
@@ -34,8 +36,8 @@ function glaze({ device, queue, target, layout, bind, picture, drop }: Gpu, ...s
 /** The grand, its bench and the Pianist on the graphics card, moved by the notes in `presses`. */
 export class Instrument {
   /** What never moves, the Pianist, and the parts that a note moves. */
-  readonly still; readonly pianist; readonly action
-  readonly #whole: Record<"together" | "alone", Group[]>
+  readonly #pieces: readonly [still: Group[], pianist: Group[], action: Group[]]
+  readonly #levels: Level[]
   readonly #gpu: Gpu
   readonly #mechanism: ReturnType<typeof mechanism>
   readonly #poses: GPUBuffer
@@ -59,11 +61,9 @@ export class Instrument {
     this.#play = seatPianist(world.skeleton, presses)
     this.#joints = buffer(this.#play(0, 0), STORAGE)
 
-    this.still = groups.still
-    this.pianist = groups.pianist
-    this.action = groups.action
-    this.#whole = { together: [...this.still, ...this.pianist, ...this.action], alone: [...this.still, ...this.action] }
-    this.#ends = [pianistFrom / 3, movingFrom / 3, index.length / 3]
+    const ends = this.#ends = [pianistFrom / 3, movingFrom / 3, index.length / 3]
+    this.#pieces = [groups.still, groups.pianist, groups.action]
+    this.#levels = coarser(gpu, { position, normal, apart: [ids, tag], index, parts: [[0, ends[0]], [ends[0], ends[1]], [ends[1], ends[2]]] })
     this.#corners = [position, normal, ids, tag].map(data => buffer(data, VERTEX))
     this.#index = buffer(index, INDEX)
     this.#groups = [bind(solidLayout(gpu), { buffer: this.#poses }, { buffer: buffer(palette, STORAGE) }, glaze(gpu, carving, gold), pixels(grain.data, grain.width),
@@ -93,11 +93,14 @@ export class Instrument {
   /** Moves the Pianist. `lively` is how much the body sways, from 0 to 1. */
   play(time: number, lively: number) { this.#gpu.queue.writeBuffer(this.#joints, 0, this.#play(time, lively)) }
 
-  /** All of it, with the Pianist or `alone`. */
-  whole(alone: boolean) { return this.#whole[alone ? "alone" : "together"] }
-
-  /** What the notes move, with the Pianist or `alone`. */
-  moving(alone: boolean): Run[] { return [[this.#ends[alone ? 1 : 0], this.#ends[2]]] }
+  /** What a view sees of it: all of it, only what never moves, or only what the notes move. */
+  look(surface: Surface, { part, alone, eye, planes, fine }: Seen): Batch[] {
+    return this.#pieces.flatMap((groups, i) => {
+      if (i ? part === "kept" || alone && i === 1 : part === "live") return []
+      const runs = inView(groups, planes), level = runs.length ? levelAt(this.#levels, nearest(groups, eye) * fine) : undefined
+      return { ...this.batch(surface, level ? [level.runs[i]!] : runs), index: level?.index ?? this.#index }
+    })
+  }
 
   get everything(): Run[] { return [[0, this.#ends[2]]] }
   /** The Pianist, and everything without the Pianist. */

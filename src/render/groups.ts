@@ -96,6 +96,9 @@ export function inView(groups: Group[], planes: Plane[]) {
   return runs
 }
 
+/** Metres from a point to the nearest of the groups. */
+export const nearest = (groups: Group[], eye: Vec3) => Math.max(0, Math.min(...groups.map(({ centre, radius }) => Math.hypot(centre[0] - eye[0], centre[1] - eye[1], centre[2] - eye[2]) - radius)))
+
 /** The wood in view. What lies near the line from the eye to the piano, or under water, may dissolve and goes apart. */
 export function woodInView(groups: Group[], planes: Plane[], eye: Vec3) {
   const whole: Run[] = [], loose: Run[] = [], aim = [0, .9, -.6] as const

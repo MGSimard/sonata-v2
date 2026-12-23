@@ -17,6 +17,10 @@ function patch() {
   let skipped = 0, turns = 0, scene, base, device, set, spare = [], id = 1e6, step = 0, nextNote = 0
   self.profile = state
   performance.now = () => clock() + skipped
+  // Coarser models come from workers of their own, and the timing waits for them.
+  const Helper = self.Worker
+  state.helpers = 0
+  self.Worker = class extends Helper { constructor(...of) { super(...of); state.helpers++ } terminate() { super.terminate(); state.helpers--; state.helped = clock() } }
   addEventListener("message", ({ data }) => { if (data.type === "scene") { scene = data; base ??= data.camera } })
   const tell = data => self.onmessage({ data }), epoch = () => performance.timeOrigin + performance.now()
   const down = []
@@ -155,6 +159,7 @@ async function profile(scene, url, kept) {
   await set({ view: views[VIEW] ?? {} })
   await worker.evaluate(() => self.onmessage({ data: { type: "measure", on: true } }))
   await wait(1500)
+  while (await worker.evaluate(() => self.profile.helpers)) await wait(50)
   for (const music of ["silent", "playing", "awake"]) {
     if (music !== "silent") {
       // Runs the clock ahead, 6 seconds for hands that are well under way and 75 for a Scene that has woken.

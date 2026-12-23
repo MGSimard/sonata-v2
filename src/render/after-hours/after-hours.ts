@@ -149,10 +149,10 @@ class AfterHours implements Scene {
     return { relit: false, busy: true, lights: dawn <= 0 ? EVENING : dawn < 1 ? BETWEEN : MORNING }
   }
 
-  look({ planes, part, solids }: Seen): Batch[] {
-    const { pipes, finishes } = this.#built, room = this.#room, kept = this.#kept
-    if (part === "live") return [...room.pane(pipes.rain, kept), this.piano.batch(pipes.moving, solids)]
-    return [this.piano.batch(pipes.solid, solids), ...room.look(finishes, kept, planes, part === "kept" ? pipes.hole : undefined)]
+  look(seen: Seen): Batch[] {
+    const { planes, part } = seen, { pipes, finishes } = this.#built, room = this.#room, kept = this.#kept
+    if (part === "live") return [...room.pane(pipes.rain, kept), ...this.piano.look(pipes.moving, seen)]
+    return [...this.piano.look(pipes.solid, seen), ...room.look(finishes, kept, planes, part === "kept" ? pipes.hole : undefined)]
   }
 
   loose(on: GPURenderPassEncoder) {

@@ -17,6 +17,10 @@ function patch(without) {
   Object.defineProperty(performance, "timeOrigin", { value: 0 })
   // Every frame is drawn, however busy the graphics card is.
   GPUQueue.prototype.onSubmittedWorkDone = () => Promise.resolve()
+  // Coarser models come from workers of their own, and the pictures wait for them.
+  const Helper = self.Worker
+  state.helpers = 0
+  self.Worker = class extends Helper { constructor(...of) { super(...of); state.helpers++ } terminate() { super.terminate(); state.helpers-- } }
   let seed = 1
   Math.random = () => (seed = seed * 48271 % 2147483647) / 2147483647
   const called = new WeakMap(), current = new WeakMap(), drawing = GPURenderPassEncoder.prototype, { setPipeline, draw, drawIndexed } = drawing, create = GPUDevice.prototype.createRenderPipelineAsync
@@ -64,6 +68,7 @@ async function shoot(scene) {
   const frames = async many => { const to = await worker.evaluate(() => self.fixed.frames) + many; while (await worker.evaluate(() => self.fixed.frames) < to) await page.waitForTimeout(30) }
   const run = async steps => { await set({ steps }); while (await worker.evaluate(() => self.fixed.steps)) await page.waitForTimeout(30) }
   await frames(60)
+  while (await worker.evaluate(() => self.fixed.helpers)) await page.waitForTimeout(50)
   // Moves past what the opening does by itself.
   await worker.evaluate(() => { self.fixed.now += 4000 })
   for (const music of ["silent", "awake"]) {
