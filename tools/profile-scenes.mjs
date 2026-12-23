@@ -116,8 +116,9 @@ function patch() {
         else {
           const met = {}
           names.forEach((name, i) => {
-            const turn = met[name] = (met[name] ?? 0) + 1, key = turn > 1 ? `${name} (${turn})` : name, sum = state.passes.get(key) ?? { ms: 0, times: 0 }
+            const turn = met[name] = (met[name] ?? 0) + 1, key = turn > 1 ? `${name} (${turn})` : name, sum = state.passes.get(key) ?? { ms: 0, times: 0, before: 0 }
             sum.ms += ms(i * 2, i * 2 + 1)
+            if (i) sum.before += ms(i * 2 - 1, i * 2)
             sum.times++
             state.passes.set(key, sum)
           })
@@ -172,7 +173,7 @@ try {
         if (PASSES !== "0") {
           await set({ mode: "off" }); await wait(60); await set({ mode: "passes", stamped: 0 })
           await wait(900)
-          line.passes = await worker.evaluate(() => [...self.profile.passes].map(([name, { ms, times }]) => ({ name, ms: ms / self.profile.stamped, often: times / self.profile.stamped })))
+          line.passes = await worker.evaluate(() => [...self.profile.passes].map(([name, { ms, times, before }]) => ({ name, ms: ms / self.profile.stamped, before: before / self.profile.stamped, often: times / self.profile.stamped })))
         }
         await set({ mode: "off" })
         if (WITHOUT) {
@@ -189,7 +190,7 @@ try {
         }
         kept[`${scene}: ${name}`] = line
         console.log(`\n${scene}: ${name} | GPU ${line.gpu.toFixed(2)} (fastest 5% ${line.gpuLeast.toFixed(2)}, slowest 1% ${line.gpuLate.toFixed(2)}) | CPU ${line.cpu.toFixed(2)} (${line.cpuLate.toFixed(2)}) | ${Math.round(line.fps)} fps`)
-        for (const { name, ms, often } of line.passes.sort((a, b) => b.ms - a.ms).filter(one => one.ms > .02)) console.log(`   ${ms.toFixed(3)}  ${name}${often < .98 ? `  in ${Math.round(often * 100)}% of frames` : ""}`)
+        for (const { name, ms, before, often } of line.passes.sort((a, b) => b.ms - a.ms).filter(one => one.ms > .02 || one.before > .02)) console.log(`   ${ms.toFixed(3)}  ${name}${before > .02 ? `  after a wait of ${before.toFixed(3)}` : ""}${often < .98 ? `  in ${Math.round(often * 100)}% of frames` : ""}`)
         for (const { name, draws, triangles } of (line.drawn ?? []).sort((a, b) => b.triangles - a.triangles).filter(one => one.triangles > 500)) console.log(`   ${String(triangles).padStart(8)} triangles in ${draws} draws  ${name}`)
         for (const [some, gpu] of Object.entries(line.without ?? {})) console.log(`   ${gpu.toFixed(2)} without ${some}, so ${(line.gpu - gpu).toFixed(2)}`)
         if (FOLDER) await page.screenshot({ path: `${FOLDER}/${scene}-${name.replace(", ", "-")}.png` })
