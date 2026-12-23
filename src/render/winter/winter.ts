@@ -126,14 +126,13 @@ export class Winter implements SceneView {
       on.setBindGroup(1, waving)
       on.setPipeline(pipes.curtain)
       on.setIndexBuffer(quads, "uint32")
-      on.drawIndexed(((globalThis as { lab?: string }).lab ?? "").includes("noquads") ? 3 : weave.length, 5)
+      on.drawIndexed(weave.length, 5)
       on.end()
-      if (!((globalThis as { lab?: string }).lab ?? "").includes("noshrink")) shrinkCurtains(film.encoder)
+      shrinkCurtains(film.encoder)
     }
     this.#drawSky = (time, sky, pulses) => {
-      const lab = (globalThis as { lab?: string }).lab ?? ""
-      if (sky.open > 0 && !lab.includes("noaurora")) drawAurora(time, sky, pulses)
-      if (!lab.includes("noenv")) drawEnvironment()
+      if (sky.open > 0) drawAurora(time, sky, pulses)
+      drawEnvironment()
     }
 
     // The piano and the Pianist mirror the clearing as it stands without them, under a sky with neither moon nor aurora, because those come and go.
@@ -295,22 +294,21 @@ export class Winter implements SceneView {
   /** All that stands in the clearing, except the lantern, which flickers. Leaves its pass open. */
   #drawStanding(colour: GPURenderPassColorAttachment, view: number, ground: GPURenderPipeline, solids: Run[]) {
     const film = this.#film, { depth, groups } = this.#targets, { piano, rocks, forest, snow } = this.#things, { pipes } = this.#built, trees = forest.look(viewOf(this.#lens.eye, this.#lens.camera(view)))
-    const lab = (globalThis as { lab?: string }).lab ?? "solid,rock,cards,ground"
-    // Depth first, so no surface is shaded that something else covers.
+    // Depth first, so no surface is shaded that something else covers. The rocks hide too little to be worth it.
     let on = film.pass([], depthOf(depth))
     on.setBindGroup(0, this.#common, [view])
-    if (lab.includes("solid")) piano.draw(on, pipes.cutSolid, solids)
-    if (lab.includes("rock")) rocks(on, pipes.cutRock, pipes.cutRock)
-    if (lab.includes("ground")) { on.setBindGroup(1, groups.ice); snow(on, pipes.cutGround) }
+    piano.draw(on, pipes.cutSolid, solids)
+    on.setBindGroup(1, groups.ice)
+    snow(on, pipes.cutGround)
     forest.cut(on, pipes.cut, trees)
-    if (lab.includes("cards")) forest.drawCards(on, pipes.cutCards, false)
+    forest.drawCards(on, pipes.cutCards, false)
     on.end()
     on = film.pass([colour], depthOf(depth, "load"))
     on.setBindGroup(0, this.#common, [view])
     piano.draw(on, pipes.straight.solid, solids)
     rocks(on, pipes.straight.stone, pipes.straight.cap)
     forest.draw(on, pipes.forest, trees)
-    forest.drawCards(on, lab.includes("cards") ? pipes.cardsSeen : pipes.cards, false)
+    forest.drawCards(on, pipes.cardsSeen, false)
     on.setBindGroup(1, groups.ice)
     snow(on, ground)
     on.setPipeline(pipes.heavens)

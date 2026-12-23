@@ -99,7 +99,6 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
     straight: seen(back), mirrored: seen(mirroredBack), forest: spruces("ccw"), forestInCube: spruces("cw"),
     cut: all({ near: cuts(1), middle: cuts(0) }),
     cutSolid: make(solid, { ...depths, group: groups.solid, vertex: "solid", buffers: solidIn, primitive: back }),
-    cutRock: make(rock, { ...depths, group: groups.three, vertex: "rock", buffers: rockIn, primitive: back }),
     cutCards: make(cards, { ...depths, group: groups.two, vertex: "card", fragment: "cutCard", buffers: standsIn, primitive: strip }),
     cutGround: make(ground, { ...depths, group: groups.three, vertex: "ground", buffers: placed }),
     cardsSeen: make(cards, { targets: onHdr, multisample, depthStencil: equal, group: groups.two, vertex: "card", fragment: "distantSeen", buffers: standsIn, primitive: strip }),

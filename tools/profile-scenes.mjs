@@ -145,7 +145,7 @@ try {
     page.on("console", message => { const text = message.text().slice(0, 600); if (message.type() === "error" && !said.has(text) && said.size < 5) console.error([...said.add(text)].at(-1)) })
     await page.route(/render\/worker\.ts|assets\/worker-/, async route => {
       const response = await route.fetch()
-      await route.fulfill({ response, body: `${process.env.LAB ? `self.lab = ${JSON.stringify(process.env.LAB)};` : ""};(${patch})();\n${await response.text()}` })
+      await route.fulfill({ response, body: `(${patch})();\n${await response.text()}` })
     })
     await page.goto(url, { waitUntil: "domcontentloaded" })
     await page.getByText("Play in window", { exact: true }).click({ timeout: 60000 })
