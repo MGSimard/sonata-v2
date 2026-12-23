@@ -28,9 +28,7 @@ export class Graphics {
   #camera: CameraPlace
   #measuring = false
   #covered = 0
-  // Replay physical holds with their original timestamps when quality replaces the worker.
-  #held = new Map<number, Extract<ToWorker, { type: "start" }>>()
-  #pedal?: Extract<ToWorker, { type: "sustain" }>
+  #turn = 0
   #worker: Worker | undefined
   #canvas: HTMLCanvasElement | undefined
   #stopFollowing: (() => void) | undefined
@@ -43,52 +41,52 @@ export class Graphics {
     addEventListener("resize", () => this.#post({ type: "size", size: this.#size() }))
   }
 
+  /** Asks for the Scene. The canvas shows it once its first picture is there. */
   start() {
-    this.#end()
     if (!supported()) return this.onFailure("This browser can't draw off the main thread.")
-    const canvas = document.createElement("canvas")
-    this.#canvas = canvas
-    this.#container.append(canvas)
+    const canvas = this.#canvas ??= this.#open()
+    canvas.style.opacity = "0"
+    this.#stopFollowing?.()
     this.#stopFollowing = followPointers(canvas, (update) => this.#moveCamera(update), rigFor(this.#scene))
+    this.#post({ type: "scene", turn: ++this.#turn, scene: this.#scene, quality: this.#quality, size: this.#size(), camera: this.#camera })
+  }
 
+  #open() {
+    const canvas = document.createElement("canvas")
+    this.#container.append(canvas)
     const offscreen = canvas.transferControlToOffscreen()
     this.#worker = new GraphicsWorker()
     this.#worker.onerror = (event) => this.#fail(event.message)
     this.#worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if (data.type === "failed") this.#fail(data.reason)
-      else if (data.type === "context") this.onContext()
-      else if (data.type === "ready") this.onReady()
       else if (data.type === "readout") this.onReadout(data.readout)
+      // The last Scene may still have had something to say.
+      else if (data.turn !== this.#turn) return
       else if (data.type === "moment") this.onMoment(data.moment)
+      else if (data.type === "context") this.onContext()
+      else {
+        canvas.style.opacity = ""
+        this.onReady()
+      }
     }
-    this.#post(
-      {
-        type: "init", canvas: offscreen, quality: this.#quality, scene: this.#scene, camera: this.#camera, size: this.#size(),
-      },
-      [offscreen],
-    )
+    this.#post({ type: "init", canvas: offscreen }, [offscreen])
     this.#post({ type: "measure", on: this.#measuring })
-    for (const press of this.#held.values()) this.#post(press)
-    if (this.#pedal) this.#post(this.#pedal)
+    return canvas
   }
 
   handle(event: PlayingEvent) {
     if (event.type === "start") {
       const { type, id, note } = event
-      const press = { type, id, note, velocity: event.velocity, time: performance.timeOrigin + event.time }
-      this.#held.set(id, press)
-      this.#post(press)
+      this.#post({ type, id, note, velocity: event.velocity, time: performance.timeOrigin + event.time })
     } else if (event.type === "stop") {
       const { type, id, note, lifted } = event
-      this.#held.delete(id)
       this.#post({ type, id, note, lifted, time: performance.timeOrigin + event.time })
     } else if (event.type === "sustain") {
-      this.#pedal = { type: "sustain", on: event.on, time: performance.timeOrigin + event.time }
-      this.#post(this.#pedal)
+      this.#post({ type: "sustain", on: event.on, time: performance.timeOrigin + event.time })
     }
   }
 
-  /** Some of it is fixed once drawing starts, so this begins again on a new canvas. */
+  /** Some of it is fixed once drawing starts, so this loads the Scene again. */
   setQuality(quality: Quality) {
     if (quality === this.#quality) return
     this.#quality = quality
@@ -131,7 +129,7 @@ export class Graphics {
       this.#worker.terminate()
     }
     this.#canvas?.remove()
-    this.#worker = undefined
+    this.#worker = this.#canvas = undefined
   }
 
   #fail(reason: string) {

@@ -52,5 +52,5 @@ export function traceShadows(gpu: Gpu, { groups, pipes }: Built, film: Film, map
     stamp(pipes.farShadow, Float32Array.of(...cameras.matrix(camera), ...into, haze, 0, 0, 0))
   })
   gpu.shrinker(map)(film.encoder)
-  return () => { near.destroy(); far.destroy() }
+  return () => { gpu.drop(near); gpu.drop(far) }
 }

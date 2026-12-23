@@ -18,6 +18,8 @@ const KINDS = {
 } satisfies Record<string, Omit<GPUBindGroupLayoutEntry, "binding" | "visibility">>
 
 export type Gpu = Awaited<ReturnType<typeof openGpu>>
+/** Stops a Scene from loading further once the player has chosen another. */
+class Left extends Error {}
 
 /** The graphics card, with what every part of the engine needs to put things on it. */
 export async function openGpu(canvas: OffscreenCanvas) {
@@ -32,68 +34,102 @@ export async function openGpu(canvas: OffscreenCanvas) {
   /** Light without alpha, in half the bytes where the card can draw to it. */
   const light: GPUTextureFormat = wanted.includes("rg11b10ufloat-renderable") ? "rg11b10ufloat" : HDR
 
-  function buffer(data: ArrayBufferView, usage: number) {
-    const made = device.createBuffer({ size: Math.ceil(data.byteLength / 4) * 4, usage: usage | COPY_DST, mappedAtCreation: true })
-    new Uint8Array(made.getMappedRange()).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
-    made.unmap()
-    return made
-  }
-  const room = (size: number, usage: number) => device.createBuffer({ size, usage: usage | COPY_DST })
-  const layout = (...names: (keyof typeof KINDS)[]) => device.createBindGroupLayout({
-    entries: names.map((name, binding) => ({ binding, visibility: name === "storage" || name === "uniform" ? BOTH : FRAGMENT, ...KINDS[name] })),
-  })
-  const bind = (to: GPUBindGroupLayout, ...resources: GPUBindingResource[]) =>
-    device.createBindGroup({ layout: to, entries: resources.map((resource, binding) => ({ binding, resource })) })
-  const target = (width: number, height: number, format: GPUTextureFormat, sampleCount = 1, { layers = 1, levels = 1, copied = false } = {}) => device.createTexture({
-    size: [Math.max(1, width), Math.max(1, height), layers], format, sampleCount, mipLevelCount: levels, usage: TARGET | TEXTURE | (copied ? TEXTURE_COPY_SRC | TEXTURE_COPY_DST : 0),
-  })
-
   const halve = device.createShaderModule({ code: HALVE }), smooth = device.createSampler({ magFilter: "linear", minFilter: "linear" })
   const halfIn = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: FRAGMENT, texture: {} }, { binding: 1, visibility: FRAGMENT, sampler: {} }] })
-  const halving = new Map<GPUTextureFormat, GPURenderPipeline>()
-  /** Readies a picture's smaller sizes. Call the result with an encoder whenever the largest has changed. */
-  function shrinker(texture: GPUTexture) {
-    const { format, mipLevelCount, depthOrArrayLayers } = texture
-    let pipe = halving.get(format)
-    if (!pipe) halving.set(format, pipe = device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [halfIn] }), vertex: { module: halve }, fragment: { module: halve, targets: [{ format }] } }))
-    const steps = Array.from({ length: depthOrArrayLayers }, (_, baseArrayLayer) => {
-      const at = (baseMipLevel: number) => texture.createView({ dimension: "2d", baseArrayLayer, arrayLayerCount: 1, baseMipLevel, mipLevelCount: 1 })
-      return Array.from({ length: mipLevelCount - 1 }, (_, i) => ({ view: at(i + 1), group: bind(halfIn, at(i), smooth) }))
-    }).flat()
-    return (encoder: GPUCommandEncoder) => {
-      for (const { view, group } of steps) {
-        const pass = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: "clear", storeOp: "store" }] })
-        pass.setPipeline(pipe)
-        pass.setBindGroup(0, group)
-        pass.draw(3)
-        pass.end()
+  const halving = new Map<GPUTextureFormat, GPURenderPipeline>(), built = new Map<string, Promise<unknown>>()
+
+  /** Everything needed to put things on the card, and to take all that was put there off again. */
+  const shelf = () => {
+    const things = new Set<{ destroy(): void }>()
+    let left = false
+    const own = <T extends { destroy(): void }>(thing: T) => {
+      if (left) {
+        thing.destroy()
+        throw new Left()
+      }
+      things.add(thing)
+      return thing
+    }
+    function buffer(data: ArrayBufferView, usage: number) {
+      const made = own(device.createBuffer({ size: Math.ceil(data.byteLength / 4) * 4, usage: usage | COPY_DST, mappedAtCreation: true }))
+      new Uint8Array(made.getMappedRange()).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
+      made.unmap()
+      return made
+    }
+    const room = (size: number, usage: number) => own(device.createBuffer({ size, usage: usage | COPY_DST }))
+    const layout = (...names: (keyof typeof KINDS)[]) => device.createBindGroupLayout({
+      entries: names.map((name, binding) => ({ binding, visibility: name === "storage" || name === "uniform" ? BOTH : FRAGMENT, ...KINDS[name] })),
+    })
+    const bind = (to: GPUBindGroupLayout, ...resources: GPUBindingResource[]) =>
+      device.createBindGroup({ layout: to, entries: resources.map((resource, binding) => ({ binding, resource })) })
+    const target = (width: number, height: number, format: GPUTextureFormat, sampleCount = 1, { layers = 1, levels = 1, copied = false } = {}) => own(device.createTexture({
+      size: [Math.max(1, width), Math.max(1, height), layers], format, sampleCount, mipLevelCount: levels, usage: TARGET | TEXTURE | (copied ? TEXTURE_COPY_SRC | TEXTURE_COPY_DST : 0),
+    }))
+
+    /** Readies a picture's smaller sizes. Call the result with an encoder whenever the largest has changed. */
+    function shrinker(texture: GPUTexture) {
+      const { format, mipLevelCount, depthOrArrayLayers } = texture
+      let pipe = halving.get(format)
+      if (!pipe) halving.set(format, pipe = device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [halfIn] }), vertex: { module: halve }, fragment: { module: halve, targets: [{ format }] } }))
+      const steps = Array.from({ length: depthOrArrayLayers }, (_, baseArrayLayer) => {
+        const at = (baseMipLevel: number) => texture.createView({ dimension: "2d", baseArrayLayer, arrayLayerCount: 1, baseMipLevel, mipLevelCount: 1 })
+        return Array.from({ length: mipLevelCount - 1 }, (_, i) => ({ view: at(i + 1), group: bind(halfIn, at(i), smooth) }))
+      }).flat()
+      return (encoder: GPUCommandEncoder) => {
+        for (const { view, group } of steps) {
+          const pass = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: "clear", storeOp: "store" }] })
+          pass.setPipeline(pipe)
+          pass.setBindGroup(0, group)
+          pass.draw(3)
+          pass.end()
+        }
       }
     }
-  }
-  /** How many sizes a picture has, down to a single pixel. */
-  const levelsOf = (width: number, height = width) => Math.floor(Math.log2(Math.max(width, height))) + 1
-  function picture([width, height]: readonly [number, number], layers: number, fill: (texture: GPUTexture) => void, format: GPUTextureFormat = "rgba8unorm") {
-    const texture = device.createTexture({ size: [width, height, layers], format, mipLevelCount: levelsOf(width, height), usage: TARGET | TEXTURE | TEXTURE_COPY_DST })
-    fill(texture)
-    const encoder = device.createCommandEncoder()
-    shrinker(texture)(encoder)
-    queue.submit([encoder.finish()])
-    return texture
-  }
+    /** How many sizes a picture has, down to a single pixel. */
+    const levelsOf = (width: number, height = width) => Math.floor(Math.log2(Math.max(width, height))) + 1
+    function picture([width, height]: readonly [number, number], layers: number, fill: (texture: GPUTexture) => void, format: GPUTextureFormat = "rgba8unorm") {
+      const texture = own(device.createTexture({ size: [width, height, layers], format, mipLevelCount: levelsOf(width, height), usage: TARGET | TEXTURE | TEXTURE_COPY_DST }))
+      fill(texture)
+      const encoder = device.createCommandEncoder()
+      shrinker(texture)(encoder)
+      queue.submit([encoder.finish()])
+      return texture
+    }
 
-  return {
-    device, queue, context, screen, light, buffer, room, layout, bind, target, shrinker, levelsOf,
-    timed: wanted.includes("timestamp-query"),
-    /** A picture from its pixels, with its smaller sizes. */
-    pixels: (data: ArrayBufferView, width: number, height = width) =>
-      picture([width, height], 1, texture => queue.writeTexture({ texture }, data as BufferSource, { bytesPerRow: width * 4 }, [width, height])).createView(),
-    /** `srgb` holds colours that the shader reads as light, `premultipliedAlpha` colours that are already multiplied by their alpha. */
-    image: (source: ImageBitmap, { srgb = false, premultipliedAlpha = false } = {}) => picture([source.width, source.height], 1, texture =>
-      queue.copyExternalImageToTexture({ source }, { texture, premultipliedAlpha }, [source.width, source.height]), srgb ? "rgba8unorm-srgb" : "rgba8unorm").createView(),
-    cube: (images: ImageBitmap[]) => picture([images[0]!.width, images[0]!.width], 6, texture => images.forEach((source, layer) =>
-      queue.copyExternalImageToTexture({ source }, { texture, origin: [0, 0, layer], premultipliedAlpha: true }, [source.width, source.height]))).createView({ dimension: "cube" }),
-    volume: (size: readonly [number, number, number], format: GPUTextureFormat = HDR) => device.createTexture({ size: [...size], dimension: "3d", format, usage: TEXTURE | STORAGE_TEXTURE }).createView(),
+    return {
+      device, queue, context, screen, light, buffer, room, layout, bind, target, shrinker, levelsOf,
+      timed: wanted.includes("timestamp-query"),
+      shelf,
+      own,
+      /** Takes off everything that was put there through this shelf, now and from now on. */
+      clear() {
+        left = true
+        for (const thing of things) thing.destroy()
+        things.clear()
+      },
+      /** Takes off one thing early. */
+      drop(thing: { destroy(): void }) {
+        things.delete(thing)
+        thing.destroy()
+      },
+      /** Shaders stay for the whole visit, so coming back to a Scene never compiles them again. */
+      once<T>(name: string, make: () => Promise<T>) {
+        let made = built.get(name) as Promise<T> | undefined
+        if (!made) built.set(name, made = make())
+        return made
+      },
+      /** A picture from its pixels, with its smaller sizes. */
+      pixels: (data: ArrayBufferView, width: number, height = width) =>
+        picture([width, height], 1, texture => queue.writeTexture({ texture }, data as BufferSource, { bytesPerRow: width * 4 }, [width, height])).createView(),
+      /** `srgb` holds colours that the shader reads as light, `premultipliedAlpha` colours that are already multiplied by their alpha. */
+      image: (source: ImageBitmap, { srgb = false, premultipliedAlpha = false } = {}) => picture([source.width, source.height], 1, texture =>
+        queue.copyExternalImageToTexture({ source }, { texture, premultipliedAlpha }, [source.width, source.height]), srgb ? "rgba8unorm-srgb" : "rgba8unorm").createView(),
+      cube: (images: ImageBitmap[]) => picture([images[0]!.width, images[0]!.width], 6, texture => images.forEach((source, layer) =>
+        queue.copyExternalImageToTexture({ source }, { texture, origin: [0, 0, layer], premultipliedAlpha: true }, [source.width, source.height]))).createView({ dimension: "cube" }),
+      volume: (size: readonly [number, number, number], format: GPUTextureFormat = HDR) => own(device.createTexture({ size: [...size], dimension: "3d", format, usage: TEXTURE | STORAGE_TEXTURE })).createView(),
+    }
   }
+  return shelf()
 }
 
 /** Times whole frames on the graphics card, without ever waiting for the result. */
@@ -105,10 +141,10 @@ export class FrameTimer {
   #spare: GPUBuffer[]
   #timing = false
 
-  constructor({ device }: Gpu) {
-    this.#queries = device.createQuerySet({ type: "timestamp", count: 2 })
-    this.#resolved = device.createBuffer({ size: 16, usage: QUERY_RESOLVE | COPY_SRC })
-    this.#spare = Array.from({ length: 4 }, () => device.createBuffer({ size: 16, usage: COPY_DST | MAP_READ }))
+  constructor({ device, own }: Gpu) {
+    this.#queries = own(device.createQuerySet({ type: "timestamp", count: 2 }))
+    this.#resolved = own(device.createBuffer({ size: 16, usage: QUERY_RESOLVE | COPY_SRC }))
+    this.#spare = Array.from({ length: 4 }, () => own(device.createBuffer({ size: 16, usage: COPY_DST | MAP_READ })))
   }
 
   /** For a frame's first pass. */

@@ -39,7 +39,7 @@ export class Still {
   /** `raw` and `depth` are the samples it averages. */
   resize(width: number, height: number, raw: GPUTextureView, depth: GPUTextureView) {
     const { target, bind } = this.#gpu, { groups } = this.#made
-    this.#textures.forEach(texture => texture.destroy())
+    this.#textures.forEach(this.#gpu.drop)
     this.#textures = ([HDR, "r16float", "r32float"] as const).map(format => target(width, height, format))
     const [picture, share, deep] = this.#textures.map(texture => texture.createView()) as [GPUTextureView, GPUTextureView, GPUTextureView]
     this.#views = { picture, share, depth: deep }

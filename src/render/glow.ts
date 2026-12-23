@@ -38,7 +38,7 @@ export class Glow {
 
   /** `picture` is what it reads. */
   resize(width: number, height: number, picture: GPUTextureView) {
-    this.#targets?.textures.forEach(texture => texture.destroy())
+    this.#targets?.textures.forEach(this.#gpu.drop)
     this.#targets = this.makeTargets(width, height, picture)
   }
 

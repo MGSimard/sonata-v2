@@ -2,7 +2,7 @@ import { Show, createEffect, createRoot, flush } from "solid-js"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import type { Moment } from "./audio/ambience"
 import { SOUNDFONTS, type SoundfontId } from "./audio/soundfonts"
-import type { FromWorker } from "./graphics/protocol"
+import type { FromWorker, ToWorker } from "./graphics/protocol"
 import { createSonata } from "./sonata"
 import { createFilled } from "./ui/piano/filled"
 import { lightKeys } from "./ui/piano/lit-keys"
@@ -88,11 +88,15 @@ class FakeWorker {
   constructor() {
     workers.push(this)
   }
-  postMessage() {}
+  /** The Scenes it was asked for. */
+  turns: number[] = []
+  postMessage(message: ToWorker) {
+    if (message.type === "scene") this.turns.push(message.turn)
+  }
   terminate() {}
   /** Something happens in the Scene this worker draws. */
   send(moment: Moment) {
-    this.onmessage!({ data: { type: "moment", moment } })
+    this.onmessage!({ data: { type: "moment", turn: this.turns.at(-1)!, moment } })
   }
 }
 
@@ -107,6 +111,7 @@ beforeEach(() => {
   downloads = Promise.withResolvers()
   downloads.promise.catch(() => {})
   class Element {
+    style = {}
     addEventListener() {}
     append() {}
     remove() {}
@@ -177,9 +182,9 @@ it.each<[string, Moment["kind"][]]>([
     }
     for (const kind of moments) workers.at(-1)!.send({ kind } as Moment)
     const before = later()
-    const drawing = workers.length
+    const { turns } = workers.at(-1)!, asked = turns.length
     sonata.change({ quality: "low" })
-    expect(workers).toHaveLength(drawing + 1)
+    expect(turns).toHaveLength(asked + 1)
     return { before, after: later() }
   }
   const day = await listen([])

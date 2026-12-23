@@ -26,7 +26,7 @@ export class Instrument {
   /** Whether the graphics card has the poses as they are. */
   #posed = false
 
-  constructor(gpu: Gpu, world: World, layout: GPUBindGroupLayout, presses: Float32Array) {
+  constructor(gpu: Gpu, world: World, presses: Float32Array) {
     const { buffer, bind, pixels, image } = gpu, { position, normal, ids, tag, index, palette, porcelain, pinBank, plateRelief, pianistFrom, movingFrom, held } = world
     this.#gpu = gpu
     this.#mechanism = mechanism(world.parts, presses)
@@ -51,7 +51,7 @@ export class Instrument {
     this.#corners = [position, normal, ids, tag].map(data => buffer(data, VERTEX))
     this.#index = buffer(sorted, INDEX)
     const grain = surfaceGrain()
-    this.#group = bind(layout, { buffer: this.#poses }, { buffer: buffer(palette, STORAGE) }, pixels(porcelain.data, porcelain.width), pixels(grain.data, grain.width),
+    this.#group = bind(solidLayout(gpu), { buffer: this.#poses }, { buffer: buffer(palette, STORAGE) }, pixels(porcelain.data, porcelain.width), pixels(grain.data, grain.width),
       image(pinBank), image(plateRelief), { buffer: this.#joints }, { buffer: buffer(held, STORAGE) })
   }
 

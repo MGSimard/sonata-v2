@@ -7,11 +7,10 @@ import { depthOf, Film, fresh } from "../film"
 import { Glow, type Tints } from "../glow"
 import { DEPTH, HDR, INDEX, STORAGE, UNIFORM, type Gpu } from "../gpu"
 import { inView, sides, type Run } from "../groups"
-import { Instrument } from "../instrument"
+import type { Instrument } from "../instrument"
 import { Lens, VIEW } from "../lens"
 import { Still } from "../still"
 import type { SceneView, Sight } from "../view"
-import { loadWorld } from "../world"
 import { furnish, type Room } from "./furnish"
 import { lightRoom, makeLight, roomCameras, type Light } from "./light"
 import { buildPipelines, commonLayout, SPARKS, type Built } from "./pipelines"
@@ -23,10 +22,10 @@ const DUST = 3600
 /** The corners of a box, numbered by their x, y and z sides, then a square for the flare at its foot. */
 const STEM = [[0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5]].flatMap(([a, b, c, d]) => [a!, c!, b!, a!, d!, c!]).concat([8, 9, 10, 10, 11, 8])
 
-export async function openAfterHours(gpu: Gpu, _quality: Quality, presses: Float32Array) {
+export async function openAfterHours(gpu: Gpu, _quality: Quality, playing: Promise<Instrument>) {
   const layout = gpu.device.createBindGroupLayout({ entries: commonLayout }), two = gpu.layout("picture", "picture")
-  const [built, world, room] = await Promise.all([buildPipelines(gpu, layout), loadWorld(), furnish(gpu, two)])
-  return new AfterHours(gpu, layout, built, room, new Instrument(gpu, world, built.groups.solid, presses))
+  const [built, piano, room] = await Promise.all([gpu.once("after-hours", () => buildPipelines(gpu, layout)), playing, furnish(gpu, two)])
+  return new AfterHours(gpu, layout, built, room, piano)
 }
 
 /** Draws the listening room. A moving camera and the sunrise draw everything anew. Otherwise the room is kept, and only the rain on the window and what moves are drawn over it. */
@@ -109,7 +108,7 @@ export class AfterHours implements SceneView {
   release(id: number, time: number) { this.#song.release(id, time) }
 
   resize(width: number, height: number) {
-    if (this.#size[0]) for (const texture of this.#targets.textures) texture.destroy()
+    if (this.#size[0]) for (const texture of this.#targets.textures) this.#gpu.drop(texture)
     this.#size = [width, height]
     const { canvas } = this.#gpu.context
     canvas.width = width

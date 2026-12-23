@@ -7,11 +7,10 @@ import { depthOf, Film, fresh, onto } from "../film"
 import { Glow, type Tints } from "../glow"
 import { DEPTH, HDR, INDEX, UNIFORM, type Gpu } from "../gpu"
 import { inView, sides, type Run } from "../groups"
-import { Instrument } from "../instrument"
+import type { Instrument } from "../instrument"
 import { Lens, VIEW } from "../lens"
 import { Still } from "../still"
 import type { SceneView, Sight } from "../view"
-import { loadWorld } from "../world"
 import { buildPipelines, commonLayout, type Built } from "./pipelines"
 import { flakes, loadIce, plantForest, layRocks, laySnow, standLantern, viewOf } from "./place"
 import { shadowCameras, traceShadows } from "./shadows"
@@ -27,11 +26,11 @@ const WEAVE = [3200, 22] as const
 /** The ice never needs a sharper picture of the clearing than these sizes hold. */
 const MIRROR_LEVELS = 5
 
-export async function openWinter(gpu: Gpu, quality: Quality, presses: Float32Array) {
-  const layout = gpu.device.createBindGroupLayout({ entries: commonLayout }), building = buildPipelines(gpu, layout)
+export async function openWinter(gpu: Gpu, quality: Quality, playing: Promise<Instrument>) {
+  const layout = gpu.device.createBindGroupLayout({ entries: commonLayout }), building = gpu.once("winter", () => buildPipelines(gpu, layout))
   const three = gpu.layout("picture", "picture", "picture"), two = gpu.layout("picture", "picture")
-  const [built, world, ice, rocks, lantern, forest] = await Promise.all([building, loadWorld(), loadIce(gpu), layRocks(gpu, three), standLantern(gpu), plantForest(gpu, three, two)])
-  const things = { ice, rocks, lantern, forest, snow: laySnow(gpu, quality), flakes: flakes(gpu, quality), piano: new Instrument(gpu, world, built.groups.solid, presses) }
+  const [built, piano, ice, rocks, lantern, forest] = await Promise.all([building, playing, loadIce(gpu), layRocks(gpu, three), standLantern(gpu), plantForest(gpu, three, two)])
+  const things = { ice, rocks, lantern, forest, snow: laySnow(gpu, quality), flakes: flakes(gpu, quality), piano }
   return new Winter(gpu, quality, layout, built, things)
 }
 interface Things {
@@ -150,8 +149,8 @@ export class Winter implements SceneView {
     drawAurora(0, { moon: 0, open: 1, active: 1 }, [])
     film.submit()
     traced()
-    samples.destroy()
-    depths.destroy()
+    gpu.drop(samples)
+    gpu.drop(depths)
   }
 
   get timer() { return this.#film.timer }
@@ -169,7 +168,7 @@ export class Winter implements SceneView {
   }
 
   resize(width: number, height: number) {
-    if (this.#size[0]) for (const texture of this.#targets.textures) texture.destroy()
+    if (this.#size[0]) for (const texture of this.#targets.textures) this.#gpu.drop(texture)
     this.#size = [width, height]
     const { canvas } = this.#gpu.context
     canvas.width = width

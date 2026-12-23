@@ -105,5 +105,5 @@ export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built,
     on.end()
     shrinker(plate)(film.encoder)
   }
-  return () => made.forEach(texture => texture.destroy())
+  return () => made.forEach(gpu.drop)
 }

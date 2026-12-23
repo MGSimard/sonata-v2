@@ -6,7 +6,7 @@ import { depthOf, Film, fresh, onto } from "./film"
 import { Glow, type Tints } from "./glow"
 import { COPY_DST, DEPTH, HDR, STORAGE, UNIFORM, type Gpu } from "./gpu"
 import { inView, sides, swimmersInView, woodInView, type Group } from "./groups"
-import { Instrument } from "./instrument"
+import type { Instrument } from "./instrument"
 import { Lens, VIEW } from "./lens"
 import { buildPipelines, FACTS, PACKED, type Built, type Look, type SolidPipes } from "./pipelines"
 import COMMON from "./shaders/common.wgsl?raw"
@@ -14,7 +14,7 @@ import FRAME from "./shaders/frame.wgsl?raw"
 import GATHER from "./shaders/gather.wgsl?raw"
 import { Song, type Kind } from "./song"
 import { GRID, plantTree, type Tree, type TreePipes } from "./tree"
-import { loadFaces, loadWorld, type World } from "./world"
+import { loadFaces } from "./world"
 import type { SceneView, Sight } from "./view"
 
 const PETALS: Record<Quality, number> = { low: 260, medium: 620, high: 1100 }
@@ -28,11 +28,11 @@ const VEIL_CORNERS = 14
 /** The glow's levels from sharp to wide, and their colours. */
 const TINTS: Tints = [[.100, .088, .078], [.140, .100, .076], [.125, .074, .050], [.085, .044, .031], [.055, .026, .028], [.034, .0155, .027], [.021, .0120, .031]]
 
-export async function openHorizon(gpu: Gpu, quality: Quality, presses: Float32Array) {
-  const loading = Promise.all([loadWorld(), loadFaces("horizon"), loadFaces("grove")])
+export async function openHorizon(gpu: Gpu, quality: Quality, playing: Promise<Instrument>) {
+  const loading = Promise.all([playing, loadFaces("horizon"), loadFaces("grove")])
   const tree = plantTree(gpu, quality), layout = gpu.device.createBindGroupLayout({ entries: commonLayout })
-  const [[world, sky, grove], built] = await Promise.all([loading, buildPipelines(gpu, layout, tree, PETALS[quality])])
-  return new Horizon(gpu, quality, presses, tree, world, sky, grove, layout, built)
+  const [[piano, sky, grove], built] = await Promise.all([loading, gpu.once(`horizon ${quality}`, () => buildPipelines(gpu, layout, tree, PETALS[quality]))])
+  return new Horizon(gpu, quality, piano, tree, sky, grove, layout, built)
 }
 
 const both = 3, compute = 4
@@ -70,7 +70,7 @@ export class Horizon implements SceneView {
   #gathered = false
   #lastDrawn = 0
 
-  constructor(gpu: Gpu, quality: Quality, presses: Float32Array, tree: Tree, world: World, sky: ImageBitmap[], grove: ImageBitmap[], layout: GPUBindGroupLayout, built: Built) {
+  constructor(gpu: Gpu, quality: Quality, piano: Instrument, tree: Tree, sky: ImageBitmap[], grove: ImageBitmap[], layout: GPUBindGroupLayout, built: Built) {
     const { device, buffer, room, bind, pixels, cube } = gpu
     this.#gpu = gpu
     this.#built = built
@@ -78,7 +78,7 @@ export class Horizon implements SceneView {
     this.#petals = PETALS[quality]
     this.#song = new Song(gpu)
     this.#shared = room(this.#lens.data.byteLength, UNIFORM)
-    this.#piano = new Instrument(gpu, world, built.groups.solid, presses)
+    this.#piano = piano
     this.#glow = new Glow(gpu, built.glow, TINTS)
 
     const air = noise(), wind = pixels(air.data, air.size), lamps = gpu.volume(GRID)
@@ -99,7 +99,7 @@ export class Horizon implements SceneView {
   release(id: number, time: number) { this.#song.conductor.release(id, time) }
 
   resize(width: number, height: number) {
-    if (this.#size[0]) for (const texture of this.#targets.textures) texture.destroy()
+    if (this.#size[0]) for (const texture of this.#targets.textures) this.#gpu.drop(texture)
     this.#size = [width, height]
     const { canvas } = this.#gpu.context
     canvas.width = width
@@ -142,7 +142,7 @@ export class Horizon implements SceneView {
   #fitLive() {
     const { rect, below } = this.#lens, old = this.#live, width = Math.max(rect[2]!, below[2]!), height = Math.max(rect[3]!, below[3]!)
     if (old && width <= old.size[0] && height <= old.size[1]) return
-    old?.textures.forEach(texture => texture.destroy())
+    old?.textures.forEach(texture => this.#gpu.drop(texture))
     const size: [number, number] = [Math.max(old?.size[0] ?? 0, Math.ceil(width / 128) * 128), Math.max(old?.size[1] ?? 0, Math.ceil(height / 128) * 128)]
     const { target } = this.#gpu, textures = [target(...size, HDR, 4), target(...size, DEPTH, 4), target(...size, HDR)]
     const [raw, depth, picture] = textures.map(texture => texture.createView()) as [GPUTextureView, GPUTextureView, GPUTextureView]

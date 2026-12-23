@@ -1,47 +1,101 @@
 import { HIGHEST_NOTE, LOWEST_NOTE } from "../engine/keymap"
 import { firstPersonView, orbitView, rigFor } from "../graphics/camera"
-import type { FromWorker, ToWorker } from "../graphics/protocol"
+import type { FromWorker, SceneOrder, ToWorker } from "../graphics/protocol"
 import { PerformanceMotion } from "../graphics/motion"
 import { AutoResolution } from "../graphics/resolution"
 import { openAfterHours } from "./after-hours/after-hours"
 import { openGpu } from "./gpu"
 import { openHorizon } from "./horizon"
+import { Instrument } from "./instrument"
+import type { SceneView } from "./view"
 import { openWinter } from "./winter/winter"
+import { loadWorld } from "./world"
 
 const ORIGIN = performance.now()
 /** Press time of a key that was never used. */
 const UNUSED = -1e4
 /** Seconds on this worker's clock, from epoch milliseconds. Small numbers keep GPU precision. */
 const toSeconds = (epochMs: number) => (epochMs - performance.timeOrigin - ORIGIN) / 1000
+const placeOf = (note: number) => (note - LOWEST_NOTE) / (HIGHEST_NOTE - LOWEST_NOTE)
 
 const send = (message: FromWorker) => postMessage(message)
 const fail = (error: unknown) => send({ type: "failed", reason: String(error) })
 const slowest1Percent = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) * 0.99)] ?? 0
 
-async function run({ canvas, quality, scene, camera: firstCamera, size: firstSize }: Extract<ToWorker, { type: "init" }>) {
-  const gpu = await openGpu(canvas)
-  let lost = false
-  gpu.device.lost.then(({ message }) => { lost = true; fail(`The graphics device was lost. ${message}`) })
-  send({ type: "context" })
-  /** Onset, release and velocity per key, then pedal state and transition time. */
-  const presses = new Float32Array((HIGHEST_NOTE - LOWEST_NOTE + 1) * 3 + 2).fill(UNUSED)
-  const view = await { horizon: openHorizon, winter: openWinter, "after-hours": openAfterHours }[scene](gpu, quality, presses)
-  view.onMoment = (moment) => send({ type: "moment", moment })
+const OPEN = { horizon: openHorizon, winter: openWinter, "after-hours": openAfterHours }
 
-  const resolution = new AutoResolution()
-  let size = firstSize
-  let covered = firstSize.covered
+type Start = Extract<ToWorker, { type: "start" }>
+type Stop = Extract<ToWorker, { type: "stop" }>
+/** Onset, release and velocity per key, then pedal state and transition time. */
+const presses = new Float32Array((HIGHEST_NOTE - LOWEST_NOTE + 1) * 3 + 2).fill(UNUSED)
+/** Presses whose key is still down. */
+const held = new Map<number, Start>()
+const motion = new PerformanceMotion()
+let measuring = false
+
+let session: ReturnType<typeof begin> | undefined
+let order!: SceneOrder
+/** Ends the Scene that is drawn or loading. */
+let leave = () => {}
+let view: SceneView | undefined
+/** What a Scene that is still loading has to hear once it is there. */
+let missed: (Start | Stop)[] = []
+
+/** The graphics card and the piano stay for the whole visit, and only the Scene around them changes. */
+async function begin(canvas: OffscreenCanvas) {
+  const gpu = await openGpu(canvas)
+  gpu.device.lost.then(({ message }) => { leave(); fail(`The graphics device was lost. ${message}`) })
+  return { gpu, piano: loadWorld().then(world => new Instrument(gpu, world, presses)) }
+}
+
+async function enter({ turn, scene, quality }: SceneOrder) {
+  leave()
+  view = undefined
+  missed = [...held.values()]
+  let left = false, end = () => {}
+  leave = () => { left = true; end() }
+  try {
+    const { gpu, piano } = await session!
+    if (left) return
+    const own = gpu.shelf()
+    end = own.clear
+    send({ type: "context", turn })
+    const opened = await OPEN[scene](own, quality, piano)
+    // After this turn of the event loop, so what was played while the Scene loaded is in the first picture.
+    await new Promise(resolve => setTimeout(resolve))
+    if (left) return
+    view = opened
+    for (const message of missed.splice(0)) tell(message)
+    const halt = run(opened, own.context.canvas as OffscreenCanvas, turn)
+    end = () => { halt(); own.clear() }
+  } catch (error) {
+    if (!left) fail(error)
+  }
+}
+
+function tell(message: Start | Stop) {
+  if (!view) missed.push(message)
+  else if (message.type === "start") view.press(message.id, placeOf(message.note), toSeconds(message.time))
+  else view.release(message.id, toSeconds(message.time))
+}
+
+/** Draws a Scene for as long as the player stays. Call the result to stop. */
+function run(view: SceneView, canvas: OffscreenCanvas, turn: number) {
+  view.onMoment = moment => send({ type: "moment", turn, moment })
+  const resolution = new AutoResolution(), rig = rigFor(order.scene)
+  let { size, camera: target } = order
+  let covered = size.covered
   let resized = true
-  let target = firstCamera
-  const camera = { ...firstCamera }
+  const camera = { ...target }
   let moving = false
-  const viewpoint = () => (camera.firstPerson ? firstPersonView(camera) : orbitView(camera, rigFor(scene)))
+  const viewpoint = () => (camera.firstPerson ? firstPersonView(camera) : orbitView(camera, rig))
   let position = viewpoint()
-  /** Presses whose key is still down. */
-  const held = new Set<number>()
-  const motion = new PerformanceMotion()
 
   function moveCamera(elapsed: number) {
+    if (order.camera !== target) {
+      target = order.camera
+      moving = true
+    }
     if (!moving) return
     moving = false
     // Sitting down starts from the resting gaze, not from where the player last looked.
@@ -60,7 +114,6 @@ async function run({ canvas, quality, scene, camera: firstCamera, size: firstSiz
     position = viewpoint()
   }
 
-  let measuring = false
   let cpuTimes: number[] = []
   let gpuTimes: number[] = []
   let last = performance.now()
@@ -84,9 +137,11 @@ async function run({ canvas, quality, scene, camera: firstCamera, size: firstSiz
     periodFrames = 0
   }
 
+  let next = 0, shown = 0
   function frame() {
-    if (lost) return
-    requestAnimationFrame(frame)
+    next = requestAnimationFrame(frame)
+    // The page still has the last Scene's picture until this one's first has gone out.
+    if (shown++ === 1) send({ type: "ready", turn })
     const now = performance.now()
     const elapsed = now - last
     last = now
@@ -97,6 +152,9 @@ async function run({ canvas, quality, scene, camera: firstCamera, size: firstSiz
     } else if (now - periodStart > 1000) endPeriod(now)
 
     const seconds = Math.min(0.1, elapsed / 1000)
+    // The piano overlay can change the framing without resizing the canvas.
+    if (size.width !== order.size.width || size.height !== order.size.height) resized = true
+    size = order.size
     if (resized) {
       resized = false
       const scaled = (pixels: number) => Math.max(1, Math.round(pixels * resolution.scale))
@@ -107,64 +165,51 @@ async function run({ canvas, quality, scene, camera: firstCamera, size: firstSiz
       if (Math.abs(size.covered - covered) < 0.5) covered = size.covered
     }
     moveCamera(seconds)
+    if (view.timer) view.timer.on = measuring
     const visible = 1 - Math.min(covered / Math.max(1, size.height), 0.8)
     const time = (now - ORIGIN) / 1000
     if (view.draw(time, { ...position, visible, firstPerson: camera.firstPerson }, motion.amount(time))) periodFrames++
     cpuTimes.push(performance.now() - now)
   }
-
-  // After this turn of the event loop, so what was played while the Scene loaded is in the first picture.
-  setTimeout(() => {
-    last = periodStart = performance.now()
-    frame()
-    send({ type: "ready" })
-  })
-
-  return (message: ToWorker) => {
-    switch (message.type) {
-      case "start": {
-        const { id, note, velocity } = message, time = toSeconds(message.time)
-        held.add(id)
-        motion.play(time)
-        view.press(id, (note - LOWEST_NOTE) / (HIGHEST_NOTE - LOWEST_NOTE), time)
-        presses.set([time, Infinity, velocity], (note - LOWEST_NOTE) * 3)
-        return
-      }
-      case "stop": {
-        const time = toSeconds(message.time)
-        if (!held.delete(message.id)) return
-        view.release(message.id, time)
-        if (!held.size) motion.release(time)
-        if (message.lifted) presses[(message.note - LOWEST_NOTE) * 3 + 1] = time
-        return
-      }
-      case "sustain":
-        presses.set([message.on ? 1 : 0, toSeconds(message.time)], presses.length - 2)
-        return
-      case "size":
-        // The piano overlay can change the framing without resizing the canvas.
-        if (size.width !== message.size.width || size.height !== message.size.height) resized = true
-        size = message.size
-        return
-      case "camera":
-        target = message.camera
-        moving = true
-        return
-      case "measure":
-        measuring = message.on
-        if (view.timer) view.timer.on = message.on
-        return
-    }
-  }
+  frame()
+  return () => cancelAnimationFrame(next)
 }
 
-let handle: ((message: ToWorker) => void) | undefined
-/** What arrived while the Scene was loading. */
-const early: ToWorker[] = []
 onmessage = ({ data }: MessageEvent<ToWorker>) => {
-  if (data.type !== "init") return handle ? handle(data) : void early.push(data)
-  run(data).then((ready) => {
-    handle = ready
-    for (const message of early.splice(0)) ready(message)
-  }).catch(fail)
+  switch (data.type) {
+    case "init":
+      session = begin(data.canvas)
+      return
+    case "scene":
+      order = data
+      void enter(data)
+      return
+    case "start": {
+      const time = toSeconds(data.time)
+      held.set(data.id, data)
+      motion.play(time)
+      tell(data)
+      presses.set([time, Infinity, data.velocity], (data.note - LOWEST_NOTE) * 3)
+      return
+    }
+    case "stop": {
+      if (!held.delete(data.id)) return
+      const time = toSeconds(data.time)
+      tell(data)
+      if (!held.size) motion.release(time)
+      if (data.lifted) presses[(data.note - LOWEST_NOTE) * 3 + 1] = time
+      return
+    }
+    case "sustain":
+      presses.set([data.on ? 1 : 0, toSeconds(data.time)], presses.length - 2)
+      return
+    case "size":
+      order = { ...order, size: data.size }
+      return
+    case "camera":
+      order = { ...order, camera: data.camera }
+      return
+    case "measure":
+      measuring = data.on
+  }
 }

@@ -23,9 +23,13 @@ export interface ViewSize {
   covered: number
 }
 
+/** Asks for a Scene. `turn` counts up, so the page can tell the answers apart. */
+export interface SceneOrder { type: "scene"; turn: number; scene: SceneId; quality: Quality; size: ViewSize; camera: CameraPlace }
+
 /** Times are milliseconds since the Unix epoch, because a worker's clock starts later than the page's. */
 export type ToWorker =
-  | { type: "init"; canvas: OffscreenCanvas; quality: Quality; scene: SceneId; size: ViewSize; camera: CameraPlace }
+  | { type: "init"; canvas: OffscreenCanvas }
+  | SceneOrder
   | { type: "start"; id: number; note: number; velocity: number; time: number }
   | { type: "sustain"; on: boolean; time: number }
   | { type: "stop"; id: number; note: number; lifted: boolean; time: number }
@@ -44,8 +48,9 @@ export interface GraphicsReadout {
 
 export type FromWorker =
   /** The worker has its hold on the GPU and will build the Scene for a while before using it. */
-  | { type: "context" }
-  | { type: "ready" }
+  | { type: "context"; turn: number }
+  /** The Scene's first picture is on its way to the screen. */
+  | { type: "ready"; turn: number }
   | { type: "failed"; reason: string }
   | { type: "readout"; readout: GraphicsReadout }
-  | { type: "moment"; moment: Moment }
+  | { type: "moment"; turn: number; moment: Moment }
