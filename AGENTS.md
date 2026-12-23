@@ -23,6 +23,10 @@ Keep code comments sparse. Write one when it explains something the names and th
 
 Load the `sonata-scene` skill when starting a Scene or continuing work on one.
 
+## Sheets
+
+Read `collection/_template.md` before checking or discussing how a Sheet is written. The owner edits the Sheets and decides every rhythm, line break and note. Report what looks like a slip and leave the file as it is.
+
 ## 3D models
 
 Load the `sonata-blender` skill before building or changing one. The final model always has clean topology. Never voxels, under any circumstance. A voxel or other dense mesh is only ever a source to bake onto the clean model.

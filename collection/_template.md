@@ -14,6 +14,18 @@ Line breaks and spacing are kept exactly. Nothing here is treated as Markdown.
 a 1     Naturals are lowercase letters and digits
 S !     Sharps are capitals and ! @ $ % ^ * (
 _s _1   Stray notes start with _ and are shown underlined (CTRL + the key)
-[asd]   Chord
-{asd}   Roll
-- |     Pauses
+[asd]   Chord, low to high
+{asd}   Roll, in the order played. {[ad]gk} starts with two notes together
+{a s d} Slower roll
+
+a s d   The passage's normal step
+asd     Faster than the normal step
+a | s   Each | is one silent step
+
+A tied group usually fills one step. A run played in even timing stays one string.
+A line ends where a measure ends. Follow the score's lines when they end with the
+phrase. Otherwise give each phrase a line, or half a phrase where the music is dense.
+Measures inside a line aren't marked.
+An opening pickup starts the first line. Later lead-in notes stay in their own measure.
+A blank line starts a new section. Write repeats out in full.
+Write for someone who knows the song. How it feels to play beats exact timing.

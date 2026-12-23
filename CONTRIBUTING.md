@@ -17,7 +17,7 @@ Issues that do not say what kind of report they are, or that lack the detail to 
 
 ## Share a sheet
 
-For a new arrangement or a correction to an existing one, open a **Sheet** issue first and paste the proposed content there. This gives maintainers a chance to check formatting, attribution, and whether it fits the collection. A maintainer may invite you to submit a pull request once the contribution is clear. Do not include sheet music or arrangements unless you have the right to share them; credit the composer and arrangement source.
+For a new arrangement or a correction to an existing one, write it by the rules in [`collection/_template.md`](collection/_template.md), then open a **Sheet** issue and paste the proposed content there. This gives maintainers a chance to check formatting, attribution, and whether it fits the collection. A maintainer may invite you to submit a pull request once the contribution is clear. Do not include sheet music or arrangements unless you have the right to share them; credit the composer and arrangement source.
 
 ## Propose a Scene
 
