@@ -2,10 +2,11 @@ import { breath } from "../../graphics/breath"
 import { spruces } from "../../graphics/groves"
 import type { Quality } from "../../graphics/protocol"
 import { Matrix4, Quaternion, Vector3 } from "../../graphics/space"
-import { HAND_LANTERN, ROCKS, ROCK_KINDS, groundHeight, seeded } from "../../graphics/winter-place"
+import { HAND_LANTERN, ROCKS, ROCK_KINDS, seeded } from "../../graphics/winter-place"
 import { INDEX, VERTEX, type Gpu } from "../gpu"
 import { sides, type Plane } from "../groups"
 import { open, picture as load, picturesIn, type File } from "../world"
+import { moldSnow } from "./snow"
 
 type Vec3 = readonly [number, number, number]
 type View = { eye: Vec3; planes: Plane[] }
@@ -28,38 +29,10 @@ async function hang(opening: Promise<Gpu>, name: string, options?: ImageBitmapOp
   return view
 }
 
-/** Snow out to the hills, with the ice: rings around the piano that widen with distance. */
+/** The ground: snow, with the ice in it. */
 export async function laySnow(opening: Promise<Gpu>, quality: Quality) {
   await breath()
-  const around = { low: 160, medium: 224, high: 288 }[quality], radii = [0]
-  for (let r = 0; r < 115;) radii.push(r += Math.max(.12, r * .03))
-  const position = new Float32Array(radii.length * around * 3), normal = new Float32Array(position.length), index = new Uint32Array((radii.length - 1) * around * 6)
-  radii.forEach((r, ring) => {
-    for (let s = 0; s < around; s++) {
-      const a = s / around * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r
-      position.set([x, groundHeight(x, z), z], (ring * around + s) * 3)
-    }
-  })
-  let at = 0
-  const lean = (i: number, x: number, y: number, z: number) => {
-    normal[i * 3]! += x
-    normal[i * 3 + 1]! += y
-    normal[i * 3 + 2]! += z
-    index[at++] = i
-  }
-  const face = (a: number, b: number, c: number) => {
-    const p = a * 3, q = b * 3, r = c * 3, x = position[q]!, y = position[q + 1]!, z = position[q + 2]!
-    const ux = position[r]! - x, uy = position[r + 1]! - y, uz = position[r + 2]! - z, vx = position[p]! - x, vy = position[p + 1]! - y, vz = position[p + 2]! - z
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
-    lean(a, nx, ny, nz)
-    lean(b, nx, ny, nz)
-    lean(c, nx, ny, nz)
-  }
-  for (let i = 0; i < radii.length - 1; i++) for (let s = 0; s < around; s++) {
-    const a = i * around + s, b = i * around + (s + 1) % around, c = a + around, d = b + around
-    face(a, b, c)
-    face(b, d, c)
-  }
+  const { position, normal, index } = moldSnow({ low: 4, medium: 2, high: 1 }[quality])
   const { buffer } = await opening, corners = [buffer(position, VERTEX), buffer(normal, VERTEX)], indices = buffer(index, INDEX)
   return (on: GPURenderPassEncoder, pipe: GPURenderPipeline) => {
     on.setPipeline(pipe)
