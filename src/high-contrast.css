@@ -31,6 +31,7 @@
 
 :is([data-slot="select-trigger"], [data-slot="accordion-trigger"])::after,
 [data-slot="select-item-indicator"]::before,
+.sheet-arrow, [data-matches] > .lamp,
 :is([data-slot="number-input-decrement"], [data-slot="number-input-increment"])::before,
 .dot {
   background-color: var(--icon, ButtonText);
@@ -47,17 +48,20 @@
 }
 .sheet-scroll:has(> :focus-visible) { outline: 3px solid CanvasText; }
 /* Inside these, so it has to show on Highlight too. The browser would turn currentColor into Highlight. */
-:is(.sheet-btn, .soundfont, .sheet-rows [data-slot="button"]):focus-visible { outline-color: var(--icon, ButtonText); outline-offset: -3px; }
+:is(.sheet-btn, .sheet-switch, .soundfont, .sheet-rows [data-slot="button"]):focus-visible { outline-color: var(--icon, ButtonText); outline-offset: -3px; }
 /* Out over the Scene, so it has an edge on both sides. */
 .transpose [data-slot="slider-thumb"]:has(:focus-visible) { forced-color-adjust: none; box-shadow: 0 0 0 7px Canvas; }
 
 /* Buttons */
 
-.start-primary, .start-secondary, .keycap, .soundfont, .sheet-transpose:not([data-matches]) {
+.start-primary, .start-secondary, .keycap, .soundfont, .sheet-transpose {
   border: 1px solid ButtonText;
   background: ButtonFace;
 }
 .sheet-btn { color: ButtonText; }
+.sheet-switch { background: Canvas; color: ButtonText; }
+.sheet-arrow { opacity: 1; }
+.lamp { border: 1px solid; }
 kbd, .glass-ui kbd { border: 1px solid; }
 :is(button, [data-slot]):is(:disabled, [data-disabled]) { --icon: GrayText; opacity: 1; border-color: GrayText; color: GrayText; }
 
@@ -75,7 +79,7 @@ kbd, .glass-ui kbd { border: 1px solid; }
 :is([data-slot="select-item"], .soundfont-item)[data-highlighted] { outline: 2px solid HighlightText; outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) {
   :is(
-    .start-primary, .start-secondary, .keycap, .soundfont, .sheet-btn,
+    .start-primary, .start-secondary, .keycap, .soundfont, .sheet-btn, .sheet-switch,
     .sheet-rows [data-slot="button"], .bar-controls button, .bar-scene [data-slot="select-trigger"],
     [data-slot="number-input-decrement"], [data-slot="number-input-increment"]
   ):hover:not(:disabled, [data-disabled]) {

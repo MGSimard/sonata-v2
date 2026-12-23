@@ -107,10 +107,12 @@ Tried for Transpose and not chosen: a second wheel, pads, a lever, a stepper, a 
 Settled:
 
 - The reader is a glass panel the player can move and resize anywhere on the screen. It first opens in the middle.
-- The reader picks the columns itself. In Auto, the default, it adds a column while the panel is wide enough to keep each one readable, then carries on to the right, turned one column at a time. A thin bar above the notes shows how much is in view, only while some is hidden. One column scrolls down instead. The choice is Columns, under Display options in the reader.
-- Transpose sits above the notes, because it's set before playing.
-- Transpose shows the Sheet's value, and pressing it sets the piano to it. There is no separate Apply button.
-- Close is an icon button with an X.
+- The reader picks the columns itself. In Auto, the default, it adds a column while the panel is wide enough to keep each one readable, then carries on to the right, turned one column at a time. A thin bar under the notes shows how much is in view, only while some is hidden. One column scrolls down instead. The choice is Columns, under Display options in the reader.
+- The title is a button with a small arrow. Pressing it opens the list of Sheets in place of the notes, and pressing it again goes back to where the player was. Dragging it moves the panel. There is no All Sheets button.
+- What a song is from goes in the line under the title, not in it: "Clint Mansell · Mass Effect 3 · 2012".
+- Controls are grouped by when the player needs them. Transpose and Display options are set before playing, so they sit above the notes. Export, Pop out and YouTube are rarely needed, so they sit in the footer. Close is an X in the corner.
+- Transpose shows the Sheet's value, and pressing it sets the piano to it. There is no separate Apply button. A lamp beside it is hollow, then lit once the piano matches. It never hides or changes size, and no box goes around the number, which would look like a field to type in.
+- The notes run right up to the lines above and below them. The room at their start and end scrolls away with them.
 - The size of the notes is set under Display options in the reader.
 - Notes show in the player's own keyboard layout, following Layout in Settings. Sharps on the number keys are `! @ $ % ^ * (` for everyone, because players know them that way: `docs/research/keyboard-symbols.md`.
 - Export saves the Sheet as it was written, in QWERTY. Notes can't be copied.
@@ -118,6 +120,8 @@ Settled:
 Tried for sharps and not chosen: an arrow with the key, such as ⇧6, and guessing the symbol each keyboard types.
 
 Tried for the reader's columns and not chosen: a Pages count from 1 to 4 on the reader, shrinking the notes to fit, a dimmed next column always in view, following the notes played, one column that glides as the player plays, rows of columns stacked downward, and balanced columns that scroll down together.
+
+Tried for the panel's layout and not chosen: see `docs/research/sheet-reader-header.md`.
 
 ## High contrast mode
 

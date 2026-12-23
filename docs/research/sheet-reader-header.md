@@ -1,6 +1,6 @@
 # Sheet reader header: rules and rejected rounds
 
-Set aside on 23 December 2026 while How to play was settled (issue #29). The prototypes are deleted; start again from these rules.
+The layout was chosen on 23 December 2026. How it works is under "Sheet reader" in `docs/interface.md`.
 
 ## Rules from the owner
 
@@ -21,7 +21,5 @@ Set aside on 23 December 2026 while How to play was settled (issue #29). The pro
 4. Bows out: icons that appear when the Sheet is pointed at.
 5. Spine with every icon in it (Binding), with the title stacked in it (Stacked), and closing while you play (Tucked): buttons weren't grouped by purpose.
 6. First page and Handover: Transpose went away once pressed, it had a petal, and How to read took room in the Sheet.
-
-## Open
-
-- Where Listen on YouTube goes: before the notes or in the footer.
+7. A box around Transpose's number alone: it looks like a number input.
+8. Not picked over Title: Spine (a strip of buttons down the left edge), Outside (buttons floating off the page), Search (the title turns into the search field), Menu (the list drops over the notes) and Cover (Export, Pop out and YouTube behind the title).

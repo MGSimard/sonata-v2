@@ -35,7 +35,7 @@ const signed = (transpose: number) => (transpose > 0 ? `+${transpose}` : transpo
 
 type Props = { sonata: Sonata; sheets: Sheets; sheet: StoredSheet }
 
-export function SheetReader(props: Props) {
+export function SheetReader(props: Props & { hidden?: boolean }) {
   let notes!: HTMLDivElement
   const settings = () => props.sonata.settings()
   // Settings change as one, so these tell the ones that reflow the notes from the rest.
@@ -60,14 +60,18 @@ export function SheetReader(props: Props) {
   let fitted = { left: 0, top: 0, width: 0, height: 0 }
   const rows = () => notes.getElementsByClassName("sheet-line")
 
+  /** Where the first line rests: the room above the notes scrolls away with them. */
+  const restingTop = (view: DOMRect) => view.top + parseFloat(getComputedStyle(notes).paddingTop)
+
   function remember() {
     const view = notes.getBoundingClientRect()
+    const top = restingTop(view)
     const halfColumn = columnStep() / 2
     const isSingle = single()
     for (let line = 0; line < rows().length; line++) {
       const row = rows()[line]!.getBoundingClientRect()
-      if (isSingle ? row.bottom <= view.top + 1 : row.left <= view.left - halfColumn) continue
-      place = { line, passed: isSingle ? Math.max(0, (view.top - row.top) / row.height) : 0 }
+      if (isSingle ? row.bottom <= top + 1 : row.left <= view.left - halfColumn) continue
+      place = { line, passed: isSingle ? Math.max(0, (top - row.top) / row.height) : 0 }
       return
     }
   }
@@ -76,7 +80,7 @@ export function SheetReader(props: Props) {
     const row = rows()[place.line]?.getBoundingClientRect()
     if (row) {
       const view = notes.getBoundingClientRect()
-      if (isSingle) notes.scrollTop += row.top + place.passed * row.height - view.top
+      if (isSingle) notes.scrollTop += row.top + place.passed * row.height - restingTop(view)
       else notes.scrollLeft += row.left - view.left
     }
     fitted = { left: notes.scrollLeft, top: notes.scrollTop, width: notes.clientWidth, height: notes.clientHeight }
@@ -173,7 +177,7 @@ export function SheetReader(props: Props) {
   })
 
   return (
-    <div class="sheet-reader">
+    <div class="sheet-reader" hidden={props.hidden}>
       {/* Set before playing, so it comes first. */}
       <div class="sheet-toolbar">
         <Button
@@ -186,6 +190,7 @@ export function SheetReader(props: Props) {
           }
           onClick={() => props.sonata.change({ transpose: props.sheet.transpose })}
         >
+          <i class="lamp" />
           <span class="sheet-label">Transpose</span>
           <span class="num">{signed(props.sheet.transpose)}</span>
         </Button>

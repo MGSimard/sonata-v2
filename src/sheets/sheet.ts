@@ -95,8 +95,15 @@ export function readLine(line: string): NotePart[] {
   )
 }
 
-/** Who wrote it and when, as far as known. */
-export const creditOf = ({ author, year }: Sheet) => [author, year].filter(Boolean).join(" · ")
+/** "Time (Inception)" is the song and what it's from. */
+const splitTitle = (title: string) => title.match(/^(.+?)\s*\(([^()]+)\)$/)
+
+/** The title without what the song is from. */
+export const songOf = ({ title }: Sheet) => splitTitle(title)?.[1] ?? title
+
+/** Who wrote it, what it's from and when, as far as known. */
+export const creditOf = ({ title, author, year }: Sheet) =>
+  [author, splitTitle(title)?.[2], year].filter(Boolean).join(" · ")
 
 export function sheetToJson({ title, author, year, transpose, youtube, notes }: Sheet) {
   const sheet = { title, author, year, transpose, youtube, notes }

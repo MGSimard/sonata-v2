@@ -1,6 +1,6 @@
 import { expect, it } from "vitest"
 import { sheetFromMarkdown } from "./markdown"
-import { fileNameFor, readLine, readSheet, searchSheets, sheetFromJson, sheetToJson } from "./sheet"
+import { creditOf, fileNameFor, readLine, readSheet, searchSheets, sheetFromJson, sheetToJson, songOf } from "./sheet"
 
 const notes = "[TEMP160 | TRAN0]\n{[^g]jl} q  e\n\n\t_s v x_1 --"
 const full = { title: "Song", author: "Someone", year: 2015, transpose: -3, youtube: "https://youtu.be/abc?t=4", notes }
@@ -75,4 +75,20 @@ it("searches title and author, sorted by title", () => {
   ]
   expect(searchSheets(sheets, "").map(({ title }) => title)).toEqual(["Clair de lune", "Étude 2", "Étude 10"])
   expect(searchSheets(sheets, "chopin etude 1").map(({ title }) => title)).toEqual(["Étude 10"])
+})
+
+it.each([
+  ["Time (Inception)", "Time", "Someone · Inception · 2015"],
+  ["Lost My Pieces (Toradora!)", "Lost My Pieces", "Someone · Toradora! · 2015"],
+  ["Waltz No 1, Op 6 \"Collapse\"", "Waltz No 1, Op 6 \"Collapse\"", "Someone · 2015"],
+  ["(Untitled)", "(Untitled)", "Someone · 2015"],
+  ["Song (Live) again", "Song (Live) again", "Someone · 2015"],
+])("splits %s into the song and its credit", (title, song, credit) => {
+  expect(songOf({ ...full, title })).toBe(song)
+  expect(creditOf({ ...full, title })).toBe(credit)
+})
+
+it("credits only what is known", () => {
+  expect(creditOf({ ...full, author: null, year: null })).toBe("")
+  expect(creditOf({ ...full, title: "Time (Inception)", author: null, year: null })).toBe("Inception")
 })

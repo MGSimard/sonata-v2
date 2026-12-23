@@ -73,6 +73,13 @@ const floatingPanel = definePrimitive({
         },
       },
     }),
+    /** A button on the bar that still moves the panel when it's dragged. */
+    button: slot({
+      attrs: () => ({ type: "button" }),
+      on: {
+        pointerdown: (event, { api, el }) => api.resize.pointerdown(event, KEY, api.heading(), el!),
+      },
+    }),
     grip: slot({
       attrs: () => ({ type: "button" }),
       on: {
@@ -96,6 +103,7 @@ const floatingPanel = definePrimitive({
 export const {
   Root: FloatingPanel,
   Bar: FloatingPanelBar,
+  Button: FloatingPanelButton,
   Grip: FloatingPanelGrip,
   Handle: FloatingPanelHandle,
-} = createParts(floatingPanel, { root: "section", bar: "div", grip: "button", handle: "div" })
+} = createParts(floatingPanel, { root: "section", bar: "div", button: "button", grip: "button", handle: "div" })

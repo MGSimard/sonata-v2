@@ -138,7 +138,6 @@ Use the files in `docs/icons/` as they are. Before drawing or changing one, load
 | `fullscreen-leave.svg` | Two corners drawing together |
 | `settings.svg` | Two switches, one on and one off |
 | `close.svg` | An X, closing a panel |
-| `sheet-list.svg` | An arrow turning back, to all Sheets |
 | `sheet-display.svg` | Two sliding tabs for Sheet text size and columns |
 | `export.svg` | An arrow into a tray, saving a Sheet as a file |
 | `pop-out.svg` | An arrow leaving a frame, a Sheet in its own window |

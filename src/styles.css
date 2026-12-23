@@ -985,15 +985,11 @@
     touch-action: none;
   }
 
-  .sheet-back {
-    flex: none;
-    margin: -0.25rem 0 0 -0.5rem;
-  }
-
   .sheet-heading {
     flex: 1;
     min-width: 0;
     margin: 0;
+    padding-top: 0.0625rem;
   }
 
   .sheet-title {
@@ -1002,6 +998,51 @@
     letter-spacing: 0.014em;
     overflow-wrap: anywhere;
     text-wrap: balance;
+  }
+
+  .sheet-switch {
+    position: relative;
+    margin: -0.25rem -0.5rem;
+    padding: 0.25rem 0.5rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: start;
+    text-shadow: inherit;
+    text-wrap: inherit;
+    cursor: pointer;
+    transition: background-color 150ms var(--ease-out-quad);
+
+    /* The press area is taller than the title. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 50% 0 auto;
+      height: max(100%, var(--sheet-target));
+      translate: 0 -50%;
+    }
+
+    &:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+    @media (hover: hover) and (pointer: fine) { &:hover { background: rgb(241 213 212 / 0.1); } }
+  }
+
+  .sheet-switch-end { white-space: nowrap; }
+
+  .sheet-arrow {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    margin-inline-start: 0.375rem;
+    vertical-align: -0.0625rem;
+    background: currentColor;
+    mask: var(--ui-icon-chevron) center / contain no-repeat;
+    opacity: 0.75;
+    transition: rotate 180ms var(--ease-out-quart);
+
+    [aria-expanded="true"] & { rotate: 180deg; }
   }
 
   .sheet-credit {
@@ -1095,21 +1136,32 @@
     }
   }
 
-  /* Framed while the piano is elsewhere, plain once it matches. */
   .sheet-transpose {
     gap: 0.5rem;
+    margin-inline-start: -0.5rem;
     opacity: 1;
-    box-shadow: inset 0 0 0 1px rgb(241 213 212 / 0.35);
+  }
 
-    &[data-matches] {
-      opacity: 1;
-      box-shadow: none;
-      cursor: pointer;
+  /* Hollow while the piano is elsewhere, lit once it matches. */
+  .lamp {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blush) 70%, transparent);
+
+    [data-matches] > & {
+      background: var(--blossom);
+      box-shadow: 0 0 0.625rem var(--blossom), inset 0 0 0 1px color-mix(in srgb, var(--blossom) 60%, var(--blush));
     }
   }
 
   .sheet-label {
-    opacity: 0.72;
+    opacity: 0.8;
+  }
+
+  :is(.sheet-transpose, .sheet-rows [data-slot="button"]) > .num {
+    font: 400 0.9375rem/1 var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 
   .sheet-toolbar {
@@ -1142,7 +1194,7 @@
       }
     }
 
-    .sheet-back, .sheet-nav {
+    .sheet-nav {
       margin-top: -0.375rem;
     }
 
@@ -1151,13 +1203,19 @@
     }
   }
 
+  /* Over the blur at the edges of the notes, which reaches under both lines. */
+  .sheet-reader > .sheet-toolbar {
+    position: relative;
+    z-index: 1;
+  }
+
   .sheet-toolbar:not(.sheet-foot) {
     padding-bottom: 0.5rem;
     border-bottom: var(--sheet-rule);
   }
 
   .reading-trigger {
-    margin-inline-start: auto;
+    margin-inline: auto -0.5rem;
   }
 
   .reading-options {
@@ -1290,7 +1348,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .sheet-btn {
+    .sheet-btn, .sheet-switch, .sheet-arrow {
       transition: none;
     }
   }
@@ -1332,8 +1390,12 @@
     gap: 0.6rem;
   }
 
+  /* The notes run right up to both lines. Their room is inside, so it scrolls away with them. */
   .sheet-reader {
-    gap: 0.75rem;
+    gap: 0;
+
+    &[hidden] { display: none; }
+    .sheet-notes { padding-block: 0.75rem; }
   }
 
   .sheet-scroll {
@@ -1357,6 +1419,9 @@
 
   @container (height < 18rem) {
     .sheet-title {
+      /* Room for its button, which the cut-off would clip. */
+      margin: -0.25rem -0.5rem;
+      padding: 0.25rem 0.5rem;
       font-size: 1.125rem;
       white-space: nowrap;
       overflow: hidden;
@@ -1368,11 +1433,11 @@
     }
 
     .sheet-reader {
-      gap: 0.375rem;
       overflow-y: auto;
       scrollbar-width: thin;
 
       .sheet-scroll { min-height: 4rem; }
+      .sheet-notes { padding-block: 0.375rem; }
       .sheet-foot { margin-bottom: 0; }
     }
   }
@@ -1385,7 +1450,8 @@
     scrollbar-color: var(--ui-input) transparent;
   }
 
-  /* Stacked layers, each blurring more over a shorter band, so the blur deepens toward the edge. */
+  /* Stacked layers, each blurring more over a shorter band, so the blur deepens toward the edge.
+     It reaches 1px past the edge: where heights are fractional, a row of sharp text would show there. */
   .blur-edge {
     --scroll-area-overflow-y-start: inherit;
     --scroll-area-overflow-y-end: inherit;
@@ -1398,13 +1464,13 @@
     &[data-edge="start"] {
       --reach: var(--scroll-area-overflow-y-start);
       --toward: to top;
-      top: 0;
+      top: -1px;
     }
 
     &[data-edge="end"] {
       --reach: var(--scroll-area-overflow-y-end);
       --toward: to bottom;
-      bottom: 0;
+      bottom: -1px;
     }
 
     span {
