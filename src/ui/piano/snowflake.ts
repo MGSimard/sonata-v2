@@ -10,7 +10,7 @@ export function snowflake(): SceneObject {
   return {
     top: 1.5,
     stir: (side, hard) => void (turn.speed -= (Math.sign(side) || 1) * 3 * hard),
-    draw({ pen, unit, speed, up, lift, seconds }) {
+    draw({ pen, unit, speed, up, lift, seconds, plain }) {
       const aloft = Math.max(0, Math.min(1, lift))
       turn.to = Math.atan(speed / 450) + aloft * Math.PI / 3
       const busy = move(turn, seconds, 0.0005)
@@ -19,6 +19,20 @@ export function snowflake(): SceneObject {
       pen.lineWidth = 2
       pen.lineCap = "round"
       pen.lineJoin = "round"
+
+      if (plain) {
+        pen.translate(0, -unit * 0.55 - up)
+        pen.scale(size, size)
+        pen.rotate(turn.at)
+        pen.lineWidth = 7
+        pen.strokeStyle = plain.edge
+        pen.stroke(crystal)
+        pen.lineWidth = 2.5
+        pen.strokeStyle = plain.shape
+        pen.stroke(crystal)
+        pen.restore()
+        return busy
+      }
 
       pen.save()
       pen.translate(0, unit * 0.31 + up * 0.5)

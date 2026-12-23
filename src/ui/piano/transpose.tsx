@@ -30,6 +30,12 @@ const HIGHEST = middleOf(MAX_TRANSPOSE)
 const middle = (transpose: number) =>
   LOWEST + ((transpose - MIN_TRANSPOSE) / (MAX_TRANSPOSE - MIN_TRANSPOSE)) * (HIGHEST - LOWEST)
 
+const highContrast = matchMedia("(forced-colors: active)")
+const plainColors = (canvas: HTMLElement) => {
+  const { color, outlineColor } = getComputedStyle(canvas)
+  return { shape: color, edge: outlineColor }
+}
+
 /** The canvas around the object, in rem: above the edge of the glass. */
 const ABOVE = 7
 
@@ -63,8 +69,9 @@ export function Transpose(props: { sonata: Sonata }) {
       const up = Math.max(0, lift.at) * tuned("--lift") * one
       const { pen, width } = fit(canvas)
       canvas.style.transform = `translate(${x - width / 2}px)`
+      const plain = highContrast.matches ? plainColors(canvas) : null
       pen.translate(width / 2, ABOVE * one)
-      busy = object.draw({ pen, unit: one * size, x, speed: place.speed * track.clientWidth, up, lift: lift.at, seconds }) || busy
+      busy = object.draw({ pen, unit: one * size, x, speed: place.speed * track.clientWidth, up, lift: lift.at, seconds, plain }) || busy
       label.style.transform = `translate(${x}px, ${-up - object.top * size * one}px)`
       return busy
     })
@@ -72,6 +79,7 @@ export function Transpose(props: { sonata: Sonata }) {
     const resized = new ResizeObserver(wake)
     resized.observe(track)
     addEventListener("input", wake)
+    highContrast.addEventListener("change", wake)
     // Playing close to it stirs it.
     const stop = props.sonata.onPlaying((event) => {
       if (event.type !== "start" || still.matches) return
@@ -86,6 +94,7 @@ export function Transpose(props: { sonata: Sonata }) {
       loop.stop()
       resized.disconnect()
       removeEventListener("input", wake)
+      highContrast.removeEventListener("change", wake)
     }
   })
   createEffect(() => props.sonata.settings().scene, (scene) => {
