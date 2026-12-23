@@ -46,8 +46,7 @@ export function SheetReader(props: Props) {
   const [where, setWhere] = createSignal({ first: 0, total: 1 })
   const lines = createMemo(() => props.sheet.notes.split("\n"))
   const names = createMemo(() => props.sonata.keyNames())
-  const wordsOf = (line: string) =>
-    readLine(line).map((word) => word.map(({ text, stray }) => ({ text: inLayout(text, names()), stray })))
+  const partsOf = (line: string) => readLine(line).map(({ text, stray }) => ({ text: inLayout(text, names()), stray }))
   const matches = () => settings().transpose === props.sheet.transpose
   // A typical long line rather than the longest, so one stray line wraps instead of narrowing every column.
   const typicalLine = createMemo(() => {
@@ -207,24 +206,8 @@ export function SheetReader(props: Props) {
             <For each={lines()} keyed={false}>
               {(line) => (
                 <div class="sheet-line">
-                  <For each={wordsOf(line())}>
-                    {(word) =>
-                      word.some(({ stray }) => stray) ? (
-                        <span class="stray-word">
-                          <For each={word}>
-                            {({ text, stray }) =>
-                              stray ? (
-                                <span class={/[gjpqy]/.test(text) ? "stray tail" : "stray"}>{text}</span>
-                              ) : (
-                                text
-                              )
-                            }
-                          </For>
-                        </span>
-                      ) : (
-                        word[0]!.text
-                      )
-                    }
+                  <For each={partsOf(line())}>
+                    {({ text, stray }) => (stray ? <span class="stray">{text}</span> : text)}
                   </For>
                 </div>
               )}

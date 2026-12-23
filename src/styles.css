@@ -1566,27 +1566,10 @@
     break-inside: avoid;
   }
 
-  /* Moves to the next line whole. The underlines would otherwise let a line break inside a chord. */
-  .stray-word {
-    display: inline-block;
-    max-width: 100%;
-    text-indent: 0;
-  }
-
-  /* Shorter than its letter, so neighbours stay separate, and placed from the baseline. */
-  .stray::after {
-    content: "";
-    position: relative;
-    top: 0.26em;
-    display: inline-block;
-    width: 0.76ch;
-    height: 1px;
-    margin-inline: -0.88ch 0.12ch;
-    background: currentColor;
-  }
-
-  .stray.tail::after {
-    top: 0.4em;
+  /* Shorter than its letter, so neighbours stay separate, and below every tail. */
+  .stray {
+    background: linear-gradient(currentColor, currentColor) center bottom / 76% 1px no-repeat;
+    padding-bottom: 2px;
   }
 
   .sheet-details {

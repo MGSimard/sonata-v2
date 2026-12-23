@@ -58,11 +58,7 @@ it("says what is wrong with Markdown details", () => {
 it("marks Stray notes and leaves the rest of a line as written", () => {
   const plain = (text: string) => ({ text, stray: false })
   const stray = (text: string) => ({ text, stray: true })
-  expect(readLine("  [a_s_1]  S ^ _")).toEqual([
-    [plain("  ")],
-    [plain("[a"), stray("s"), stray("1"), plain("]")],
-    [plain("  ")], [plain("S")], [plain(" ")], [plain("^")], [plain(" ")], [plain("_")],
-  ])
+  expect(readLine("  [a_s_1]  S ^ _")).toEqual([plain("  [a"), stray("s"), stray("1"), plain("]  S ^ _")])
   expect(readLine("")).toEqual([])
 })
 
