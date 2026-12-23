@@ -1,8 +1,10 @@
-// Takes the same pictures of today's app and of the new engine: node tools/engine-shots.mjs <folder> [engine|today] [port]
+// Takes the same pictures of today's app and of the new engine: node tools/engine-shots.mjs <folder> [engine|today] [port], with SCENE=winter for another Scene
 import { chromium } from "playwright-core"
 const [folder, which = "engine", port = 5311] = process.argv.slice(2)
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] })
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } }), said = new Set()
+const scene = process.env.SCENE ?? "horizon"
+await page.addInitScript(scene => { if (!localStorage.getItem("sonata")) localStorage.setItem("sonata", JSON.stringify({ scene })) }, scene)
 let stop
 const stopped = new Promise((_, reject) => { stop = reject })
 stopped.catch(() => {})

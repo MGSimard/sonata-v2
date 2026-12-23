@@ -1,8 +1,10 @@
-// Pictures of the Pianist playing, in today's app or in the new engine: node tools/engine-playing.mjs <folder> [engine|today] [close] [port]
+// Pictures of the Pianist playing, in today's app or in the new engine: node tools/engine-playing.mjs <folder> [engine|today] [close] [port], with SCENE=winter for another Scene
 import { chromium } from "playwright-core"
 const [folder, which = "engine", from = "", port = 5311] = process.argv.slice(2), close = from === "close"
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] })
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }), said = new Set()
+const scene = process.env.SCENE ?? "horizon"
+await page.addInitScript(scene => { if (!localStorage.getItem("sonata")) localStorage.setItem("sonata", JSON.stringify({ scene })) }, scene)
 let stop
 const stopped = new Promise((_, reject) => { stop = reject })
 stopped.catch(() => {})

@@ -100,6 +100,7 @@ export class Lens {
     this.#aside(VIEW.water, 0, 0, -1)
   }
 
+  /** Readies one camera, up to a pixel aside. In the mirrored ones the world is upside down. */
   #aside(view: number, x: number, y: number, up: 1 | -1) {
     const { data } = this, plain = this.#plain, at = view / 4
     data.set(plain, at)
@@ -109,5 +110,11 @@ export class Lens {
     }
     if (up < 0) for (let r = 0; r < 4; r++) data[at + 4 + r]! *= -1
     data.set([this.eye[0], this.eye[1] * up, this.eye[2], 1], at + 16)
+    for (let i = 0; i < 3; i++) {
+      const turn = i === 1 ? up : 1, right = data[20 + i]! * turn, above = data[24 + i]! * turn
+      data[at + 20 + i] = right
+      data[at + 24 + i] = above
+      data[at + 28 + i] = data[28 + i]! * turn - right * x / this.#size[0] - above * y / this.#size[1]
+    }
   }
 }

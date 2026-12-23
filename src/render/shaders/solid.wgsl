@@ -42,8 +42,8 @@ struct Solid {
   o.at = view.vp * vec4f(o.world, 1.);
   return o;
 }
+// A Scene brings the light as skylight(), keytop(), keylight(), edgelight(), lampsOn(), gilt(), LIVELY and HELD, its surroundings() and atmosphere(), and figure() for the Pianist.
 const LID = vec3f(.511, -.860, 0.);
-const KEYLIGHT = vec3f(2.5, 1.25, .86);
 fn strings(world: vec3f, r: vec3f, n: vec3f, rough: f32, kind: f32) -> vec3f {
   let c = surroundings(world, r, rough);
   let hit = world.xz + r.xz * ((.86 - world.y) / min(r.y, -.001));
@@ -52,7 +52,7 @@ fn strings(world: vec3f, r: vec3f, n: vec3f, rough: f32, kind: f32) -> vec3f {
   if (kind > 3.5 || !inward || r.y >= -.02) { return c; }
   let inside = smoothstep(vec2f(-.662, -1.95), vec2f(-.587, -1.80), hit) * smoothstep(vec2f(.624, -.10), vec2f(.530, -.22), hit);
   let string = mix(.75 + .25 * sin(hit.x * 550.), .75, smoothstep(.002, .006, wide * .227));
-  let plate = mix(vec3f(.25, .085, .034) * string, vec3f(.90, .34, .11), 1. - smoothstep(.07 - wide, .10 + wide, strut));
+  let plate = mix(vec3f(.25, .085, .034) * string, vec3f(.90, .34, .11), 1. - smoothstep(.07 - wide, .10 + wide, strut)) * gilt();
   return mix(c, plate * mix(.45, 1., smoothstep(-1.9, -.3, hit.y)), inside.x * inside.y);
 }
 fn shade(i: Solid) -> vec3f {
@@ -87,17 +87,18 @@ fn shade(i: Solid) -> vec3f {
   let ray = reflect(-v, n); let lacquer = metal < .5 && rough < .17;
   let reflected = strings(world, ray, n, select(rough, .03, lacquer), kind);
   let keys = world.y > .654 && world.y < .752 && world.z > 0. && world.z < .2 && abs(world.x) < .615;
-  let open = vec3f(.22, .25, .36) * (.62 + .38 * n.y) + vec3f(.40, .39, .44) * select(0., max(n.y, 0.), keys);
-  let diffuse = base * (open + KEYLIGHT * max(dot(n, SUN), 0.) * select(1., 0., keys));
+  let open = skylight() * (.62 + .38 * n.y) + keytop() * select(0., max(n.y, 0.), keys);
+  let nearby = lampsOn(world, n);
+  let diffuse = base * (open + keylight() * max(dot(n, SUN), 0.) * select(1., 0., keys) + nearby);
   let gloss = (1. - rough) * (1. - rough); let l = normalize(vec3f(.35, 1., .45));
   let spec = pow(max(dot(n, normalize(v + l)), 0.), mix(15., 140., gloss)) * .25;
   let shine = reflected * (.028 + .051 * coat + .47 * fresnel) + .52 * spec;
   let brass = base * (.13 + .34 * max(dot(n, l), 0.) + reflected + spec) * vec3f(1., .81, .61);
   var c = mix(diffuse + gloss * shine, brass, metal);
   let spread = spreadOf(ray);
-  if (casting) { c = castLight(world, frame_, ray, metal, fresnel, reflected, spread); }
+  if (casting) { c = castLight(world, frame_, ray, metal, fresnel, reflected, spread, nearby); }
   else if (lacquer) { c = diffuse * .35 + reflected * (.14 + .86 * pow(1. - facing, 5.)); }
-  else { c += vec3f(.07, .105, .38) * max(0., dot(n, normalize(vec3f(-.5, .3, -1.)))) * .06 * (.19 + fresnel); }
+  else { c += LIVELY * max(0., dot(n, normalize(vec3f(-.5, .3, -1.)))) * .06 * (.19 + fresnel); }
   if (abs(kind - 3.) < .5 && n.z > .95 && ray.y < -.02) {
     let hit = world.xz + ray.xz * ((.717 - world.y) / ray.y); let key = (hit.x / 1.225 + .5) * 52. + .5; let gap = abs(fract(key) - .5);
     var white = smoothstep(0., .06, gap); let step_ = (floor(key) + 5.) % 7.;
@@ -110,13 +111,7 @@ fn shade(i: Solid) -> vec3f {
   if (kind > 5.5) { c *= mix(.3, 1., smoothstep(.095, .28, length(world.xz - vec2f(0., .61)))); }
   let into = max(dot(-v, SUN), 0.);
   if (keys) { c = c * vec3f(.87, .85, 1.) + vec3f(.008, .007, .020); }
-  else { c += vec3f(1., .47, .38) * fresnel * fresnel * smoothstep(-.25, .7, dot(n, SUN)) * (.2 + 1.6 * into * into * into); }
-  c = mix(c, vec3f(.24, .42, 1.), i.highlight * .88);
+  else { c += edgelight() * fresnel * fresnel * smoothstep(-.25, .7, dot(n, SUN)) * (.2 + 1.6 * into * into * into); }
+  c = mix(c, HELD, i.highlight * .88);
   return atmosphere(toDisplay(c), world - view.eye.xyz);
 }
-@fragment fn plain(i: Solid) -> @location(0) vec4f { return vec4f(shade(i), 1.); }
-/** While no music lights the tree. The alpha says empty, solid (a third) or tree (one). */
-@fragment fn silent(i: Solid) -> @location(0) vec4f { return vec4f(packed(shade(i)), .3333); }
-/** With facts for the music's light: none here, only that something covers the sample. */
-struct Marked { @location(0) c: vec4f, @location(1) facts: vec4f }
-@fragment fn lit(i: Solid) -> Marked { return Marked(vec4f(grained(shade(i), i.at.xy), 1.), vec4f(0., 0., 0., 1.)); }

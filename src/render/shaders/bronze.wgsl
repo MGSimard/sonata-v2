@@ -1,5 +1,4 @@
 // The piano's cast frame: sprayed bronze in a binder beneath a thinner, colourless clear coat.
-const SKYLIGHT = vec3f(.22, .25, .36);
 struct Cast { n: vec3f, rough: f32, base: vec3f, visibility: f32 }
 /** The frame's own relief. The look-ups take their steps from outside, because only some pixels come here. */
 fn castSurface(world: vec3f, dx: vec3f, dy: vec3f, normal: vec3f, roughness: f32, pigment: vec3f, pins: bool) -> Cast {
@@ -19,19 +18,21 @@ fn castSurface(world: vec3f, dx: vec3f, dy: vec3f, normal: vec3f, roughness: f32
   o.rough = clamp(o.rough + .12 * grain.a + .048 * grain.b, .16, .36); o.base *= 1. + .32 * grain.b + .11 * grain.a;
   return o;
 }
-fn castLight(world: vec3f, cast_: Cast, ray: vec3f, metal: f32, fresnel: f32, around: vec3f, spread: f32) -> vec3f {
-  let n = cast_.n; let up = .5 + .5 * n.y; let incident = SKYLIGHT * (.22 + 1.65 * up) + KEYLIGHT * (.09 + .78 * max(0., dot(n, SUN)));
+fn castLight(world: vec3f, cast_: Cast, ray: vec3f, metal: f32, fresnel: f32, around: vec3f, spread: f32, nearby: vec3f) -> vec3f {
+  let n = cast_.n; let up = .5 + .5 * n.y; let key = keylight();
+  let incident = skylight() * (.22 + 1.65 * up) + key * (.09 + .78 * max(0., dot(n, SUN))) + .46 * nearby;
   // The metallic powder catches a broad band of sky. The varnish above it mirrors the sun itself with a tighter highlight.
   let sun = max(dot(ray, SUN), 0.);
   // The open side of the lid frames a long strip of sky, which follows the eye across the casting.
   let window = max(dot(ray, normalize(vec3f(.776 - world.x, .86, -.48 - world.z))), 0.);
-  let band = smoothstep(.04, .48, ray.y) * (1. - smoothstep(.66, .97, ray.y)); let above = SKYLIGHT * 2.2 + KEYLIGHT * .19;
+  let band = smoothstep(.04, .48, ray.y) * (1. - smoothstep(.66, .97, ray.y)); let above = skylight() * 2.2 + key * .19;
   // Below the lip the flakes mostly see the dark inner case.
   let opening = smoothstep(-.12, .52, ray.y); let sweep = dot(ray, normalize(vec3f(-.16, .74, -.65))); let strip = exp(-38. * (sweep - .95) * (sweep - .95)) * opening;
-  let broad = around * (.26 + .84 * opening) + KEYLIGHT * pow(sun, mix(46., 10., cast_.rough)) + above * (.08 + 1.6 * pow(window, 8.) + .42 * band + .68 * strip);
+  let broad = around * (.26 + .84 * opening) + key * pow(sun, mix(46., 10., cast_.rough)) + above * (.08 + 1.6 * pow(window, 8.) + .42 * band + .68 * strip);
   let pigmentLight = cast_.base * (incident * (1. - .52 * metal) * (.52 + .48 * up) + metal * broad); let roll = 4. * up * (1. - up);
   let glint = exp(-180. * (ray.y - .78) * (ray.y - .78));
-  let coat = surroundingsAt(world, ray, .085, spread) + 4. * KEYLIGHT * pow(sun, 136.) + above * (7. * pow(window, 64.) + 6. * band * roll + 10. * glint * roll + 4. * pow(max(0., sweep), 64.));
+  let coat = surroundingsAt(world, ray, .085, spread) + 4. * key * pow(sun, 136.) 
+    + (above + .24 * nearby) * (7. * pow(window, 64.) + 6. * band * roll) + (above + .18 * nearby) * (10. * glint * roll + 4. * pow(max(0., sweep), 64.));
   let lit = (pigmentLight + (.082 + .42 * fresnel) * coat) * max(.12, cast_.visibility);
   return lit / (1. + .43 * lit);
 }
