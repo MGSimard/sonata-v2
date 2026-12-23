@@ -6,6 +6,7 @@ import type { Scene } from "./frame"
 import { DEPTH, HDR, type Gpu } from "./gpu"
 import { inView, sides, type Group, type Plane, type Run } from "./groups"
 import { VIEW } from "./lens"
+import { draw, drawAll } from "./surfaces"
 import { all, averaged, multisample, NEAREST, onHdr, type Workshop } from "./workshop"
 
 /** Frames averaged into a picture that is kept. */
@@ -18,9 +19,9 @@ export interface Seen {
   mirrored: boolean
   eye: readonly [number, number, number]
   planes: Plane[]
-  /** Leaves out what must be drawn in every frame, because this picture is kept. */
-  kept: boolean
-  /** The part of the piano and the Pianist to draw, and whether the Pianist is left out. */
+  /** All of it, or only what stands still, or only what moves over that. */
+  part: "whole" | "kept" | "live"
+  /** The parts of the piano and the Pianist to draw, and whether the Pianist is left out. */
   solids: Run[]
   alone: boolean
   /** What is kept is in fixed lights, so whatever mirrors a changing light must be drawn in every frame too. */
@@ -28,9 +29,6 @@ export interface Seen {
   /** Only what sways, or only what doesn't. */
   swaying?: boolean
 }
-
-/** What stands still. `cut` draws its depth alone, for things that cover each other so much that this costs less than shading what is hidden. */
-export interface Standing { cut?: (on: GPURenderPassEncoder) => void; draw: (on: GPURenderPassEncoder) => void }
 
 /** An average of many frames, each a fraction of a pixel aside from the others. It can also hold the depths of the first. */
 export class Average {
@@ -128,11 +126,11 @@ export abstract class Picture {
     let on: GPURenderPassEncoder | undefined, seen: Seen
     if (anew) on = this.stand(...this.samples(), seen = this.see(view, piano.whole(alone), { alone }))
     else {
-      seen = this.see(view, [], { alone, solids: piano.moving(alone), fixed: this.fixed })
+      seen = this.see(view, [], { alone, solids: piano.moving(alone), fixed: this.fixed, part: "live" })
       on = this.resume()
       if (on) {
         film.from(on, view)
-        this.scene.live(on, seen)
+        draw(on, this.scene.look(seen))
       }
     }
     const last = this.finish(on)
@@ -143,20 +141,12 @@ export abstract class Picture {
 
   protected see(view: number, solids: Group[] = [], more: Partial<Seen> = {}): Seen {
     const { lens } = this.scene, [x, y, z] = lens.eye, planes = sides(lens.camera(view))
-    return { view, eye: [x, this.mirrored ? -y : y, z], planes, mirrored: this.mirrored, kept: false, alone: true, fixed: false, solids: inView(solids, planes), ...more }
+    return { view, eye: [x, this.mirrored ? -y : y, z], planes, mirrored: this.mirrored, part: "whole", alone: true, fixed: false, solids: inView(solids, planes), ...more }
   }
 
-  /** Draws what stands still, its depth first if the Scene asks for that. Leaves the pass open. */
+  /** Draws everything in sight and leaves the pass open. */
   protected stand(colours: GPURenderPassColorAttachment[], depth: GPUTextureView, seen: Seen, light?: GPUBindGroup) {
-    const { cut, draw } = this.scene.stand(seen)
-    if (cut) {
-      const on = this.pass([], depthOf(depth), seen.view, light)
-      cut(on)
-      on.end()
-    }
-    const on = this.pass(colours, depthOf(depth, cut ? "load" : "clear"), seen.view, light)
-    draw(on)
-    return on
+    return drawAll(this.scene.look(seen), (shading, cleared) => this.pass(shading ? colours : [], depthOf(depth, cleared ? "clear" : "load"), seen.view, light))
   }
 
   /** The ground mirrors nothing above the horizon. */
@@ -275,7 +265,7 @@ export class Plain extends Picture {
     // The light that comes last lends its place to the stand-in.
     const light = (starting ? behind.at(-1) : behind[0])!, { view, average } = kept.shots[light]!
     // What nothing covers stays open.
-    this.stand([{ ...fresh(raw), clearValue: [0, 0, 0, 2] }], depth, this.see(this.mirrored ? VIEW.mirror : VIEW.still, piano.still, { kept: true, fixed: this.#fixed }), this.#fixed && !starting ? this.#lights[light] : undefined).end()
+    this.stand([{ ...fresh(raw), clearValue: [0, 0, 0, 2] }], depth, this.see(this.mirrored ? VIEW.mirror : VIEW.still, piano.still, { part: "kept", fixed: this.#fixed }), this.#fixed && !starting ? this.#lights[light] : undefined).end()
     if (average.turns === kept.cover.turns) kept.cover.add(film)
     average.add(film)
     if (starting) average.turns = 0

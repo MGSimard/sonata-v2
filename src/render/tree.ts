@@ -4,13 +4,14 @@ import type { Quality } from "../graphics/protocol"
 import type { Point } from "../graphics/space"
 import { COPY_DST, INDEX, STORAGE, UNIFORM, VERTEX, type Gpu } from "./gpu"
 import type { Run } from "./groups"
+import { triangles, type Batch, type Surface } from "./surfaces"
 import SORT from "./shaders/sort.wgsl?raw"
 import TREE from "./shaders/tree.wgsl?raw"
 import type { Grown } from "./tree-worker"
 import TreeWorker from "./tree-worker?worker"
 
-/** The pipelines that draw blossom, wood that may dissolve, and wood that can't. */
-export interface TreePipes { spray: GPURenderPipeline; loose: GPURenderPipeline; whole: GPURenderPipeline }
+/** Blossom, wood that may dissolve, and wood that can't. */
+export type TreeLooks = Record<"spray" | "loose" | "whole", Surface>
 
 type Sprays = ReturnType<typeof blossomTexture>
 
@@ -47,7 +48,7 @@ export const growTree = (quality: Quality) => new Promise<Grown>((resolve, rejec
 export function plantTree(gpu: Gpu, group: GPUBindGroupLayout, sprays: Sprays, { bark, grid, index, groups, wood: corners, leaf, count, embers, blocks }: Grown) {
   const { device, queue, buffer, room, bind } = gpu
   const wood = corners.map(data => buffer(data, VERTEX)), woodIndex = buffer(index, INDEX), leaves = buffer(leaf, STORAGE)
-  const surfaces = bind(group, gpu.pixels(sprays.data, sprays.width), gpu.pixels(bark.data, bark.width), { buffer: leaves })
+  const pictures = [bind(group, gpu.pixels(sprays.data, sprays.width), gpu.pixels(bark.data, bark.width), { buffer: leaves })]
 
   const orders = [0, 1].map(() => room(count * 4, VERTEX | STORAGE)), eyes = [0, 1].map(() => room(16, UNIFORM | COPY_DST))
   const counts = room(4096, STORAGE), slots = room(count * 4, STORAGE), sorting = device.createShaderModule({ code: SORT })
@@ -77,19 +78,10 @@ export function plantTree(gpu: Gpu, group: GPUBindGroupLayout, sprays: Sprays, {
       }
     },
 
-    draw(on: GPURenderPassEncoder, pipes: TreePipes, runs: { whole: Run[]; loose: Run[] }, mirrored: boolean) {
-      on.setBindGroup(1, surfaces)
-      on.setPipeline(pipes.spray)
-      on.setVertexBuffer(0, orders[+mirrored]!)
-      on.draw(4, count)
-      wood.forEach((data, i) => on.setVertexBuffer(i, data))
-      on.setIndexBuffer(woodIndex, "uint32")
-      for (const [pipe, list] of [[pipes.loose, runs.loose], [pipes.whole, runs.whole]] as const) {
-        if (!list.length) continue
-        on.setPipeline(pipe)
-        for (const [from, to] of list) on.drawIndexed((to - from) * 3, 1, from * 3)
-      }
-    },
+    look: ({ spray, loose, whole }: TreeLooks, runs: { whole: Run[]; loose: Run[] }, mirrored: boolean): Batch[] => [
+      { surface: spray, groups: pictures, corners: [orders[+mirrored]!], draws: [[4, count]] },
+      ...[{ surface: whole, runs: runs.whole }, { surface: loose, runs: runs.loose }].map(({ surface, runs }) => ({ surface, groups: pictures, corners: wood, index: woodIndex, draws: triangles(runs) })),
+    ],
   }
 }
 export type Tree = ReturnType<typeof plantTree>

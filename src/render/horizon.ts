@@ -10,12 +10,13 @@ import { COPY_DST, DEPTH, HDR, STORAGE, type Gpu } from "./gpu"
 import { swimmersInView, woodInView } from "./groups"
 import type { Instrument } from "./instrument"
 import { Lens, VIEW } from "./lens"
-import { Average, Picture, type Seen, type Standing } from "./picture"
+import { Average, Picture, type Seen } from "./picture"
 import { buildPipelines, FACTS, PACKED, type Built, type Look } from "./pipelines"
 import COMMON from "./shaders/common.wgsl?raw"
 import FRAME from "./shaders/frame.wgsl?raw"
 import GATHER from "./shaders/gather.wgsl?raw"
 import { Song, type Kind } from "./song"
+import type { Batch } from "./surfaces"
 import { growTree, plantTree, treeShader, type Tree } from "./tree"
 import { loadFaces } from "./world"
 import type { Sight } from "./view"
@@ -144,7 +145,7 @@ class Lit extends Picture {
     const { film, piano } = this.scene
     for (const { average, swaying } of this.#layers) {
       if (average.done) continue
-      this.stand(...this.#into("lit"), this.see(this.mirrored ? VIEW.mirror : VIEW.still, swaying ? [] : piano.still, { kept: true, swaying })).end()
+      this.stand(...this.#into("lit"), this.see(this.mirrored ? VIEW.mirror : VIEW.still, swaying ? [] : piano.still, { part: "kept", swaying })).end()
       average.add(film)
     }
   }
@@ -241,21 +242,12 @@ class Horizon implements Scene {
     return { relit: false, busy: playing }
   }
 
-  stand({ mirrored, kept, eye, planes, solids, swaying }: Seen): Standing {
-    const { pipes } = this.#built, { look } = this.pictures[1], tree = this.#tree, shade = mirrored ? pipes.mirror[kept ? "lit" : look] : kept ? pipes.still : pipes.moving[look]
-    const piano = (on: GPURenderPassEncoder) => this.piano.draw(on, shade.solid, solids)
-    if (swaying === false) return { draw: piano }
-    const wood = woodInView(tree.groups, planes, eye), cut = pipes.cut[mirrored ? "mirror" : kept ? "still" : "moving"]
-    return {
-      cut: on => tree.draw(on, cut, wood, mirrored),
-      draw: on => {
-        piano(on)
-        tree.draw(on, shade, wood, mirrored)
-      },
-    }
+  look({ mirrored, part, eye, planes, solids, swaying }: Seen): Batch[] {
+    const { pipes } = this.#built, { look } = this.pictures[1], tree = this.#tree, kept = part === "kept"
+    if (part === "live") return [this.piano.batch(pipes[mirrored ? "liveBelow" : "live"].solid, solids)]
+    const looks = mirrored ? pipes.mirror[kept ? "lit" : look] : kept ? pipes.still : pipes.moving[look], piano = this.piano.batch(looks.solid, solids)
+    return swaying === false ? [piano] : [piano, ...tree.look(looks, woodInView(tree.groups, planes, eye), mirrored)]
   }
-
-  live(on: GPURenderPassEncoder, { mirrored, solids }: Seen) { this.piano.draw(on, this.#built.pipes[mirrored ? "liveBelow" : "live"].solid, solids) }
 
   /** The embers, the mist and everything the music set loose. */
   loose(on: GPURenderPassEncoder, { mirrored, planes }: Seen) {

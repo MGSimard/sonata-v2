@@ -39,7 +39,7 @@ export const onHdr = [{ format: HDR } as const]
 const nearest: GPUDepthStencilState = { format: DEPTH, depthWriteEnabled: true, depthCompare: "greater" }
 export const NEAREST = {
   nearest, equal: { ...nearest, depthWriteEnabled: false, depthCompare: "equal" }, filled: { ...nearest, depthCompare: "always" },
-  behind: { ...nearest, depthWriteEnabled: false, depthCompare: "greater-equal" }, anywhere: { ...nearest, depthWriteEnabled: false, depthCompare: "always" },
+  standing: { ...nearest, depthCompare: "greater-equal" }, behind: { ...nearest, depthWriteEnabled: false, depthCompare: "greater-equal" }, anywhere: { ...nearest, depthWriteEnabled: false, depthCompare: "always" },
 } satisfies Record<string, GPUDepthStencilState>
 export const multisample = { count: 4 }
 export const strip: GPUPrimitiveState = { topology: "triangle-strip" }
@@ -65,12 +65,20 @@ export async function inTurn<T>(build: () => Promise<T>) {
 /** Makes one Scene's shaders and pipelines. `header` is what all its shaders share, and `common` the group that goes with it. */
 export function workshop({ device }: Gpu, common: GPUBindGroupLayout, header: string) {
   const code = (...parts: string[]) => device.createShaderModule({ code: [FRAME, header, ...parts].join("\n") })
-  const make = (module: GPUShaderModule, { group, vertex = "screen", fragment, targets = [], buffers = [], constants, ...rest }: Recipe) => inTurn(() => device.createRenderPipelineAsync({
-    layout: device.createPipelineLayout({ bindGroupLayouts: [common, ...[group ?? []].flat()] }),
-    vertex: { module, entryPoint: vertex, buffers, constants },
-    fragment: fragment ? { module, entryPoint: fragment, targets, constants } : undefined,
-    ...rest,
-  }))
+  const made = new Map<GPUShaderModule, Map<string, Promise<GPURenderPipeline>>>()
+  /** The same recipe for the same shaders is only built once. */
+  const make = (module: GPUShaderModule, { group, ...recipe }: Recipe) => {
+    const { vertex = "screen", fragment, targets = [], buffers = [], constants, ...rest } = recipe, known = made.get(module) ?? new Map<string, Promise<GPURenderPipeline>>(), key = JSON.stringify(recipe)
+    made.set(module, known)
+    const pipe = known.get(key) ?? inTurn(() => device.createRenderPipelineAsync({
+      layout: device.createPipelineLayout({ bindGroupLayouts: [common, ...[group ?? []].flat()] }),
+      vertex: { module, entryPoint: vertex, buffers, constants },
+      fragment: fragment ? { module, entryPoint: fragment, targets, constants } : undefined,
+      ...rest,
+    }))
+    known.set(key, pipe)
+    return pipe
+  }
   return { code, make }
 }
 export type Workshop = ReturnType<typeof workshop>

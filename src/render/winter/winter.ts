@@ -9,7 +9,8 @@ import { Glow, type Tints } from "../glow"
 import { DEPTH, HDR, INDEX, STORAGE, UNIFORM, type Gpu } from "../gpu"
 import type { Instrument } from "../instrument"
 import { Lens } from "../lens"
-import { Plain, type Seen, type Standing } from "../picture"
+import { Plain, type Seen } from "../picture"
+import { draw, drawAll, type Batch } from "../surfaces"
 import { inView } from "../groups"
 import { buildPipelines, commonLayout, KEPT_GLOW, KEPT_SKY, type Built } from "./pipelines"
 import { flakes, loadIce, plantForest, layRocks, laySnow, standLantern, viewOf } from "./place"
@@ -57,6 +58,7 @@ class Winter implements Scene {
   readonly #held = new Set<number>()
   #ice!: GPUBindGroup
   #flakes!: GPUBindGroup
+  readonly #heavens: Batch
   #moon = -1
   #calm: boolean | undefined
   #lastNote = -100
@@ -67,6 +69,7 @@ class Winter implements Scene {
     this.#built = built
     this.#things = things
     this.piano = things.piano
+    this.#heavens = { surface: pipes.heavens, draws: [[3]] }
     this.lens = new Lens(gpu)
     this.#night = room(this.#sky.byteLength, UNIFORM)
 
@@ -138,21 +141,13 @@ class Winter implements Scene {
     drawEnvironment()
     const samples = target(512, 512, HDR, 4), depths = target(512, 512, DEPTH, 4), raw = samples.createView(), depth = depths.createView(), bare = bind(groups.three, things.ice.relief, things.ice.layers, dark.flat)
     for (let i = 0; i < 6; i++) {
-      const camera = around + i, trees = things.forest.look(viewOf(cameras.eyes[camera]!, cameras.matrix(camera)))
-      let on = film.pass([], depthOf(depth))
-      on.setBindGroup(0, underSky, [camera * 256])
-      things.forest.cut(on, pipes.cut, trees)
-      on.end()
-      on = film.pass([fresh(raw, face(clearing, i))], depthOf(depth, "load"))
-      on.setBindGroup(0, underSky, [camera * 256])
-      things.rocks(on, pipes.mirrored.stone, pipes.mirrored.cap)
-      things.forest.draw(on, pipes.forestInCube, trees)
-      things.forest.drawCards(on, pipes.cards, false)
-      on.setBindGroup(1, bare)
-      things.snow(on, pipes.groundInCube)
-      on.setPipeline(pipes.heavens)
-      on.draw(3)
-      on.end()
+      const camera = around + i, { rocks, forest, snow } = things, { stone, cap, cards } = pipes.mirrored
+      const seen = [...rocks(stone, cap), ...forest.look(pipes.forestInCube, viewOf(cameras.eyes[camera]!, cameras.matrix(camera))), forest.cards(cards, false), snow(pipes.groundInCube, bare), this.#heavens]
+      drawAll(seen, (shading, cleared) => {
+        const on = film.pass(shading ? [fresh(raw, face(clearing, i))] : [], depthOf(depth, cleared ? "clear" : "load"))
+        on.setBindGroup(0, underSky, [camera * 256])
+        return on
+      }).end()
     }
     gpu.shrinker(clearing)(film.encoder)
     const traced = traceShadows(gpu, built, film, shadows, { cameras, at, common: blind, ...things })
@@ -209,64 +204,25 @@ class Winter implements Scene {
     return { relit, lights: sky.open > 0 ? UNDER_AURORA : undefined, busy: this.#held.size > 0 || time - this.#lastNote < LINGERS }
   }
 
-  stand({ mirrored, kept, fixed, eye, planes, solids }: Seen): Standing {
-    const { piano, rocks, forest, snow } = this.#things, { pipes } = this.#built, { solid, stone, cap } = pipes[mirrored ? "mirrored" : "straight"]
-    if (mirrored) return { draw(on) {
-      piano.draw(on, solid, solids)
-      rocks(on, stone, cap)
-      forest.drawCards(on, pipes.cards, true)
-      on.setPipeline(pipes.heavens)
-      on.draw(3)
-    } }
-    const trees = forest.look({ eye, planes })
-    return {
-      // The rocks hide too little to be worth it.
-      cut: on => {
-        if (!fixed) piano.draw(on, pipes.cutSolid, solids)
-        on.setBindGroup(1, this.#ice)
-        snow(on, pipes.cutGround)
-        forest.cut(on, pipes.cut, trees)
-        forest.drawCards(on, pipes.cutCards, false)
-      },
-      draw: on => {
-        if (!fixed) piano.draw(on, solid, solids)
-        rocks(on, stone, cap)
-        forest.draw(on, pipes.forest, trees)
-        forest.drawCards(on, pipes.cardsSeen, false)
-        on.setBindGroup(1, this.#ice)
-        snow(on, kept ? pipes.groundKept : pipes.ground)
-        if (fixed) return
-        on.setPipeline(pipes.heavens)
-        on.draw(3)
-      },
-    }
-  }
-
-  /** Under the aurora the sky moves, and the piano's lacquer mirrors it. */
-  live(on: GPURenderPassEncoder, { mirrored, fixed, alone, planes, solids }: Seen) {
-    const { pipes } = this.#built
-    if (!mirrored) {
-      on.setBindGroup(1, this.#ice)
-      this.#things.snow(on, pipes.ice)
-    }
-    this.piano.draw(on, pipes[mirrored ? "mirrored" : "straight"].solid, fixed ? inView(this.piano.whole(alone), planes) : solids)
-    if (!fixed) return
-    on.setPipeline(pipes.heavens)
-    on.draw(3)
+  /** Under the aurora the sky moves, and the piano's lacquer mirrors it, so both are drawn with what moves. */
+  look({ mirrored, part, fixed, alone, eye, planes, solids }: Seen): Batch[] {
+    const { piano, rocks, forest, snow } = this.#things, { pipes } = this.#built, looks = pipes[mirrored ? "mirrored" : "straight"]
+    if (part === "live") return [...mirrored ? [] : [snow(pipes.ice, this.#ice)], piano.batch(looks.piano, fixed ? inView(piano.whole(alone), planes) : solids), ...fixed ? [this.#heavens] : []]
+    const near = mirrored ? [] : [snow(part === "kept" ? pipes.groundKept : pipes.ground, this.#ice), ...forest.look(pipes.forest, { eye, planes })]
+    return [...fixed ? [] : [piano.batch(mirrored ? looks.piano : pipes.solid, solids), this.#heavens], ...near, forest.cards(looks.cards, mirrored), ...rocks(looks.stone, looks.cap)]
   }
 
   /** The lantern, which flickers, with its pool of light on the ice. */
   loose(on: GPURenderPassEncoder, { mirrored }: Seen) {
     const { pipes } = this.#built, { lantern } = this.#things, { metal, brass, glass } = pipes[mirrored ? "mirrored" : "straight"]
-    lantern(on, metal, "Metal")
-    lantern(on, brass, "Brass")
+    draw(on, [lantern(metal, "Metal"), lantern(brass, "Brass")])
     if (!mirrored) {
       on.setPipeline(pipes.pool)
       on.draw(4)
     }
     on.setPipeline(pipes.halo)
     on.draw(4)
-    lantern(on, glass, "Glass")
+    draw(on, [lantern(glass, "Glass")])
     if (mirrored) this.#snowfall(on, pipes.flakesBelow)
   }
 

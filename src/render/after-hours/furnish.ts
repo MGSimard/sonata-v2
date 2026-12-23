@@ -9,10 +9,11 @@ import { displayJacket } from "../../graphics/record-wall"
 import type { Piece } from "../../graphics/shape"
 import { Matrix4, Quaternion, Vector3 } from "../../graphics/space"
 import { INDEX, STORAGE, VERTEX, type Gpu } from "../gpu"
-import { grouped, inView, type Plane, type Run } from "../groups"
+import { grouped, inView, type Plane } from "../groups"
+import { triangles, type Batch, type Surface } from "../surfaces"
 import { unfold } from "../unfold"
 import { open, picture, picturesIn, type GltfMaterial } from "../world"
-import type { Dressed } from "./pipelines"
+import type { Dressed, Finishes } from "./pipelines"
 
 type Rgb = readonly number[]
 /** A picture on its way to the graphics card. */
@@ -37,7 +38,7 @@ interface Look {
   pictures?: [colour?: Picture, relief?: Picture]
 }
 /** Everything that is drawn at once. */
-interface Batch { as: Dressed; thin: boolean; group: GPUBindGroup; corners: GPUBuffer[]; index: GPUBuffer; groups: ReturnType<typeof grouped>["groups"]; count: number }
+interface Heap { as: Dressed; thin: boolean; pictures: GPUBindGroup; corners: GPUBuffer[]; index: GPUBuffer; groups: ReturnType<typeof grouped>["groups"]; count: number }
 
 /** The Scene's colours are powers of 2.2 of display values, so a file's colours take that curve too. */
 const own = (linear: Rgb) => linear.map(v => (v < .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055) ** 2.2)
@@ -146,8 +147,8 @@ class Workbench {
       const blank = pixels(Uint8Array.of(255, 255, 255, 255), 1), two = layout("picture", "picture")
       return {
         size: [map.width, map.height] as [number, number], paints: buffer(Float32Array.from(this.#paints), STORAGE),
-        batches: await Promise.all(batches.map(async ({ look: { as, thin = false, pictures }, groups, count, corners, index }): Promise<Batch> =>
-          ({ as, thin, groups, count, group: bind(two, await pictures?.[0]?.view ?? blank, await pictures?.[1]?.view ?? blank), corners: corners.map(data => buffer(data, VERTEX)), index: buffer(index, INDEX) }))),
+        batches: await Promise.all(batches.map(async ({ look: { as, thin = false, pictures }, groups, count, corners, index }): Promise<Heap> =>
+          ({ as, thin, groups, count, pictures: bind(two, await pictures?.[0]?.view ?? blank, await pictures?.[1]?.view ?? blank), corners: corners.map(data => buffer(data, VERTEX)), index: buffer(index, INDEX) }))),
       }
     }
   }
@@ -267,53 +268,20 @@ export async function furnish(opening: Promise<Gpu>) {
   const finished = bench.finish()
   await breath()
   const { bytes, wide, deep } = contactShadows(hems), gpu = await opening, { batches, paints, size } = await finished(gpu)
-  const opaque = batches.filter(({ as }) => as !== "glass"), glass = batches.filter(({ as }) => as === "glass")
-
-  const send = (on: GPURenderPassEncoder, { corners, index }: Batch, runs: Run[], buffers = corners.length) => {
-    for (let i = 0; i < buffers; i++) on.setVertexBuffer(i, corners[i]!)
-    on.setIndexBuffer(index, "uint32")
-    for (const [from, to] of runs) on.drawIndexed((to - from) * 3, 1, from * 3)
-  }
-  const whole = ({ count }: Batch): Run[] => [[0, count / 3]]
+  /** Everything but what is one of `without`, drawn as one surface. */
+  const all = (surface: Surface, without: Dressed[], many = 1): Batch[] => batches.filter(({ as }) => !without.includes(as)).map(({ corners, index, count }) => ({ surface, corners, index, draws: [[count, many]] }))
   return {
     paints, contact: gpu.pixels(bytes, wide, deep), size,
     /** Every surface laid out flat on the light map. */
-    lay(on: GPURenderPassEncoder) {
-      for (const { corners, index, count } of batches) {
-        for (let i = 0; i < 3; i++) on.setVertexBuffer(i, corners[i]!)
-        on.setIndexBuffer(index, "uint32")
-        on.drawIndexed(count, 25)
-      }
-    },
-    /** Only where things are. `one` picks a pipeline for surfaces that show one side, `both` for the others. */
-    outline(on: GPURenderPassEncoder, { front, both }: Record<"front" | "both", GPURenderPipeline>, { planes, lightsOn = false, pane = true }: { planes?: Plane[]; lightsOn?: boolean; pane?: boolean } = {}) {
-      for (const batch of opaque) {
-        // The lamp's fabric lets its light through, and its bulb is the light.
-        if (lightsOn && (batch.as === "glow" || batch.as === "shade") || !pane && batch.as === "pane") continue
-        const runs = planes ? inView(batch.groups, planes) : whole(batch)
-        if (!runs.length) continue
-        on.setPipeline(batch.thin ? both : front)
-        send(on, batch, runs, 1)
-      }
-    },
-    /** Every surface that stands still, each with its own finish. `hole` stands in for the pane. */
-    dress(on: GPURenderPassEncoder, pipes: Record<Dressed, GPURenderPipeline>, planes?: Plane[], hole?: GPURenderPipeline) {
-      for (const batch of [...opaque, ...glass]) {
-        const runs = planes ? inView(batch.groups, planes) : whole(batch)
-        if (!runs.length) continue
-        on.setPipeline(batch.as === "pane" && hole || pipes[batch.as])
-        on.setBindGroup(1, batch.group)
-        send(on, batch, runs)
-      }
-    },
+    laid: (surface: Surface) => all(surface, [], 25),
+    /** What stands in the light of the lamp, whose fabric lets its light through, or of the sun. */
+    inLamp: (surface: Surface) => all(surface, ["glass", "glow", "shade"]),
+    inSun: (surface: Surface) => all(surface, ["glass", "pane"]),
+    /** Every surface with its own finish. `hole` stands in for the pane. */
+    look: (finishes: Finishes, light: GPUBindGroup, planes?: Plane[], hole?: Surface) => batches.map(({ as, thin, groups, pictures, corners, index, count }): Batch =>
+      ({ surface: as === "pane" && hole || finishes[as][thin ? "thin" : "closed"], groups: [pictures, light], corners, index, draws: planes ? triangles(inView(groups, planes)) : [[count]] })),
     /** The window, where the rain runs. */
-    pane(on: GPURenderPassEncoder, pipe: GPURenderPipeline) {
-      for (const batch of opaque) if (batch.as === "pane") {
-        on.setPipeline(pipe)
-        on.setBindGroup(1, batch.group)
-        send(on, batch, whole(batch))
-      }
-    },
+    pane: (surface: Surface, light: GPUBindGroup) => batches.filter(({ as }) => as === "pane").map(({ pictures, corners, index, count }): Batch => ({ surface, groups: [pictures, light], corners, index, draws: [[count]] })),
   }
 }
 export type Room = Awaited<ReturnType<typeof furnish>>

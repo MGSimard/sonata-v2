@@ -4,7 +4,8 @@ import type { Glow } from "./glow"
 import type { Gpu } from "./gpu"
 import type { Instrument } from "./instrument"
 import type { Lens } from "./lens"
-import type { Picture, Seen, Standing } from "./picture"
+import type { Picture, Seen } from "./picture"
+import type { Batch } from "./surfaces"
 import type { SceneView, Sight } from "./view"
 
 /** Milliseconds between pictures while nothing plays. What is drawn `over` the picture moves in every frame. */
@@ -35,9 +36,8 @@ export interface Scene {
   resized?(): void
   /** Brings the Scene up to `time` and draws what its light needs. */
   update(time: number, sight: Sight, moved: boolean): News
-  stand(seen: Seen): Standing
-  /** Draws what moves over what was kept. */
-  live(on: GPURenderPassEncoder, seen: Seen): void
+  /** What a view sees. The engine draws it. */
+  look(seen: Seen): Batch[]
   /** Draws what light shines through, over everything else. */
   loose?(on: GPURenderPassEncoder, seen: Seen): void
   /** Draws what falls between the eye and the finished picture. */

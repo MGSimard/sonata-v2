@@ -9,7 +9,8 @@ import { Glow, type Tints } from "../glow"
 import { DEPTH, HDR, INDEX, STORAGE, UNIFORM, type Gpu } from "../gpu"
 import type { Instrument } from "../instrument"
 import { Lens } from "../lens"
-import { Plain, type Seen, type Standing } from "../picture"
+import { Plain, type Seen } from "../picture"
+import { draw, type Batch } from "../surfaces"
 import type { Sight } from "../view"
 import { furnish, type Room } from "./furnish"
 import { lightRoom, makeLight, roomCameras, type Light } from "./light"
@@ -91,7 +92,7 @@ class AfterHours implements Scene {
     this.#shadow = cast => {
       const on = film.pass([], depthOf(player))
       on.setBindGroup(0, blind, [at.sun * 256])
-      if (cast) piano.draw(on, built.pipes.pianoFromSun, piano.figure)
+      if (cast) draw(on, [piano.batch(built.pipes.pianoFromSun, piano.figure)])
       on.end()
     }
     film.begin()
@@ -148,21 +149,10 @@ class AfterHours implements Scene {
     return { relit: false, busy: true, lights: dawn <= 0 ? EVENING : dawn < 1 ? BETWEEN : MORNING }
   }
 
-  stand({ planes, kept, solids }: Seen): Standing {
-    const { pipes, finishes } = this.#built, room = this.#room
-    return { draw: on => {
-      on.setBindGroup(2, this.#kept)
-      this.piano.draw(on, pipes.solid, solids)
-      room.outline(on, pipes, { planes })
-      room.dress(on, finishes, planes, kept ? pipes.hole : undefined)
-    } }
-  }
-
-  live(on: GPURenderPassEncoder, { solids }: Seen) {
-    const { pipes } = this.#built
-    on.setBindGroup(2, this.#kept)
-    this.#room.pane(on, pipes.rain)
-    this.piano.draw(on, pipes.solid, solids)
+  look({ planes, part, solids }: Seen): Batch[] {
+    const { pipes, finishes } = this.#built, room = this.#room, kept = this.#kept
+    if (part === "live") return [...room.pane(pipes.rain, kept), this.piano.batch(pipes.moving, solids)]
+    return [this.piano.batch(pipes.solid, solids), ...room.look(finishes, kept, planes, part === "kept" ? pipes.hole : undefined)]
   }
 
   loose(on: GPURenderPassEncoder) {

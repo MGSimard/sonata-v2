@@ -4,6 +4,7 @@ import { depthOf, type Film, fresh } from "../film"
 import { DEPTH, HDR, type Gpu } from "../gpu"
 import type { Instrument } from "../instrument"
 import { NEAR } from "../lens"
+import { draw, drawAll } from "../surfaces"
 import type { Room } from "./furnish"
 import type { Built } from "./pipelines"
 import { PIANO_GRID, STRINGS, SUN_MAP } from "./plan"
@@ -57,14 +58,12 @@ export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built,
   for (const side of sides) {
     const on = film.pass([fresh(face(light.bulb, side))], depthOf(near))
     on.setBindGroup(0, blind, [(at.lamp + side) * 256])
-    room.outline(on, { front: pipes.fromLamp, both: pipes.fromLamp }, { lightsOn: true })
-    piano.draw(on, pipes.pianoFromLamp, piano.alone)
+    draw(on, [...room.inLamp(pipes.fromLamp), piano.batch(pipes.pianoFromLamp, piano.alone)])
     on.end()
   }
   const sun = film.pass([], depthOf(light.sun.createView()))
   sun.setBindGroup(0, blind, [at.sun * 256])
-  room.outline(sun, { front: pipes.fromSun, both: pipes.fromSun }, { pane: false })
-  piano.draw(sun, pipes.pianoFromSun, piano.alone)
+  draw(sun, [...room.inSun(pipes.fromSun), piano.batch(pipes.pianoFromSun, piano.alone)])
   sun.end()
 
   const compute = (pipe: GPUComputePipeline, common: GPUBindGroup, group: GPUBindGroup, size: readonly number[]) => {
@@ -76,11 +75,10 @@ export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built,
     on.end()
   }
   // Once in the middle of every texel, then around it for those at the edge of a chart, which the first round leaves empty.
-  for (const [map, pipe, patch] of [[light.sharp, pipes.keptSharp, pipes.patchedSharp], [light.soft, pipes.keptSoft, pipes.patchedSoft]] as const) {
+  for (const [map, flat, patch] of [[light.sharp, pipes.keptSharp, pipes.patchedSharp], [light.soft, pipes.keptSoft, pipes.patchedSoft]] as const) {
     let on = film.pass([fresh(map.createView())], depthOf(own(map.width, map.height, DEPTH).createView()))
-    on.setPipeline(pipe)
     on.setBindGroup(0, laying, [0])
-    room.lay(on)
+    draw(on, room.laid(flat))
     on.end()
     const spare = own(map.width, map.height, map.format)
     for (const [from, to] of [[map, spare], [spare, map]] as const) {
@@ -99,13 +97,12 @@ export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built,
   const straight = own(PICTURE, PICTURE, HDR).createView(), turning = bind(layouts.one, straight), over = own(...PLATE, DEPTH).createView()
   const photograph = (into: GPUTexture, common: GPUBindGroup) => {
     for (const side of sides) {
-      let on = film.pass([{ ...fresh(samples, straight), clearValue: BEHIND }], depthOf(depths))
-      on.setBindGroup(0, common, [(at.photo + side) * 256])
-      on.setBindGroup(2, kept)
-      room.outline(on, pipes)
-      room.dress(on, finishes)
-      on.end()
-      on = film.pass([fresh(face(into, side))])
+      drawAll(room.look(finishes, kept), (shading, cleared) => {
+        const on = film.pass(shading ? [{ ...fresh(samples, straight), clearValue: BEHIND }] : [], depthOf(depths, cleared ? "clear" : "load"))
+        on.setBindGroup(0, common, [(at.photo + side) * 256])
+        return on
+      }).end()
+      const on = film.pass([fresh(face(into, side))])
       on.setPipeline(pipes.turned)
       on.setBindGroup(0, common, [0])
       on.setBindGroup(1, turning)
@@ -120,7 +117,7 @@ export function makeLight(gpu: Gpu, { groups: layouts, pipes, finishes }: Built,
     photograph(light.photos[when], photographing[when])
     const plate = light.strings[when], on = film.pass([{ ...fresh(plate.createView({ baseMipLevel: 0, mipLevelCount: 1 })), clearValue: BEHIND }], depthOf(over))
     on.setBindGroup(0, mirrored[when], [at.above * 256])
-    piano.draw(on, pipes.strings, piano.alone)
+    draw(on, [piano.batch(pipes.strings, piano.alone)])
     on.end()
     shrinker(plate)(film.encoder)
   }

@@ -21,18 +21,17 @@ import WATER_NEAR from "./shaders/water-near.wgsl?raw"
 import { glowPipes } from "./glow"
 import { HDR, type Gpu } from "./gpu"
 import { solidIn, solidLayout } from "./instrument"
-import type { TreePipes } from "./tree"
-import { all, averaged, back, BLEND, floats, mirroredBack, multisample, NEAREST, onHdr, strip, workshop, type Recipe } from "./workshop"
+import { surface, type Look as SurfaceLook } from "./surfaces"
+import { all, averaged, BLEND, floats, multisample, NEAREST, onHdr, strip, workshop } from "./workshop"
 
 export const PACKED = "rgb10a2unorm", FACTS = "rgba8unorm"
 /** What a view is drawn with: `silent` while nothing lights the tree, `lit` with what the music's light needs to know. */
 export type Look = "silent" | "lit"
-export interface SolidPipes { solid: GPURenderPipeline }
 
 /** Builds every pipeline while the Scene loads, so nothing stops to compile once it plays. */
 export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout, tree: { code: string; group: GPUBindGroupLayout }, petalCount: number) {
   const { layout, light, screen } = gpu
-  const shop = workshop(gpu, common, COMMON), { code, make } = shop, { nearest, equal, filled, behind } = NEAREST
+  const shop = workshop(gpu, common, COMMON), { code, make } = shop, { filled, behind } = NEAREST
 
   const groups = {
     solid: solidLayout(gpu), storage: layout("storage"),
@@ -47,19 +46,16 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout, tree:
   const sprayIn: GPUVertexBufferLayout[] = [{ arrayStride: 4, stepMode: "instance", attributes: [{ shaderLocation: 0, offset: 0, format: "uint32" }] }]
 
   const solid = code(BRONZE, LAMPLIGHT, OUTDOORS, SOLID_HORIZON, SOLID), wood = code(tree.code)
-  const treeRecipe = (sways: boolean, more: Recipe): Recipe => ({ group: tree.group, multisample, constants: { SWAYS: +sways }, ...more })
-  /** The tree's depth alone. `closed` culls the backs of wood that nothing dissolves. */
-  const cut = (sways: boolean, closed: GPUPrimitiveState): Promise<TreePipes> => all({
-    spray: make(wood, treeRecipe(sways, { vertex: "spray", fragment: "cutBlossom", buffers: sprayIn, primitive: strip, depthStencil: nearest })),
-    loose: make(wood, treeRecipe(sways, { vertex: "wood", fragment: "cutWood", buffers: woodIn, depthStencil: nearest })),
-    whole: make(wood, treeRecipe(sways, { vertex: "wood", buffers: woodIn, primitive: closed, depthStencil: nearest })),
-  })
-  const shade = (look: Look, sways: boolean, closed: GPUPrimitiveState): Promise<TreePipes & SolidPipes> => all({
-    solid: make(solid, { group: groups.solid, vertex: "solid", fragment: look, targets: targets[look], buffers: solidIn, primitive: closed, depthStencil: nearest, multisample }),
-    spray: make(wood, treeRecipe(sways, { vertex: "spray", fragment: `${look}Blossom`, targets: targets[look], buffers: sprayIn, primitive: strip, depthStencil: equal })),
-    loose: make(wood, treeRecipe(sways, { vertex: "wood", fragment: `${look}Wood`, targets: targets[look], buffers: woodIn, depthStencil: equal })),
-    whole: make(wood, treeRecipe(sways, { vertex: "wood", fragment: `${look}Wood`, targets: targets[look], buffers: woodIn, primitive: closed, depthStencil: equal })),
-  })
+  const piano = { module: solid, group: groups.solid, vertex: "solid", buffers: solidIn, closed: true } satisfies SurfaceLook
+  /** Everything that stands in a view. The moving camera also `sways` the tree. The mirrored piano hides too little of itself to draw its depth first. */
+  const seen = (look: Look, { sways = false, mirrored = false }) => {
+    const shared = { targets: targets[look], mirrored }, grown = { ...shared, module: wood, group: tree.group, constants: { SWAYS: +sways } }, bark = { ...grown, vertex: "wood", fragment: `${look}Wood`, buffers: woodIn }
+    return all({
+      solid: surface(shop, { ...piano, ...shared, fragment: look, apart: mirrored ? "alone" : undefined }),
+      spray: surface(shop, { ...grown, vertex: "spray", fragment: `${look}Blossom`, buffers: sprayIn, primitive: strip, first: { fragment: "cutBlossom" } }),
+      loose: surface(shop, { ...bark, first: { fragment: "cutWood" } }), whole: surface(shop, { ...bark, closed: true }),
+    })
+  }
 
   const mixed: GPUColorTargetState[] = [{ format: HDR, blend: BLEND.over }], lights: GPUColorTargetState[] = [{ format: HDR, blend: BLEND.add }]
   const alive = { each: true, sizes: [4, 4, 4, 4] }, silkIn = floats({ sizes: [3] }, alive), skinIn = floats({ sizes: [3, 3, 2, 3, 3] }, alive)
@@ -71,16 +67,15 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout, tree:
   const near = code(RELIT, COMPOSE, COMPOSE_NEAR), kept = code(RELIT, COMPOSE, COMPOSE_KEPT), waterNear = code(RELIT, WATER, WATER_NEAR), waterKept = code(RELIT, WATER, WATER_KEPT)
   const prime = code(PRIME), settle = code(SETTLE)
   const primed = (fragment: string) => make(prime, { group: groups.two, fragment, targets: onHdr, depthStencil: filled, multisample })
-  const moved = (primitive: GPUPrimitiveState) => make(solid, { group: groups.solid, vertex: "solid", fragment: "plain", targets: onHdr, buffers: solidIn, primitive, depthStencil: nearest, multisample })
+  const moved = (mirrored: boolean) => surface(shop, { ...piano, fragment: "plain", mirrored, apart: "alone" })
 
   const [glow, pipes] = await Promise.all([glowPipes(gpu, shop), all({
-    cut: all({ moving: cut(true, back), still: cut(false, back), mirror: cut(false, mirroredBack) }),
-    moving: all({ silent: shade("silent", true, back), lit: shade("lit", true, back) }),
-    still: shade("lit", false, back),
-    mirror: all({ silent: shade("silent", false, mirroredBack), lit: shade("lit", false, mirroredBack) }),
+    moving: all({ silent: seen("silent", { sways: true }), lit: seen("lit", { sways: true }) }),
+    still: seen("lit", {}),
+    mirror: all({ silent: seen("silent", { mirrored: true }), lit: seen("lit", { mirrored: true }) }),
     /** What the notes move, over a kept picture of the rest, and the same for the water. */
-    live: all({ prime: primed("prime"), solid: moved(back) }),
-    liveBelow: all({ prime: primed("primeBelow"), solid: moved(mirroredBack) }),
+    live: all({ prime: primed("prime"), solid: moved(false) }),
+    liveBelow: all({ prime: primed("primeBelow"), solid: moved(true) }),
     settle: make(settle, { group: groups.samples, fragment: "settle", targets: [averaged(HDR), averaged(FACTS)] }),
     settleSolid: make(settle, { group: groups.samples, fragment: "settleSolid", targets: [averaged(HDR)] }),
     depth: make(settle, { group: groups.samples, fragment: "depth", targets: [{ format: "r32float" }] }),

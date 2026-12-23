@@ -4,6 +4,7 @@ import { cross, unit, type Cameras } from "../cameras"
 import { depthOf, type Film, fresh, onto } from "../film"
 import { DEPTH, UNIFORM, type Gpu } from "../gpu"
 import type { Instrument } from "../instrument"
+import { draw, type Surface } from "../surfaces"
 import { LAMP_NEAR, SPAN, SUN_LONG, type Built } from "./pipelines"
 import { viewOf, type Forest, type layRocks, type laySnow } from "./place"
 
@@ -31,16 +32,13 @@ export function traceShadows(gpu: Gpu, { groups, pipes }: Built, film: Film, map
   const cast = (view: GPUTextureView, camera: number, { solid, rock }: typeof pipes.byLamp, trees = false) => {
     const on = film.pass([], depthOf(view))
     on.setBindGroup(0, common, [camera * 256])
-    rocks(on, rock, rock)
-    piano.draw(on, solid, piano.everything)
-    if (trees) forest.cast(on, pipes.outlines, viewOf(cameras.eyes[camera]!, cameras.matrix(camera)))
+    draw(on, [...rocks(rock, rock), piano.batch(solid, piano.everything), ...trees ? forest.cast(pipes.outlines, viewOf(cameras.eyes[camera]!, cameras.matrix(camera))) : []])
     on.end()
   }
-  const stamp = (pipe: GPURenderPipeline, light: Float32Array, first = false) => {
+  const stamp = (surface: Surface, light: Float32Array, first = false) => {
     const on = film.pass([first ? fresh(large) : onto(large)])
     on.setBindGroup(0, common, [0])
-    on.setBindGroup(1, bind(groups.shadows, { buffer: buffer(light, UNIFORM) }, device.createSampler(), near.createView({ dimension: "cube" }), farView))
-    snow(on, pipe)
+    draw(on, [snow(surface, bind(groups.shadows, { buffer: buffer(light, UNIFORM) }, device.createSampler(), near.createView({ dimension: "cube" }), farView))])
     on.end()
   }
   for (let face = 0; face < 6; face++) cast(near.createView({ dimension: "2d", baseArrayLayer: face, arrayLayerCount: 1 }), at.lamp + face, pipes.byLamp)

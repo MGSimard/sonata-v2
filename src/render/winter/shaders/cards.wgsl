@@ -17,16 +17,10 @@ fn painted(i: Card, s: Step, c: vec4f) -> vec4f {
   let base = c.rgb / c.a; let v = seen / c.a * 2. - 1.; let up = vec3f(0., 1., 0.);
   return vec4f(forestLight(i.world, normalize(i.right * v.x + up * v.y + cross(i.right, up) * v.z), base * base, .8), smoothstep(.35, .72, c.a));
 }
-@fragment fn distant(i: Card) -> @location(0) vec4f {
-  let s = stepOf(i); let c = textureSampleGrad(colour, edge, s.at, s.x, s.y); let shown = painted(i, s, c);
-  // Only the ice shows pictures of the trees that the eye can pass.
-  if (c.a < .35 || (view.eye.y < 0. && s.mask >= corridor(i.world))) { discard; }
-  return shown;
-}
-// The eye's own view: depth first, so only the trees that show are shaded.
 @fragment fn cutCard(i: Card) -> @builtin(sample_mask) u32 {
   let s = stepOf(i); let mask = coverage(smoothstep(.35, .72, textureSampleGrad(colour, edge, s.at, s.x, s.y).a), i.at.xy);
-  if (mask == 0u) { discard; }
+  // Only the ice shows pictures of the trees that the eye can pass.
+  if (mask == 0u || (view.eye.y < 0. && s.mask >= corridor(i.world))) { discard; }
   return mask;
 }
-@fragment fn distantSeen(i: Card) -> @location(0) vec4f { let s = stepOf(i); return painted(i, s, textureSampleGrad(colour, edge, s.at, s.x, s.y)); }
+@fragment fn distant(i: Card) -> @location(0) vec4f { let s = stepOf(i); return painted(i, s, textureSampleGrad(colour, edge, s.at, s.x, s.y)); }

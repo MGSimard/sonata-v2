@@ -1,6 +1,7 @@
 import { mechanism } from "../graphics/grand.mjs"
 import { INDEX, STORAGE, VERTEX, type Gpu } from "./gpu"
 import type { Group, Run } from "./groups"
+import { triangles, type Batch, type Surface } from "./surfaces"
 import { seatPianist } from "./pianist"
 import GLAZE from "./shaders/glaze.wgsl?raw"
 import type { World } from "./world"
@@ -43,7 +44,7 @@ export class Instrument {
   readonly #joints: GPUBuffer
   readonly #corners: GPUBuffer[]
   readonly #index: GPUBuffer
-  readonly #group: GPUBindGroup
+  readonly #groups: GPUBindGroup[]
   readonly #ends: [pianist: number, action: number, end: number]
   /** Whether the graphics card has the poses as they are. */
   #posed = false
@@ -65,8 +66,8 @@ export class Instrument {
     this.#ends = [pianistFrom / 3, movingFrom / 3, index.length / 3]
     this.#corners = [position, normal, ids, tag].map(data => buffer(data, VERTEX))
     this.#index = buffer(index, INDEX)
-    this.#group = bind(solidLayout(gpu), { buffer: this.#poses }, { buffer: buffer(palette, STORAGE) }, glaze(gpu, carving, gold), pixels(grain.data, grain.width),
-      image(pinBank), image(plateRelief), { buffer: this.#joints }, { buffer: buffer(held, STORAGE) })
+    this.#groups = [bind(solidLayout(gpu), { buffer: this.#poses }, { buffer: buffer(palette, STORAGE) }, glaze(gpu, carving, gold), pixels(grain.data, grain.width),
+      image(pinBank), image(plateRelief), { buffer: this.#joints }, { buffer: buffer(held, STORAGE) })]
   }
 
   /** Moves the keys and hammers. Returns whether any of them turned since the last `send`. */
@@ -103,12 +104,5 @@ export class Instrument {
   get figure(): Run[] { return [[this.#ends[0], this.#ends[1]]] }
   get alone(): Run[] { return [[0, this.#ends[0]], [this.#ends[1], this.#ends[2]]] }
 
-  draw(on: GPURenderPassEncoder, pipe: GPURenderPipeline, runs: Run[]) {
-    if (!runs.length) return
-    on.setPipeline(pipe)
-    on.setBindGroup(1, this.#group)
-    this.#corners.forEach((data, i) => on.setVertexBuffer(i, data))
-    on.setIndexBuffer(this.#index, "uint32")
-    for (const [from, to] of runs) on.drawIndexed((to - from) * 3, 1, from * 3)
-  }
+  batch(surface: Surface, runs: Run[]): Batch { return { surface, groups: this.#groups, corners: this.#corners, index: this.#index, draws: triangles(runs) } }
 }

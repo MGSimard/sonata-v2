@@ -47,7 +47,6 @@ override WIDE: f32 = 1.;
 }
 @fragment fn keepSharp(i: Placed) -> @location(0) vec4f { pixel = i.at.xy; let n = normalize(i.N); return vec4f(lampVisibility(i.world, n), select(128. / 255., 1., sunlit(i.world, n) > 0.), 0., 1.); }
 @fragment fn keepSoft(i: Placed) -> @location(0) vec4f { let n = normalize(i.N); return vec4f(coveFrom(i.world, n), furnitureShade(i.world, n)); }
-@fragment fn nothing() -> @location(0) vec4f { return vec4f(0.); }
 
 var<private> world: vec3f;
 var<private> uv: vec2f;

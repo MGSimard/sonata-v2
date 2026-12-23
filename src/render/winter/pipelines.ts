@@ -8,8 +8,9 @@ import LAMPLIGHT from "../shaders/lamplight.wgsl?raw"
 import OUTDOORS from "../shaders/outdoors.wgsl?raw"
 import SOLID from "../shaders/solid.wgsl?raw"
 import { stillPipes } from "../picture"
+import { only, surface } from "../surfaces"
 import { all, back, BLEND, floats, inTurn, mirroredBack, multisample, NEAREST, onHdr, strip, workshop } from "../workshop"
-import type { CutPipes, SprucePipes } from "./place"
+import type { SpruceLooks } from "./place"
 import AURORA from "./shaders/aurora.wgsl?raw"
 import CARDS from "./shaders/cards.wgsl?raw"
 import FLAKES from "./shaders/flakes.wgsl?raw"
@@ -53,7 +54,7 @@ export const commonLayout: GPUBindGroupLayoutEntry[] = [
 
 /** Builds every pipeline while the Scene loads, so nothing stops to compile once it plays. */
 export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
-  const { device, layout, light, screen } = gpu, shop = workshop(gpu, common, `${PLACE}\n${NIGHT}`), { code, make } = shop, { nearest, equal, behind, anywhere } = NEAREST
+  const { device, layout, light, screen } = gpu, shop = workshop(gpu, common, `${PLACE}\n${NIGHT}`), { code, make } = shop, { nearest, behind, anywhere } = NEAREST
   const groups = {
     solid: solidLayout(gpu), three: layout("picture", "picture", "picture"), two: layout("picture", "picture"), curtains: layout("uniform", "storage"),
     spinning: device.createBindGroupLayout({ entries: [{ binding: 0, visibility: 4, buffer: {} }, { binding: 1, visibility: 4, buffer: { type: "storage" } }] }),
@@ -73,42 +74,43 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
   const solid = code(BRONZE, LAMPLIGHT, OUTDOORS, SOLID_WINTER, SOLID), rock = code(ROCKS), spruce = code(FOREST_LIGHT, SPRUCE), cards = code(FOREST_LIGHT, CARDS), ground = code(GROUND), sky = code(SKY)
   const lantern = code(LANTERN), flakes = code(FLAKES), shadows = code(SHADOWS)
 
-  const standing = { targets: onHdr, depthStencil: { ...nearest, depthCompare: "greater-equal" } as const, multisample }, clear = { targets: mixed, depthStencil: behind, multisample }
-  /** What a view of the clearing is drawn with, straight or mirrored. */
-  const seen = (primitive: GPUPrimitiveState) => all({
-    solid: make(solid, { ...standing, group: groups.solid, vertex: "solid", fragment: "moonlitSolid", buffers: solidIn, primitive }),
-    stone: make(rock, { ...standing, group: groups.three, vertex: "rock", fragment: "stone", buffers: rockIn, primitive }),
-    cap: make(rock, { ...standing, group: groups.three, vertex: "rock", fragment: "cap", buffers: rockIn, primitive }),
-    metal: make(lantern, { ...standing, vertex: "lantern", fragment: "metal", buffers: placed, primitive, constants: { BRASS: 0 } }),
-    brass: make(lantern, { ...standing, vertex: "lantern", fragment: "metal", buffers: placed, primitive, constants: { BRASS: 1 } }),
-    glass: make(lantern, { ...clear, vertex: "lantern", fragment: "glass", buffers: placed, primitive }),
-  })
-  const spruces = (frontFace: GPUFrontFace): Promise<SprucePipes> => {
-    const one = (fragment: string) => make(spruce, { targets: onHdr, multisample, group: groups.three, vertex: "spruce", fragment, buffers: spruceIn, primitive: { frontFace }, depthStencil: equal })
-    return all({ bark: one("bark"), settled: one("settled"), needles: one("needles") })
+  const clear = { targets: mixed, depthStencil: behind, multisample }, lit = { module: lantern, vertex: "lantern", buffers: placed, closed: true }
+  const pianoed = { group: groups.solid, vertex: "solid", buffers: solidIn }, rocky = { group: groups.three, vertex: "rock", buffers: rockIn }, wooded = { group: groups.three, vertex: "spruce", buffers: spruceIn }
+  const instrument = { module: solid, ...pianoed, fragment: "moonlitSolid", closed: true }
+  /** What a view of the clearing is drawn with, straight or mirrored. The rocks and the mirrored piano hide too little of themselves to draw their depth first. */
+  const seen = (mirrored: boolean) => {
+    const stone = { module: rock, ...rocky, closed: true, mirrored, apart: "alone" } as const
+    return all({
+      piano: surface(shop, { ...instrument, mirrored, apart: "alone" }),
+      stone: surface(shop, { ...stone, fragment: "stone" }), cap: surface(shop, { ...stone, fragment: "cap" }),
+      cards: surface(shop, { module: cards, mirrored, group: groups.two, vertex: "card", fragment: "distant", buffers: standsIn, primitive: strip, first: { fragment: "cutCard" } }),
+      metal: surface(shop, { ...lit, mirrored, fragment: "metal", constants: { BRASS: 0 }, apart: "alone" }), brass: surface(shop, { ...lit, mirrored, fragment: "metal", constants: { BRASS: 1 }, apart: "alone" }),
+      glass: surface(shop, { ...lit, mirrored, fragment: "glass", targets: mixed, apart: "over" }),
+    })
   }
-  /** Depth alone, for all that stands. Wood that nothing dissolves needs no fragment shader. */
-  const depths = { depthStencil: nearest, multisample }, cut = (fragment?: string, constants?: Record<string, number>) => make(spruce, { ...depths, group: groups.three, vertex: "spruce", fragment, buffers: spruceIn, constants })
-  const cuts = (NEAR: number): Promise<CutPipes> => all({ wood: cut(), looseWood: cut("outline", { NEAR }), needles: cut("cutNeedles", { NEAR, LOOSE: 0 }), looseNeedles: cut("cutNeedles", { NEAR, LOOSE: 1 }) })
-  const snow = (PART: number, MIRRORS = 1) => make(ground, { ...standing, group: groups.three, vertex: "ground", fragment: "snowfield", buffers: placed, constants: { PART, MIRRORS } })
-  const outline = (fragment: string) => make(spruce, { group: groups.three, vertex: "spruce", fragment, buffers: spruceIn, depthStencil: nearest, constants: { NEAR: 0 } })
+  /** Wood that nothing dissolves needs no fragment shader for its depth. */
+  const spruces = (mirrored: boolean) => {
+    const model = (NEAR: number): Promise<SpruceLooks> => {
+      const dressed = (loose: number) => {
+        const one = (fragment: string, cut?: string) => surface(shop, { module: spruce, ...wooded, mirrored, fragment, first: cut ? { fragment: cut, constants: { NEAR, LOOSE: loose } } : undefined }), wood = loose ? "outline" : undefined
+        return all({ bark: one("bark", wood), settled: one("settled", wood), needles: one("needles", "cutNeedles") })
+      }
+      return all({ whole: dressed(0), loose: dressed(1) })
+    }
+    return all({ near: model(1), middle: model(0) })
+  }
+  const snow = (PART: number, { MIRRORS = 1, apart }: { MIRRORS?: number; apart?: "alone" } = {}) => surface(shop, { module: ground, group: groups.three, vertex: "ground", fragment: "snowfield", buffers: placed, constants: { PART, MIRRORS }, apart })
+  const outline = (fragment: string) => only(make(spruce, { ...wooded, fragment, depthStencil: nearest, constants: { NEAR: 0 } }))
   const cast = (primitive: GPUPrimitiveState) => all({
-    solid: make(solid, { group: groups.solid, vertex: "solid", buffers: solidIn, primitive, depthStencil: nearest }),
-    rock: make(rock, { group: groups.three, vertex: "rock", buffers: rockIn, primitive, depthStencil: nearest }),
+    solid: only(make(solid, { ...pianoed, primitive, depthStencil: nearest })), rock: only(make(rock, { ...rocky, primitive, depthStencil: nearest })),
   })
-  const stamp = (fragment: string) => make(shadows, { group: groups.shadows, vertex: "plan", fragment, targets: lights, buffers: placed })
+  const stamp = (fragment: string) => only(make(shadows, { group: groups.shadows, vertex: "plan", fragment, targets: lights, buffers: placed }))
   const screened: GPUBlendComponent = { srcFactor: "one-minus-dst", dstFactor: "one" }
 
   const [glow, still, pipes] = await Promise.all([glowPipes(gpu, shop), stillPipes(gpu, shop, KEPT), all({
-    straight: seen(back), mirrored: seen(mirroredBack), forest: spruces("ccw"), forestInCube: spruces("cw"),
-    cut: all({ near: cuts(1), middle: cuts(0) }),
-    cutSolid: make(solid, { ...depths, group: groups.solid, vertex: "solid", buffers: solidIn, primitive: back }),
-    cutCards: make(cards, { ...depths, group: groups.two, vertex: "card", fragment: "cutCard", buffers: standsIn, primitive: strip }),
-    cutGround: make(ground, { ...depths, group: groups.three, vertex: "ground", buffers: placed }),
-    cardsSeen: make(cards, { targets: onHdr, multisample, depthStencil: equal, group: groups.two, vertex: "card", fragment: "distantSeen", buffers: standsIn, primitive: strip }),
-    cards: make(cards, { ...standing, group: groups.two, vertex: "card", fragment: "distant", buffers: standsIn, primitive: strip, multisample: { count: 4, alphaToCoverageEnabled: true } }),
-    ground: snow(0), groundKept: snow(1), ice: snow(2), groundInCube: snow(0, 0),
-    heavens: make(sky, { fragment: "heavens", targets: onHdr, depthStencil: behind, multisample }), skyAlone: make(sky, { fragment: "heavens", targets: onHdr }),
+    solid: surface(shop, instrument), straight: seen(false), mirrored: seen(true), forest: spruces(false), forestInCube: spruces(true),
+    ground: snow(0), groundKept: snow(1), ice: snow(2, { apart: "alone" }), groundInCube: snow(0, { MIRRORS: 0 }),
+    heavens: surface(shop, { module: sky, fragment: "heavens", apart: "behind" }), skyAlone: make(sky, { fragment: "heavens", targets: onHdr }),
     curtain: make(aurora, { group: groups.curtains, vertex: "hang", fragment: "shine", targets: [{ format: light, blend: BLEND.add }], multisample }),
     spin: inTurn(() => device.createComputePipelineAsync({ layout: device.createPipelineLayout({ bindGroupLayouts: [common, groups.spinning] }), compute: { module: aurora, entryPoint: "spin" } })),
     pool: make(lantern, { ...clear, vertex: "puddle", fragment: "pool", primitive: strip }),
