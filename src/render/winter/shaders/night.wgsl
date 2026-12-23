@@ -1,6 +1,6 @@
 // The light over the clearing. Pictures hold display values here, and their alpha says how much of the glow wraps around what they show.
 struct Night {
-  moonShift: vec4f, skyShift: vec4f, // how the cold lights change as the moon gives way to the aurora
+  moonShift: vec4f, skyShift: vec4f, // how the cold lights change as the moon gives way to the aurora, and whether the air is left out
   state: vec4f,                      // the moon, whether the aurora shows, how far it has opened, the snow's own clock
 }
 @group(0) @binding(2) var<uniform> night: Night;
@@ -32,6 +32,7 @@ fn pastCase(from_: vec3f) -> f32 {
 }
 
 fn atmosphere(c: vec3f, fromEye: vec3f) -> vec3f {
+  if (night.moonShift.w > 0.) { return c; }
   let air = 1. - exp(-length(fromEye) * .015); let ray = normalize(vec3f(fromEye.x, abs(fromEye.y) * .5 + .02, fromEye.z));
   return toDisplay(mix(toLight(c), toLight(textureSampleLevel(environment, edge, ray, 5.).rgb), air));
 }

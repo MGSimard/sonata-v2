@@ -196,8 +196,16 @@ async function profile(scene, url, kept) {
         }
         await set({ without: [], mode: "off" })
       }
+      if (turning) {
+        // The camera eases to a stop, and then what stands still is drawn for keeping.
+        await worker.evaluate(() => Object.assign(self.profile, { turning: false, frames: [], mode: "whole" })); await wait(1900)
+        const after = await worker.evaluate(() => { self.profile.mode = "off"; return self.profile.frames }), top = after.indexOf(Math.max(...after)), rest = after.slice(top + 1)
+        const settled = mean(rest.slice(-30)), until = rest.findLastIndex(ms => ms > settled * 1.5) + 1
+        line.stopping = `${after[top].toFixed(2)}, then ${until ? `${until} frames at ${mean(rest.slice(0, until)).toFixed(2)}` : "nothing"}, then ${settled.toFixed(2)}`
+      }
       kept[`${scene}: ${name}`] = line
       say(`\n${scene}: ${name} | GPU ${line.gpu.toFixed(2)} (fastest 5% ${line.gpuLeast.toFixed(2)}, slowest 1% ${line.gpuLate.toFixed(2)}) | CPU ${line.cpu.toFixed(2)} (${line.cpuLate.toFixed(2)}) | ${Math.round(line.fps)} fps`)
+      if (line.stopping) say(`   once the camera stops: ${line.stopping}`)
       for (const { name, ms, before, often } of line.passes.sort((a, b) => b.ms - a.ms).filter(one => one.ms > .02 || one.before > .02)) say(`   ${ms.toFixed(3)}  ${name}${before > .02 ? `  after a wait of ${before.toFixed(3)}` : ""}${often < .98 ? `  in ${Math.round(often * 100)}% of frames` : ""}`)
       for (const { name, draws, triangles } of (line.drawn ?? []).sort((a, b) => b.triangles - a.triangles).filter(one => one.triangles > 500)) say(`   ${String(triangles).padStart(8)} triangles in ${draws} draws  ${name}`)
       for (const [some, gpu] of Object.entries(line.without ?? {})) say(`   ${gpu.toFixed(2)} without ${some}, so ${(line.gpu - gpu).toFixed(2)}`)

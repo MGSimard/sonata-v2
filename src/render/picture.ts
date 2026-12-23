@@ -1,4 +1,5 @@
 import KEEP from "./shaders/still-keep.wgsl?raw"
+import RELIT from "./shaders/still-relit.wgsl?raw"
 import SHOW from "./shaders/still-show.wgsl?raw"
 import { depthOf, type Film, fresh, onto } from "./film"
 import type { Scene } from "./frame"
@@ -19,8 +20,11 @@ export interface Seen {
   planes: Plane[]
   /** Leaves out what must be drawn in every frame, because this picture is kept. */
   kept: boolean
-  /** The part of the piano and the Pianist to draw. */
+  /** The part of the piano and the Pianist to draw, and whether the Pianist is left out. */
   solids: Run[]
+  alone: boolean
+  /** What is kept is in fixed lights, so whatever mirrors a changing light must be drawn in every frame too. */
+  fixed: boolean
   /** Only what sways, or only what doesn't. */
   swaying?: boolean
 }
@@ -28,19 +32,19 @@ export interface Seen {
 /** What stands still. `cut` draws its depth alone, for things that cover each other so much that this costs less than shading what is hidden. */
 export interface Standing { cut?: (on: GPURenderPassEncoder) => void; draw: (on: GPURenderPassEncoder) => void }
 
-/** An average of many frames, each a fraction of a pixel aside from the others, with the depths of the first. */
+/** An average of many frames, each a fraction of a pixel aside from the others. It can also hold the depths of the first. */
 export class Average {
   turns = 0
   readonly #views: GPUTextureView[]
-  readonly #depth: GPUTextureView
-  readonly #pipes: Record<"settle" | "nearest", GPURenderPipeline>
+  readonly #settle: GPURenderPipeline
   readonly #samples: GPUBindGroup
+  readonly #depth: { view: GPUTextureView; pipe: GPURenderPipeline } | undefined
 
-  constructor(views: GPUTextureView[], depth: GPUTextureView, pipes: Record<"settle" | "nearest", GPURenderPipeline>, samples: GPUBindGroup) {
+  constructor(views: GPUTextureView[], settle: GPURenderPipeline, samples: GPUBindGroup, depth?: { view: GPUTextureView; pipe: GPURenderPipeline }) {
     this.#views = views
-    this.#depth = depth
-    this.#pipes = pipes
+    this.#settle = settle
     this.#samples = samples
+    this.#depth = depth
   }
 
   get done() { return this.turns === FRAMES }
@@ -50,11 +54,11 @@ export class Average {
     const turn = this.turns++
     let on = film.pass(this.#views.map(turn ? onto : view => fresh(view)))
     on.setBlendConstant(Array<number>(4).fill(1 / (turn + 1)))
-    film.fill(on, this.#pipes.settle, this.#samples)
+    film.fill(on, this.#settle, this.#samples)
     on.end()
-    if (turn) return
-    on = film.pass([fresh(this.#depth)])
-    film.fill(on, this.#pipes.nearest, this.#samples)
+    if (turn || !this.#depth) return
+    on = film.pass([fresh(this.#depth.view)])
+    film.fill(on, this.#depth.pipe, this.#samples)
     on.end()
   }
 }
@@ -65,6 +69,8 @@ export abstract class Picture {
   protected readonly gpu: Gpu
   protected readonly scene: Scene
   protected size: readonly [number, number] = [1, 1]
+  /** Whether the next frame draws all of it. */
+  anew = true
   #textures: GPUTexture[] = []
 
   constructor(gpu: Gpu, scene: Scene, mirrored: boolean) {
@@ -88,7 +94,9 @@ export abstract class Picture {
   /** Starts the pass that draws what moves over what is kept, unless none of it is in sight. */
   protected abstract resume(): GPURenderPassEncoder | undefined
   /** Turns the samples into the finished picture, and returns a pass that can still draw over it. */
-  protected abstract finish(on: GPURenderPassEncoder | undefined, anew: boolean): GPURenderPassEncoder
+  protected abstract finish(on: GPURenderPassEncoder | undefined): GPURenderPassEncoder
+  /** Whether what is kept is in fixed lights. */
+  protected get fixed() { return false }
 
   resize(width: number, height: number) {
     this.#textures.forEach(this.gpu.drop)
@@ -97,26 +105,37 @@ export abstract class Picture {
     this.make(width, height)
   }
 
+  /** Learns what happened since the last frame, and forgets what is no longer right. */
+  expect(moved: boolean, relit: boolean, _lights?: readonly number[]) {
+    this.anew = moved || relit
+    if (this.anew) this.forget()
+  }
+
   protected target(format: GPUTextureFormat, samples = 1, levels = 1) {
     const made = this.gpu.target(...this.size, format, samples, { levels })
     this.#textures.push(made)
     return made
   }
 
-  draw(anew: boolean, alone: boolean) {
-    const { film, piano } = this.scene, view = this.mirrored ? VIEW.water : VIEW.straight
+  protected release(textures: GPUTexture[]) {
+    textures.forEach(this.gpu.drop)
+    this.#textures = this.#textures.filter(texture => !textures.includes(texture))
+  }
+
+  draw(alone: boolean) {
+    const { film, piano } = this.scene, { anew } = this, view = this.mirrored ? VIEW.water : VIEW.straight
     if (!anew && !this.done) this.settle()
     let on: GPURenderPassEncoder | undefined, seen: Seen
-    if (anew) on = this.stand(...this.samples(), seen = this.see(view, piano.whole(alone)))
+    if (anew) on = this.stand(...this.samples(), seen = this.see(view, piano.whole(alone), { alone }))
     else {
-      seen = { ...this.see(view), solids: piano.moving(alone) }
+      seen = this.see(view, [], { alone, solids: piano.moving(alone), fixed: this.fixed })
       on = this.resume()
       if (on) {
         film.from(on, view)
         this.scene.live(on, seen)
       }
     }
-    const last = this.finish(on, anew)
+    const last = this.finish(on)
     film.from(last, view)
     this.scene.loose?.(last, seen)
     last.end()
@@ -124,26 +143,26 @@ export abstract class Picture {
 
   protected see(view: number, solids: Group[] = [], more: Partial<Seen> = {}): Seen {
     const { lens } = this.scene, [x, y, z] = lens.eye, planes = sides(lens.camera(view))
-    return { view, eye: [x, this.mirrored ? -y : y, z], planes, mirrored: this.mirrored, kept: false, solids: inView(solids, planes), ...more }
+    return { view, eye: [x, this.mirrored ? -y : y, z], planes, mirrored: this.mirrored, kept: false, alone: true, fixed: false, solids: inView(solids, planes), ...more }
   }
 
   /** Draws what stands still, its depth first if the Scene asks for that. Leaves the pass open. */
-  protected stand(colours: GPURenderPassColorAttachment[], depth: GPUTextureView, seen: Seen) {
+  protected stand(colours: GPURenderPassColorAttachment[], depth: GPUTextureView, seen: Seen, light?: GPUBindGroup) {
     const { cut, draw } = this.scene.stand(seen)
     if (cut) {
-      const on = this.pass([], depthOf(depth), seen.view)
+      const on = this.pass([], depthOf(depth), seen.view, light)
       cut(on)
       on.end()
     }
-    const on = this.pass(colours, depthOf(depth, cut ? "load" : "clear"), seen.view)
+    const on = this.pass(colours, depthOf(depth, cut ? "load" : "clear"), seen.view, light)
     draw(on)
     return on
   }
 
   /** The ground mirrors nothing above the horizon. */
-  protected pass(colours: GPURenderPassColorAttachment[], depth: GPURenderPassDepthStencilAttachment, view: number) {
+  protected pass(colours: GPURenderPassColorAttachment[], depth: GPURenderPassDepthStencilAttachment, view: number, light?: GPUBindGroup) {
     const { film, lens } = this.scene, on = film.pass(colours, depth), [width, height] = this.size
-    film.from(on, view)
+    film.from(on, view, light)
     if (this.mirrored) {
       const from = Math.min(height - 1, Math.floor(lens.waterFrom * height))
       on.setScissorRect(0, from, width, height - from)
@@ -152,48 +171,82 @@ export abstract class Picture {
   }
 }
 
-export async function stillPipes({ layout }: Gpu, { code, make }: Workshop) {
-  const groups = { samples: layout("samples", "depths"), kept: layout("exact", "exact", "exact") }, keep = code(KEEP), show = code(SHOW)
+/** `relit` is the shader function that mixes pictures in fixed lights. */
+export async function stillPipes({ layout }: Gpu, { code, make }: Workshop, relit: string) {
+  const groups = { samples: layout("samples", "depths"), cover: layout("exact", "exact"), pictures: layout("exact", "exact", "exact") }, keep = code(KEEP), show = code(SHOW)
+  const shown = { group: [groups.cover, groups.pictures], multisample }, painted = { ...shown, targets: onHdr, depthStencil: NEAREST.anywhere }
   const pipes = await all({
-    settle: make(keep, { group: groups.samples, fragment: "settle", targets: [averaged(HDR), averaged("r16float")] }),
+    settle: make(keep, { group: groups.samples, fragment: "settle", targets: [averaged(HDR)] }),
+    cover: make(keep, { group: groups.samples, fragment: "cover", targets: [averaged("r16float")] }),
     nearest: make(keep, { group: groups.samples, fragment: "nearest", targets: [{ format: "r32float" }] }),
-    paint: make(show, { group: groups.kept, fragment: "paint", targets: onHdr, depthStencil: NEAREST.anywhere, multisample }),
-    stand: make(show, { group: groups.kept, fragment: "stand", targets: [{ format: HDR, writeMask: 0 }], depthStencil: NEAREST.filled, multisample }),
+    paint: make(show, { ...painted, fragment: "paint" }),
+    remix: make(code(SHOW, relit, RELIT), { ...painted, fragment: "remix" }),
+    stand: make(show, { ...shown, fragment: "stand", targets: [{ format: HDR, writeMask: 0 }], depthStencil: NEAREST.filled }),
   })
   return { groups, pipes }
 }
+
+/** What was kept: a picture in the light as it is, or one in each of the fixed lights that were needed so far. */
+interface Kept { fixed: boolean; textures: GPUTexture[]; cover: Average; covered: GPUBindGroup; shots: { view: GPUTextureView; average: Average }[]; shown?: GPUBindGroup; standIn?: GPUBindGroup | undefined }
+const AS_IT_IS = [0]
 
 /** A picture whose surfaces are already the colours that the screen shows, so the graphics card averages its samples by itself. A surface that writes an alpha of 2 stays open in what is kept, for what must be drawn in every frame. */
 export class Plain extends Picture {
   readonly #made: Awaited<ReturnType<typeof stillPipes>>
   readonly #scale: number
   readonly #levels: number
+  readonly #lights: readonly GPUBindGroup[]
+  readonly #blank: GPUTextureView
   #targets!: ReturnType<Plain["targets"]>
+  #kept: Kept | undefined
+  /** The fixed lights of the moment, or only the light as it is. */
+  #wanted: readonly number[] = AS_IT_IS
+  #fixed = false
 
-  /** `scale` is its size beside the screen's. With more than one of its `levels`, it can be read blurred. */
-  constructor(gpu: Gpu, scene: Scene, made: Awaited<ReturnType<typeof stillPipes>>, { mirrored = false, scale = 1, levels = 1 } = {}) {
+  /** `scale` is its size beside the screen's. With more than one of its `levels`, it can be read blurred. `lights` are fixed: what is kept in them stays right while the Scene's own light changes. */
+  constructor(gpu: Gpu, scene: Scene, made: Awaited<ReturnType<typeof stillPipes>>, { mirrored = false, scale = 1, levels = 1, lights = [] as readonly GPUBindGroup[] } = {}) {
     super(gpu, scene, mirrored)
     this.#made = made
     this.#scale = scale
     this.#levels = levels
+    this.#lights = lights
+    this.#blank = gpu.target(1, 1, HDR).createView()
   }
 
   get view() { return this.#targets.whole }
   get depth() { return this.#targets.depth }
-  get turn() { return this.#targets.average.turns }
-  get done() { return this.#targets.average.done }
-  forget() { this.#targets.average.turns = 0 }
+  get turn() { return Math.min(...this.#wanted.map(light => this.#kept?.shots[light]?.average.turns ?? 0)) }
+  get done() { return this.#wanted.every(light => this.#kept?.shots[light]?.average.done) }
+  protected override get fixed() { return this.#fixed }
+
+  forget() {
+    if (!this.#kept) return
+    this.#kept.cover.turns = 0
+    this.#kept.standIn = undefined
+    for (const { average } of Object.values(this.#kept.shots)) average.turns = 0
+  }
+
+  override expect(moved: boolean, relit: boolean, lights?: readonly number[]) {
+    this.#fixed = this.#lights.length > 0 && lights !== undefined
+    this.#wanted = this.#fixed ? lights! : AS_IT_IS
+    if (this.#kept && this.#kept.fixed !== this.#fixed) {
+      this.release(this.#kept.textures)
+      this.#kept = undefined
+    }
+    super.expect(moved, relit && !this.#fixed)
+  }
 
   override resize(width: number, height: number) { super.resize(Math.ceil(width * this.#scale), Math.ceil(height * this.#scale)) }
-  protected make() { this.#targets = this.targets() }
+  protected make() {
+    this.#targets = this.targets()
+    this.#kept = undefined
+  }
 
   private targets() {
-    const { bind, shrinker } = this.gpu, { groups, pipes } = this.#made, levels = this.#levels, made = this.target(HDR, 1, levels)
-    const raw = this.target(HDR, 4).createView(), depth = this.target(DEPTH, 4).createView()
-    const [picture, share, nearest] = [HDR, "r16float", "r32float"].map(format => this.target(format as GPUTextureFormat).createView()) as [GPUTextureView, GPUTextureView, GPUTextureView]
+    const { bind, shrinker } = this.gpu, levels = this.#levels, made = this.target(HDR, 1, levels), raw = this.target(HDR, 4).createView(), depth = this.target(DEPTH, 4).createView()
     return {
       raw, depth, whole: made.createView(), sharpest: made.createView({ baseMipLevel: 0, mipLevelCount: 1 }), shrink: levels > 1 ? shrinker(made) : undefined,
-      average: new Average([picture, share], nearest, pipes, bind(groups.samples, raw, depth)), kept: bind(groups.kept, picture, share, nearest),
+      samples: bind(this.#made.groups.samples, raw, depth),
     }
   }
 
@@ -202,24 +255,47 @@ export class Plain extends Picture {
     return [[fresh(raw, sharpest)], depth]
   }
 
+  #start(): Kept {
+    const { groups, pipes } = this.#made, textures = [this.target("r16float"), this.target("r32float")], [share, depth] = textures.map(texture => texture.createView()) as [GPUTextureView, GPUTextureView]
+    return { fixed: this.#fixed, textures, cover: new Average([share], pipes.cover, this.#targets.samples, { view: depth, pipe: pipes.nearest }), covered: this.gpu.bind(groups.cover, share, depth), shots: [] }
+  }
+
+  #shot(kept: Kept, light: number) {
+    if (kept.shots[light]) return kept.shots[light]
+    const texture = this.target(HDR), view = texture.createView()
+    kept.textures.push(texture)
+    kept.shown = undefined
+    return kept.shots[light] = { view, average: new Average([view], this.#made.pipes.settle, this.#targets.samples) }
+  }
+
+  /** The lights take turns, one in each frame. Until each has had its first, the picture is shown in the light as it was when they started. */
   protected settle() {
-    const { raw, depth, average } = this.#targets
-    this.stand([fresh(raw)], depth, this.see(this.mirrored ? VIEW.mirror : VIEW.still, this.scene.piano.still, { kept: true })).end()
-    average.add(this.scene.film)
+    const { raw, depth } = this.#targets, { film, piano } = this.scene, kept = this.#kept ??= this.#start(), turn = this.turn
+    const behind = this.#wanted.filter(light => this.#shot(kept, light).average.turns === turn), starting = !turn && behind.length > 1 && !kept.standIn
+    // The light that comes last lends its place to the stand-in.
+    const light = (starting ? behind.at(-1) : behind[0])!, { view, average } = kept.shots[light]!
+    // What nothing covers stays open.
+    this.stand([{ ...fresh(raw), clearValue: [0, 0, 0, 2] }], depth, this.see(this.mirrored ? VIEW.mirror : VIEW.still, piano.still, { kept: true, fixed: this.#fixed }), this.#fixed && !starting ? this.#lights[light] : undefined).end()
+    if (average.turns === kept.cover.turns) kept.cover.add(film)
+    average.add(film)
+    if (starting) average.turns = 0
+    kept.standIn = starting ? this.gpu.bind(this.#made.groups.pictures, view, this.#blank, this.#blank) : behind.length > 1 && !turn ? kept.standIn : undefined
   }
 
   protected resume() {
-    const { film } = this.scene, { pipes } = this.#made, { raw, sharpest, depth, kept } = this.#targets
+    const { film } = this.scene, { pipes, groups } = this.#made, { raw, sharpest, depth } = this.#targets, kept = this.#kept!
+    kept.shown ??= this.gpu.bind(groups.pictures, ...[0, 1, 2].map(light => kept.shots[light]?.view ?? this.#blank))
     const on = this.pass([fresh(raw, sharpest)], depthOf(depth), VIEW.straight)
-    film.fill(on, pipes.paint, kept)
-    film.fill(on, pipes.stand, kept)
+    on.setBindGroup(2, kept.standIn ?? kept.shown)
+    film.fill(on, this.#fixed && !kept.standIn ? pipes.remix : pipes.paint, kept.covered)
+    film.fill(on, pipes.stand, kept.covered)
     return on
   }
 
   protected finish(on: GPURenderPassEncoder) { return on }
 
-  override draw(anew: boolean, alone: boolean) {
-    super.draw(anew, alone)
+  override draw(alone: boolean) {
+    super.draw(alone)
     this.#targets.shrink?.(this.scene.film.encoder)
   }
 }

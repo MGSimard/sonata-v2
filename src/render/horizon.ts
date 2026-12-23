@@ -126,7 +126,7 @@ class Lit extends Picture {
     const { groups, pipes } = this.#built, { bind } = this.gpu, { samples, sampled } = this.#easel, made = (format: GPUTextureFormat) => this.target(format).createView()
     const kept = (facts: boolean, swaying?: boolean) => {
       const views = [made(HDR), ...facts ? [made(FACTS)] : []], depth = made("r32float")
-      return { swaying, views: [...views, depth], average: new Average(views, depth, { settle: facts ? pipes.settle : pipes.settleSolid, nearest: pipes.depth }, sampled.lit), prime: bind(groups.two, views[0]!, depth) }
+      return { swaying, views: [...views, depth], average: new Average(views, facts ? pipes.settle : pipes.settleSolid, sampled.lit, { view: depth, pipe: pipes.depth }), prime: bind(groups.two, views[0]!, depth) }
     }
     // The tree sways while the camera rests, so it has a layer of its own that can be bent.
     const water = this.#water?.view, layers = water ? [kept(false, false), kept(true, true)] : [kept(true)]
@@ -162,9 +162,9 @@ class Lit extends Picture {
     return on
   }
 
-  protected finish(on: GPURenderPassEncoder | undefined, anew: boolean) {
+  protected finish(on: GPURenderPassEncoder | undefined) {
     on?.end()
-    const { view, front, near } = this.#targets, pipes = this.#built.pipes[this.mirrored ? "water" : "compose"], last = this.pass([fresh(view)], depthOf(front), VIEW.straight)
+    const { anew } = this, { view, front, near } = this.#targets, pipes = this.#built.pipes[this.mirrored ? "water" : "compose"], last = this.pass([fresh(view)], depthOf(front), VIEW.straight)
     this.scene.film.fill(last, pipes[anew ? this.look : "kept"], anew ? near[this.look] : this.#kept())
     return last
   }

@@ -15,6 +15,7 @@ import CARDS from "./shaders/cards.wgsl?raw"
 import FLAKES from "./shaders/flakes.wgsl?raw"
 import FOREST_LIGHT from "./shaders/forest-light.wgsl?raw"
 import GROUND from "./shaders/ground.wgsl?raw"
+import KEPT from "./shaders/kept.wgsl?raw"
 import LANTERN from "./shaders/lantern.wgsl?raw"
 import NIGHT from "./shaders/night.wgsl?raw"
 import ROCKS from "./shaders/rocks.wgsl?raw"
@@ -30,6 +31,9 @@ export const LAMP_NEAR = .06
 /** Metres from the first to the last thing that can throw a shadow under the moon. */
 export const SUN_LONG = 110
 
+/** How bright the cold glow and the night sky are in the pictures that are kept under the aurora. */
+export const KEPT_GLOW = .3, KEPT_SKY = .15
+
 const vec = (values: readonly number[]) => `vec${values.length}f(${values.map(v => v.toFixed(5)).join(",")})`
 const linear = (hex: string) => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2)
 const ember = linear("#da8445")
@@ -37,7 +41,7 @@ const ember = linear("#da8445")
 const PLACE = Object.entries({
   KEY: vec(KEY), VALLEY: vec(VALLEY), LANTERN: vec(LAMP), EMBER: vec(ember.map(v => v / ember[0]!)), CREAM: vec(linear("#f3ccab")),
   BENCH_LOW: vec([-BENCH.width / 2, BENCH.height - .1, benchCentre() - BENCH.depth / 2]), BENCH_HIGH: vec([BENCH.width / 2, BENCH.height, benchCentre() + BENCH.depth / 2]),
-  SPAN: SPAN.toFixed(1), LAMP_NEAR: String(LAMP_NEAR), SUN_LONG: SUN_LONG.toFixed(1),
+  SPAN: SPAN.toFixed(1), KEPT_GLOW: KEPT_GLOW.toFixed(2), KEPT_SKY: KEPT_SKY.toFixed(2), LAMP_NEAR: String(LAMP_NEAR), SUN_LONG: SUN_LONG.toFixed(1),
 }).map(([name, value]) => `const ${name} = ${value};`).join("\n")
 
 const both = 3, picture = { visibility: 2, texture: {} }, cube = { visibility: 2, texture: { viewDimension: "cube" } } as const
@@ -95,7 +99,7 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
   const stamp = (fragment: string) => make(shadows, { group: groups.shadows, vertex: "plan", fragment, targets: lights, buffers: placed })
   const screened: GPUBlendComponent = { srcFactor: "one-minus-dst", dstFactor: "one" }
 
-  const [glow, still, pipes] = await Promise.all([glowPipes(gpu, shop), stillPipes(gpu, shop), all({
+  const [glow, still, pipes] = await Promise.all([glowPipes(gpu, shop), stillPipes(gpu, shop, KEPT), all({
     straight: seen(back), mirrored: seen(mirroredBack), forest: spruces("ccw"), forestInCube: spruces("cw"),
     cut: all({ near: cuts(1), middle: cuts(0) }),
     cutSolid: make(solid, { ...depths, group: groups.solid, vertex: "solid", buffers: solidIn, primitive: back }),

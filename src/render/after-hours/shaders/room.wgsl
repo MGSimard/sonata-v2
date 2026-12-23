@@ -6,6 +6,8 @@ struct Room {
   electric: f32, // how much of the lamps is left
   survey: f32,   // whether surfaces are only measured, for the light they bounce
   map: vec2f,    // how many texels the light map has, while it is made
+  sun: f32,      // how much of the sun itself gets in
+  air: f32,      // whether the dust in the sun shows
 }
 @group(0) @binding(2) var<uniform> room: Room;
 @group(0) @binding(5) var evening: texture_cube<f32>;
@@ -42,7 +44,7 @@ fn sunlit(p: vec3f, n: vec3f) -> f32 {
 }
 /** Dust in the sun, along the part of a line of sight that lies in the shaft. */
 fn sunShaft(eye: vec3f, toSurface: vec3f) -> vec3f {
-  if (room.dawn <= 0.) { return vec3f(0.); }
+  if (room.dawn * room.air <= 0.) { return vec3f(0.); }
   let from_ = onPane(eye); let delta = onPane(eye + toSurface) - from_;
   // Only the part between the shaft's sides holds dust.
   let slope = select(delta, vec3f(1e-5), abs(delta) < vec3f(1e-5)); let low = (vec3f(.18, .035, 0.) - from_) / slope; let high = (vec3f(.82, .94, 1.) - from_) / slope;
@@ -202,9 +204,9 @@ fn panelLight(p: vec3f, n: vec3f, cove: vec3f) -> vec3f {
 fn windowLight(p: vec3f, n: vec3f) -> vec3f { return windowOnto(p, n, true); }
 fn windowOnto(p: vec3f, n: vec3f, sunny: bool) -> vec3f {
   let d = WINDOW - p; let r2 = dot(d, d); let l = d * inverseSqrt(r2); let aperture = max(dot(n, l), 0.) * max(l.z, 0.) / (r2 + .3);
-  if (room.dawn <= 0.) { return NIGHT * aperture; }
-  var sun = 0.; if (sunny) { sun = max(dot(n, normalize(MORNING)), 0.) * sunlit(p, n); }
-  return mix(NIGHT * aperture, vec3f(4.4, 3.7, 3.35) * aperture + vec3f(16., 7.6, 3.18) * sun, room.dawn);
+  var c = mix(NIGHT, vec3f(4.4, 3.7, 3.35), room.dawn) * aperture;
+  if (sunny && room.sun > 0.) { c += vec3f(16., 7.6, 3.18) * room.sun * max(dot(n, normalize(MORNING)), 0.) * sunlit(p, n); }
+  return c;
 }
 /** Light straight from the lamp, the cove, the shelf strips and the window. */
 fn directLight(p: vec3f, n: vec3f, visibility: f32) -> vec3f {

@@ -19,6 +19,8 @@ import { buildPipelines, commonLayout, SPARKS, type Built } from "./pipelines"
 const TINTS: Tints = [[.100, .085, .068], [.120, .088, .058], [.100, .068, .040], [.070, .046, .026], [.042, .028, .017], [.026, .018, .012], [.016, .012, .009]]
 /** Specks of dust in the sun. */
 const DUST = 3600
+/** The lights that the room is kept in: the evening, the morning where the sun doesn't reach, and the morning in the sun. */
+const EVENING = [0], MORNING = [1, 2], BETWEEN = [0, 1, 2]
 /** The corners of a box, numbered by their x, y and z sides, then a square for the flare at its foot. */
 const STEM = [[0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5]].flatMap(([a, b, c, d]) => [a!, c!, b!, a!, d!, c!]).concat([8, 9, 10, 10, 11, 8])
 
@@ -40,8 +42,8 @@ class AfterHours implements Scene {
   readonly piano; readonly lens; readonly film; readonly glow; readonly pictures: readonly [Plain]
   readonly #song = new AfterHoursSong()
   readonly #kept: GPUBindGroup
-  /** The Stems' colour, how far the sun has risen, how much of the lamps is left, and that this is no measurement. */
-  readonly #state = new Float32Array(8)
+  /** The Stems' colour, how far the sun has risen, how much of the lamps is left, that this is no measurement, how much of the sun gets in, and that dust shows in it. */
+  readonly #state = new Float32Array(12)
   readonly #lights: GPUBuffer
   readonly #stems = new Float32Array(SLOTS * 8)
   readonly #stemData: GPUBuffer
@@ -63,7 +65,7 @@ class AfterHours implements Scene {
     this.#room = room
     this.piano = piano
     this.lens = new Lens(gpu)
-    this.#lights = gpu.room(32, UNIFORM)
+    this.#lights = gpu.room(this.#state.byteLength, UNIFORM)
     this.#stemData = gpu.room(this.#stems.byteLength, STORAGE)
     this.#stemGroup = bind(built.groups.stems, { buffer: this.#stemData })
     this.#stemIndex = buffer(Uint16Array.from(STEM), INDEX)
@@ -76,12 +78,14 @@ class AfterHours implements Scene {
       photos ? cube(photos[0]) : none.cube, photos ? cube(photos[1]) : none.cube, bulb ? cube(bulb) : none.cube, sun?.createView() ?? none.depth, player?.createView() ?? none.depth, bounces?.[0] ?? none.volume, bounces?.[1] ?? none.volume,
       exact, strings?.[0].createView() ?? none.flat, strings?.[1].createView() ?? none.flat, field ?? none.volume, room.contact, { buffer: room.paints })
     /** Lamps on at night and off in the morning. */
-    const state = (dawn: number, survey: number) => buffer(Float32Array.of(...this.#song.colour, dawn, 1 - dawn, survey, ...room.size), UNIFORM)
+    const state = (dawn: number, survey: number, sun = dawn, air = 1) => buffer(Float32Array.of(...this.#song.colour, dawn, 1 - dawn, survey, ...room.size, sun, air, 0, 0), UNIFORM)
     const both = (make: (dawn: number) => GPUBindGroup): [GPUBindGroup, GPUBindGroup] => [make(0), make(1)], { bulb, sun, bounces, photos, field } = light
     const kept = this.#kept = bind(built.groups.kept, light.sharp.createView(), light.soft.createView()), blind = common(fixed, state(0, 0), {})
     const film = this.film = new Film(gpu, common(this.lens.buffer, this.#lights, light))
     this.glow = new Glow(gpu, built.glow, TINTS)
-    this.pictures = [new Plain(gpu, this, built.still)]
+    // The Pianist's shadow moves, so it falls on what was kept instead of being kept too.
+    const still = ([[0, 0], [1, 0], [1, 1]] as const).map(([dawn, sun]) => common(this.lens.buffer, state(dawn, 0, sun, 0), { ...light, player: undefined }))
+    this.pictures = [new Plain(gpu, this, built.still, { lights: still })]
 
     const player = light.player.createView()
     this.#shadow = cast => {
@@ -134,14 +138,14 @@ class AfterHours implements Scene {
     this.#squint(dawn, Math.max(0, time - this.#last))
     this.#last = time
     // In the sun the Pianist's moving shadow falls on the room.
-    const cast = dawn > 0 && !firstPerson, relit = dawn !== this.#dawn || cast || this.#cast
+    const cast = dawn > 0 && !firstPerson
     if (cast || this.#cast) this.#shadow(cast)
     this.#dawn = dawn
     this.#cast = cast
-    this.#state.set([...song.colour, dawn, 1 - smooth(.12, .94, dawn)])
+    this.#state.set([...song.colour, dawn, 1 - smooth(.12, .94, dawn), 0, 0, 0, dawn, 1])
     this.#gpu.queue.writeBuffer(this.#lights, 0, this.#state)
     this.#gather(time)
-    return { relit, busy: true }
+    return { relit: false, busy: true, lights: dawn <= 0 ? EVENING : dawn < 1 ? BETWEEN : MORNING }
   }
 
   stand({ planes, kept, solids }: Seen): Standing {

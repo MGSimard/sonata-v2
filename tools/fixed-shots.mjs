@@ -1,11 +1,12 @@
 // Photographs the same instants in any version, pixel for pixel, to compare a change in the drawing with what was there before:
 // node tools/fixed-shots.mjs <folder> [scene...], with a dev server on port 5311 or URL=http://localhost:4173 for a preview of the build.
 // The drawing worker's clock only moves when told, so nothing depends on how fast the frames come. ONLY="awake" keeps some of the pictures,
+// STEPS=400 plays for less than the 1150 steps that wake a Scene, to see it halfway,
 // and WITHOUT="drifting,mirrored" leaves out what those fragment shaders draw, such as Winter's snowflakes, which land a little differently each time.
 import { mkdirSync } from "node:fs"
 import { chromium } from "playwright-core"
 
-const { WITHOUT = "", URL: url = "http://localhost:5311", ONLY, SIZE = "1920x1080" } = process.env, [folder, ...scenes] = process.argv.slice(2), [width, height] = SIZE.split("x").map(Number)
+const { WITHOUT = "", URL: url = "http://localhost:5311", ONLY, SIZE = "1920x1080", STEPS = "1150" } = process.env, [folder, ...scenes] = process.argv.slice(2), [width, height] = SIZE.split("x").map(Number)
 mkdirSync(folder, { recursive: true })
 
 /** Runs in the drawing worker before anything else. */
@@ -66,7 +67,7 @@ async function shoot(scene) {
   // Moves past what the opening does by itself.
   await worker.evaluate(() => { self.fixed.now += 4000 })
   for (const music of ["silent", "awake"]) {
-    if (music === "awake") { await set({ playing: true }); await run(1150) }
+    if (music === "awake") { await set({ playing: true }); await run(+STEPS) }
     for (const [view, place] of Object.entries(views)) for (const moving of [true, false]) {
       const name = `${scene}-${music}-${view}-${moving ? "moving" : "parked"}`
       // The camera eases there, which takes time.

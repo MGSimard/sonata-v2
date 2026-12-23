@@ -8,6 +8,7 @@ import { all, back, BLEND, floats, inTurn, multisample, NEAREST, onHdr, strip, w
 import { PLAN } from "./plan"
 import BAKES from "./shaders/bakes.wgsl?raw"
 import FINISHES from "./shaders/finishes.wgsl?raw"
+import KEPT from "./shaders/kept.wgsl?raw"
 import ROOM from "./shaders/room.wgsl?raw"
 import SOLID_ROOM from "./shaders/solid-room.wgsl?raw"
 import STEMS from "./shaders/stems.wgsl?raw"
@@ -56,7 +57,7 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
   const dressed = Object.fromEntries(Object.entries(FINISHES_BY).filter(([name]) => name !== "glass" && name !== "pane").map(([name, vertex]) => [name, dress(name === "frame" ? "frame_" : name, vertex)])) as Record<Dressed, Promise<GPURenderPipeline>>
   dressed.glass = make(surfaces, { group: dressing, vertex: "plain", fragment: "glass", buffers: buffers.slice(0, 3), targets: over, primitive: back, depthStencil: behind, multisample })
   dressed.pane = dress("pane", "plain")
-  const [glow, still, finishes, pipes] = await Promise.all([glowPipes(gpu, shop), stillPipes(gpu, shop), all(dressed), all({
+  const [glow, still, finishes, pipes] = await Promise.all([glowPipes(gpu, shop), stillPipes(gpu, shop, KEPT), all(dressed), all({
     solid: make(solid, { group: groups.solid, vertex: "solid", fragment: "lamplit", buffers: solidIn, targets: onHdr, primitive: back, depthStencil: nearest, multisample }),
     front: outline(back), both: outline({}), hole: dress("hole", "plain"),
     rain: make(surfaces, { group: dressing, vertex: "plain", fragment: "pane", buffers: buffers.slice(0, 3), targets: onHdr, primitive: back, depthStencil: nearest, multisample }),

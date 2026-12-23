@@ -10,7 +10,8 @@ import { DEPTH, HDR, INDEX, STORAGE, UNIFORM, type Gpu } from "../gpu"
 import type { Instrument } from "../instrument"
 import { Lens } from "../lens"
 import { Plain, type Seen, type Standing } from "../picture"
-import { buildPipelines, commonLayout, type Built } from "./pipelines"
+import { inView } from "../groups"
+import { buildPipelines, commonLayout, KEPT_GLOW, KEPT_SKY, type Built } from "./pipelines"
 import { flakes, loadIce, plantForest, layRocks, laySnow, standLantern, viewOf } from "./place"
 import { shadowCameras, traceShadows } from "./shadows"
 
@@ -18,6 +19,10 @@ import { shadowCameras, traceShadows } from "./shadows"
 const LINGERS = 4
 /** Gold around the lantern and the moon, fading to a cold blue veil. */
 const TINTS: Tints = [[.100, .090, .078], [.130, .100, .068], [.115, .078, .045], [.075, .052, .032], [.040, .036, .040], [.024, .030, .046], [.016, .024, .042]]
+/** The cold lights of the resting night, which the shaders have too: the glow and the sky. */
+const GLOW = [.035, .050, .110], SKY = [.020, .030, .068]
+/** The lights that the clearing is kept in under the aurora: the lantern alone, with the glow, and with the sky. */
+const UNDER_AURORA = [0, 1, 2]
 /** Quads along and up each of the aurora's bands. */
 const WEAVE = [1000, 22] as const
 /** The ice never needs a sharper picture of the clearing than these sizes hold. */
@@ -74,13 +79,15 @@ class Winter implements Scene {
     const air = noise(), wind = pixels(air.data, air.size), linear = { magFilter: "linear", minFilter: "linear", mipmapFilter: "linear" } as const
     const tiling = (maxAnisotropy: number) => device.createSampler({ ...linear, addressModeU: "repeat", addressModeV: "repeat", maxAnisotropy }), tiled = tiling(2), sharp = tiling(8), edge = device.createSampler(linear)
     /** A picture can't be read while it is drawn, so each stage sees only what is finished. */
-    const common = (views: GPUBuffer, sky: GPUTextureView, photograph: GPUTextureView, aurora: GPUTextureView, shade: GPUTextureView) =>
-      bind(layout, { buffer: this.lens.buffer, size: 256 }, { buffer: views, size: 128 }, { buffer: this.#night }, tiled, edge, sky, photograph, wind, aurora, shade, sharp)
+    const common = (views: GPUBuffer, sky: GPUTextureView, photograph: GPUTextureView, aurora: GPUTextureView, shade: GPUTextureView, light = this.#night) =>
+      bind(layout, { buffer: this.lens.buffer, size: 256 }, { buffer: views, size: 128 }, { buffer: light }, tiled, edge, sky, photograph, wind, aurora, shade, sharp)
     const blind = common(fixed, dark.cube, dark.cube, dark.flat, dark.flat), underAurora = common(fixed, dark.cube, dark.cube, whole(curtains), dark.flat), underSky = common(fixed, whole(environment), dark.cube, dark.flat, dark.flat)
     const film = this.film = new Film(gpu, common(this.lens.buffer, whole(environment), whole(clearing), whole(curtains), whole(shadows)))
     this.glow = new Glow(gpu, built.glow, TINTS)
+    const lights = ([[0, 0], [KEPT_GLOW, 0], [0, KEPT_SKY]] as const).map(([glow, sky]) => gpu.buffer(Float32Array.of(...GLOW.map(v => glow - v), 1, ...SKY.map(v => sky - v), 0, 0, 0, 0, 0), UNIFORM))
+      .map(light => common(this.lens.buffer, whole(environment), whole(clearing), whole(curtains), whole(shadows), light))
     // The ice always blurs what it mirrors, so half the size is enough.
-    this.pictures = [new Plain(gpu, this, built.still, { mirrored: true, scale: .5, levels: MIRROR_LEVELS }), new Plain(gpu, this, built.still)]
+    this.pictures = [new Plain(gpu, this, built.still, { mirrored: true, scale: .5, levels: MIRROR_LEVELS }), new Plain(gpu, this, built.still, { lights })]
 
     const face = (texture: GPUTexture, side: number) => texture.createView({ dimension: "2d", baseArrayLayer: side, arrayLayerCount: 1, baseMipLevel: 0, mipLevelCount: 1 })
     const skySides = Array.from({ length: 6 }, (_, side) => face(environment, side)), shrinkSky = gpu.shrinker(environment), shrinkCurtains = gpu.shrinker(curtains)
@@ -183,8 +190,8 @@ class Winter implements Scene {
     this.#moon = open ? -1 : moon
     const glow = open * (.25 + .75 * active) * (.92 + .08 * Math.sin(time * .7) * Math.sin(time * .31))
     const shift = (base: number[], lit: number[]) => base.map((v, i) => lit[i]! * moon + v * .22 + [.010, .046, .034][i]! * glow - v)
-    this.#sky.set(shift([.035, .050, .110], [.105, .142, .225]), 0)
-    this.#sky.set(shift([.020, .030, .068], [.016, .026, .050]), 4)
+    this.#sky.set(shift(GLOW, [.105, .142, .225]), 0)
+    this.#sky.set(shift(SKY, [.016, .026, .050]), 4)
     this.#sky.set([moon, open ? 1 : 0, open], 8)
     this.#drawSky(time, sky, pulses)
     return true
@@ -199,50 +206,53 @@ class Winter implements Scene {
     const relit = this.#light(time, sky, sky.pulses)
     this.#sky[11] = sky.fall
     this.#gpu.queue.writeBuffer(this.#night, 0, this.#sky)
-    return { relit, busy: this.#held.size > 0 || time - this.#lastNote < LINGERS }
+    return { relit, lights: sky.open > 0 ? UNDER_AURORA : undefined, busy: this.#held.size > 0 || time - this.#lastNote < LINGERS }
   }
 
-  stand({ mirrored, kept, eye, planes, solids }: Seen): Standing {
+  stand({ mirrored, kept, fixed, eye, planes, solids }: Seen): Standing {
     const { piano, rocks, forest, snow } = this.#things, { pipes } = this.#built, { solid, stone, cap } = pipes[mirrored ? "mirrored" : "straight"]
-    const heavens = (on: GPURenderPassEncoder) => {
-      on.setPipeline(pipes.heavens)
-      on.draw(3)
-    }
     if (mirrored) return { draw(on) {
       piano.draw(on, solid, solids)
       rocks(on, stone, cap)
       forest.drawCards(on, pipes.cards, true)
-      heavens(on)
+      on.setPipeline(pipes.heavens)
+      on.draw(3)
     } }
     const trees = forest.look({ eye, planes })
     return {
       // The rocks hide too little to be worth it.
       cut: on => {
-        piano.draw(on, pipes.cutSolid, solids)
+        if (!fixed) piano.draw(on, pipes.cutSolid, solids)
         on.setBindGroup(1, this.#ice)
         snow(on, pipes.cutGround)
         forest.cut(on, pipes.cut, trees)
         forest.drawCards(on, pipes.cutCards, false)
       },
       draw: on => {
-        piano.draw(on, solid, solids)
+        if (!fixed) piano.draw(on, solid, solids)
         rocks(on, stone, cap)
         forest.draw(on, pipes.forest, trees)
         forest.drawCards(on, pipes.cardsSeen, false)
         on.setBindGroup(1, this.#ice)
         snow(on, kept ? pipes.groundKept : pipes.ground)
-        heavens(on)
+        if (fixed) return
+        on.setPipeline(pipes.heavens)
+        on.draw(3)
       },
     }
   }
 
-  live(on: GPURenderPassEncoder, { mirrored, solids }: Seen) {
+  /** Under the aurora the sky moves, and the piano's lacquer mirrors it. */
+  live(on: GPURenderPassEncoder, { mirrored, fixed, alone, planes, solids }: Seen) {
     const { pipes } = this.#built
     if (!mirrored) {
       on.setBindGroup(1, this.#ice)
       this.#things.snow(on, pipes.ice)
     }
-    this.piano.draw(on, pipes[mirrored ? "mirrored" : "straight"].solid, solids)
+    this.piano.draw(on, pipes[mirrored ? "mirrored" : "straight"].solid, fixed ? inView(this.piano.whole(alone), planes) : solids)
+    if (!fixed) return
+    on.setPipeline(pipes.heavens)
+    on.draw(3)
   }
 
   /** The lantern, which flickers, with its pool of light on the ice. */

@@ -12,8 +12,10 @@ const CALM = 49
 
 /** What happened in a Scene since the last frame. */
 export interface News {
-  /** The light on what stands still changed, so nothing that was kept is right any more. */
+  /** The light on what stands still changed, so nothing that was kept in it is right any more. */
   relit: boolean
+  /** Which of a picture's fixed lights make up this light, if they do. What was kept in those stays right. */
+  lights?: readonly number[]
   /** Something other than the piano and what is drawn `over` the picture moves. */
   busy: boolean
 }
@@ -88,9 +90,9 @@ export class Frame implements SceneView {
     if (film.busy) return false
     const now = performance.now(), moved = this.#look(sight), turned = piano.update(time)
     film.begin()
-    const { relit, busy } = scene.update(time, sight, moved), anew = moved || relit
-    const pictures = scene.pictures.filter(({ mirrored }) => !mirrored || lens.waterFrom < 1), straight = pictures.at(-1)!, still = !anew && !turned && !busy
-    if (anew) for (const picture of pictures) picture.forget()
+    const { relit, busy, lights } = scene.update(time, sight, moved), still = !moved && !relit && !turned && !busy
+    const pictures = scene.pictures.filter(({ mirrored }) => !mirrored || lens.waterFrom < 1), straight = pictures.at(-1)!
+    for (const picture of pictures) picture.expect(moved, relit, lights)
     if (still && this.#resting && now - this.#lastDrawn < CALM) {
       lens.tick(time)
       this.#show()
@@ -99,8 +101,8 @@ export class Frame implements SceneView {
     this.#lastDrawn = now
     piano.send()
     if (!sight.firstPerson) piano.play(time, lively)
-    lens.aim(time, anew || straight.done ? 0 : straight.turn)
-    for (const picture of pictures) picture.draw(anew, sight.firstPerson)
+    lens.aim(time, straight.anew || straight.done ? 0 : straight.turn)
+    for (const picture of pictures) picture.draw(sight.firstPerson)
     glow.draw(film)
     this.#resting = still && pictures.every(({ done }) => done)
     if (this.#resting) glow.keep(film)

@@ -234,7 +234,7 @@ fn oiled(s: Surface, l: Lit) -> vec4f { return shown(glossy(s, l, s.n, polished(
 /** The pleated linen of the lamp's shade. */
 @fragment fn shade(i: Placed, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let s = seen(i, front); let linen = textureSample(picture, tiled, uv).rgb; if (room.survey > 0.) { return vec4f(0., 0., 0., length(world - view.eye.xyz)); }
-  return shown(room.electric * paint.glow * linen + room.dawn * (.25 + .17 * linen) * (windowLight(world, s.n) + fillLight(world, s.n)), 1.);
+  return shown(room.electric * paint.glow * linen + (.25 + .17 * linen) * (windowLight(world, s.n) + fillLight(world, s.n)), 1.);
 }
 /** The Nocturne on the wall and the gatefold on the shelf. */
 @fragment fn print(i: Placed, @builtin(front_facing) front: bool) -> @location(0) vec4f {
