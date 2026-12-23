@@ -6,7 +6,7 @@ import type { Scene } from "./frame"
 import { DEPTH, HDR, type Gpu } from "./gpu"
 import { inView, sides, type Group, type Plane, type Run } from "./groups"
 import { VIEW } from "./lens"
-import { draw, drawAll } from "./surfaces"
+import { draw, drawAll, drawDepth, drawShown } from "./surfaces"
 import { all, averaged, multisample, NEAREST, onHdr, type Workshop } from "./workshop"
 
 /** Frames averaged into a picture that is kept. */
@@ -35,28 +35,26 @@ export class Average {
   turns = 0
   readonly #views: GPUTextureView[]
   readonly #settle: GPURenderPipeline
-  readonly #samples: GPUBindGroup
   readonly #depth: { view: GPUTextureView; pipe: GPURenderPipeline } | undefined
 
-  constructor(views: GPUTextureView[], settle: GPURenderPipeline, samples: GPUBindGroup, depth?: { view: GPUTextureView; pipe: GPURenderPipeline }) {
+  constructor(views: GPUTextureView[], settle: GPURenderPipeline, depth?: { view: GPUTextureView; pipe: GPURenderPipeline }) {
     this.#views = views
     this.#settle = settle
-    this.#samples = samples
     this.#depth = depth
   }
 
   get done() { return this.turns === FRAMES }
 
   /** Adds the samples that were just drawn. The first of them replace what was there. */
-  add(film: Film) {
+  add(film: Film, samples: GPUBindGroup) {
     const turn = this.turns++
     let on = film.pass(this.#views.map(turn ? onto : view => fresh(view)))
     on.setBlendConstant(Array<number>(4).fill(1 / (turn + 1)))
-    film.fill(on, this.#settle, this.#samples)
+    film.fill(on, this.#settle, samples)
     on.end()
     if (turn || !this.#depth) return
     on = film.pass([fresh(this.#depth.view)])
-    film.fill(on, this.#depth.pipe, this.#samples)
+    film.fill(on, this.#depth.pipe, samples)
     on.end()
   }
 }
@@ -177,7 +175,9 @@ export async function stillPipes({ layout }: Gpu, { code, make }: Workshop, reli
 }
 
 /** What was kept: a picture in the light as it is, or one in each of the fixed lights that were needed so far. */
-interface Kept { fixed: boolean; textures: GPUTexture[]; cover: Average; covered: GPUBindGroup; shots: { view: GPUTextureView; average: Average }[]; shown?: GPUBindGroup; standIn?: GPUBindGroup | undefined }
+interface Kept { fixed: boolean; textures: GPUTexture[]; cover: Average; covered: GPUBindGroup; shots: { view: GPUTextureView; average: Average }[]; shown?: GPUBindGroup; standIn?: GPUBindGroup | undefined; held?: Held | undefined }
+/** The depth of one `turn`, which all the fixed lights share. */
+interface Held { turn: number; texture: GPUTexture; depth: GPUTextureView; samples: GPUBindGroup }
 const AS_IT_IS = [0]
 
 /** A picture whose surfaces are already the colours that the screen shows, so the graphics card averages its samples by itself. A surface that writes an alpha of 2 stays open in what is kept, for what must be drawn in every frame. */
@@ -213,13 +213,16 @@ export class Plain extends Picture {
     if (!this.#kept) return
     this.#kept.cover.turns = 0
     this.#kept.standIn = undefined
+    if (this.#kept.held) this.#kept.held.turn = -1
     for (const { average } of Object.values(this.#kept.shots)) average.turns = 0
   }
 
   override expect(moved: boolean, relit: boolean, lights?: readonly number[]) {
+    if (this.done) this.#drop()
     this.#fixed = this.#lights.length > 0 && lights !== undefined
     this.#wanted = this.#fixed ? lights! : AS_IT_IS
     if (this.#kept && this.#kept.fixed !== this.#fixed) {
+      this.#drop()
       this.release(this.#kept.textures)
       this.#kept = undefined
     }
@@ -247,7 +250,7 @@ export class Plain extends Picture {
 
   #start(): Kept {
     const { groups, pipes } = this.#made, textures = [this.target("r16float"), this.target("r32float")], [share, depth] = textures.map(texture => texture.createView()) as [GPUTextureView, GPUTextureView]
-    return { fixed: this.#fixed, textures, cover: new Average([share], pipes.cover, this.#targets.samples, { view: depth, pipe: pipes.nearest }), covered: this.gpu.bind(groups.cover, share, depth), shots: [] }
+    return { fixed: this.#fixed, textures, cover: new Average([share], pipes.cover, { view: depth, pipe: pipes.nearest }), covered: this.gpu.bind(groups.cover, share, depth), shots: [] }
   }
 
   #shot(kept: Kept, light: number) {
@@ -255,19 +258,45 @@ export class Plain extends Picture {
     const texture = this.target(HDR), view = texture.createView()
     kept.textures.push(texture)
     kept.shown = undefined
-    return kept.shots[light] = { view, average: new Average([view], this.#made.pipes.settle, this.#targets.samples) }
+    return kept.shots[light] = { view, average: new Average([view], this.#made.pipes.settle) }
   }
 
-  /** The lights take turns, one in each frame. Until each has had its first, the picture is shown in the light as it was when they started. */
+  #hold(): Held {
+    const texture = this.target(DEPTH, 4), depth = texture.createView()
+    return { turn: -1, texture, depth, samples: this.gpu.bind(this.#made.groups.samples, this.#targets.raw, depth) }
+  }
+
+  #drop() {
+    if (!this.#kept?.held) return
+    this.release([this.#kept.held.texture])
+    this.#kept.held = undefined
+  }
+
+  /** The fixed lights take turns, one in each frame, and the depth they share gets a frame of its own, so no frame costs much more than its picture. Until each light has had its first turn, the picture is shown in the light as it was when they started. */
   protected settle() {
-    const { raw, depth } = this.#targets, { film, piano } = this.scene, kept = this.#kept ??= this.#start(), turn = this.turn
+    const { raw } = this.#targets, { film, piano } = this.scene, kept = this.#kept ??= this.#start(), turn = this.turn
     const behind = this.#wanted.filter(light => this.#shot(kept, light).average.turns === turn), starting = !turn && behind.length > 1 && !kept.standIn
     // The light that comes last lends its place to the stand-in.
     const light = (starting ? behind.at(-1) : behind[0])!, { view, average } = kept.shots[light]!
+    const seen = this.see(this.mirrored ? VIEW.mirror : VIEW.still, piano.still, { part: "kept", fixed: this.#fixed }), held = this.#fixed ? kept.held ??= this.#hold() : undefined, { depth, samples } = held ?? this.#targets
     // What nothing covers stays open.
-    this.stand([{ ...fresh(raw), clearValue: [0, 0, 0, 2] }], depth, this.see(this.mirrored ? VIEW.mirror : VIEW.still, piano.still, { part: "kept", fixed: this.#fixed }), this.#fixed && !starting ? this.#lights[light] : undefined).end()
-    if (average.turns === kept.cover.turns) kept.cover.add(film)
-    average.add(film)
+    const open = [{ ...fresh(raw), clearValue: [0, 0, 0, 2] }]
+    if (held && !starting) {
+      const batches = this.scene.look(seen)
+      if (held.turn !== turn) {
+        const on = this.pass([], depthOf(depth), seen.view)
+        drawDepth(on, batches)
+        on.end()
+        held.turn = turn
+        return
+      }
+      const on = this.pass(open, depthOf(depth, "load"), seen.view, this.#lights[light])
+      drawShown(on, batches)
+      on.end()
+    } else this.stand(open, depth, seen).end()
+    if (held) held.turn = turn
+    if (average.turns === kept.cover.turns) kept.cover.add(film, samples)
+    average.add(film, samples)
     if (starting) average.turns = 0
     kept.standIn = starting ? this.gpu.bind(this.#made.groups.pictures, view, this.#blank, this.#blank) : behind.length > 1 && !turn ? kept.standIn : undefined
   }

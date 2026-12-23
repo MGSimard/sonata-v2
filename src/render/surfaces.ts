@@ -51,15 +51,19 @@ export function draw(on: GPURenderPassEncoder, batches: readonly Batch[], pipe: 
 }
 
 const ORDER = ["alone", undefined, "behind", "over"]
-/** Draws a whole view, depth first. The batches come in the order that hides the most the soonest. Leaves the pass open. */
+/** Draws the depth of a view, so that only what shows is shaded. The batches come in the order that hides the most the soonest. */
+export const drawDepth = (on: GPURenderPassEncoder, batches: readonly Batch[]) => draw(on, batches, ({ first }) => first)
+/** Shades a view after its depth. */
+export const drawShown = (on: GPURenderPassEncoder, batches: readonly Batch[]) => draw(on, batches.toSorted((a, b) => ORDER.indexOf(a.surface.apart) - ORDER.indexOf(b.surface.apart)))
+/** Draws both, and leaves the pass open. */
 export function drawAll(batches: readonly Batch[], begin: (shading: boolean, cleared: boolean) => GPURenderPassEncoder) {
-  const first = batches.filter(({ surface }) => surface.first)
-  if (first.length) {
+  const deep = batches.some(({ surface }) => surface.first)
+  if (deep) {
     const on = begin(false, true)
-    draw(on, first, ({ first }) => first)
+    drawDepth(on, batches)
     on.end()
   }
-  const on = begin(true, !first.length)
-  draw(on, batches.toSorted((a, b) => ORDER.indexOf(a.surface.apart) - ORDER.indexOf(b.surface.apart)))
+  const on = begin(true, !deep)
+  drawShown(on, batches)
   return on
 }

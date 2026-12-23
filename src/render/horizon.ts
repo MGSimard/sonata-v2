@@ -127,7 +127,7 @@ class Lit extends Picture {
     const { groups, pipes } = this.#built, { bind } = this.gpu, { samples, sampled } = this.#easel, made = (format: GPUTextureFormat) => this.target(format).createView()
     const kept = (facts: boolean, swaying?: boolean) => {
       const views = [made(HDR), ...facts ? [made(FACTS)] : []], depth = made("r32float")
-      return { swaying, views: [...views, depth], average: new Average(views, facts ? pipes.settle : pipes.settleSolid, sampled.lit, { view: depth, pipe: pipes.depth }), prime: bind(groups.two, views[0]!, depth) }
+      return { swaying, views: [...views, depth], average: new Average(views, facts ? pipes.settle : pipes.settleSolid, { view: depth, pipe: pipes.depth }), prime: bind(groups.two, views[0]!, depth) }
     }
     // The tree sways while the camera rests, so it has a layer of its own that can be bent.
     const water = this.#water?.view, layers = water ? [kept(false, false), kept(true, true)] : [kept(true)]
@@ -146,7 +146,7 @@ class Lit extends Picture {
     for (const { average, swaying } of this.#layers) {
       if (average.done) continue
       this.stand(...this.#into("lit"), this.see(this.mirrored ? VIEW.mirror : VIEW.still, swaying ? [] : piano.still, { part: "kept", swaying })).end()
-      average.add(film)
+      average.add(film, this.#easel.sampled.lit)
     }
   }
 
