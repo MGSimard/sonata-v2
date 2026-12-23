@@ -1,6 +1,6 @@
 ﻿# Open Grand
 
-Sonata uses the instrument and action from [Open Grand](https://github.com/o-zhu/open_grand) under the [MIT license](LICENSE). The action and instrument folders contain source modules imported by the game, including the surface grain generator. Keep the [public notices](../../public/piano/CREDITS.txt) with the shipped assets.
+Sonata uses the instrument and action from [Open Grand](https://github.com/o-zhu/open_grand) under the [MIT license](LICENSE). The action and instrument folders contain source modules imported by the game, including the surface grain generator. Open Grand's own page and the code that shapes its parts aren't kept here, because the piano is built from the Blender files below. Keep the [public notices](../../public/piano/CREDITS.txt) with the shipped assets.
 
 For Blender edits, geometry comparisons and export decisions, read the [reconstruction record](reconstruction.md). Update it when a comparison changes the technique.
 

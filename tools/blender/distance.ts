@@ -1,139 +1,75 @@
 // Winter's pictures of distant trees: a row per variety and a column per angle, once as colour and once as normals.
-import * as T from "three"
-import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
+import SHADER from "./distance.wgsl?raw"
+import { DEPTH, INDEX, openGpu, VERTEX } from "../../src/render/gpu"
+import { floats, multisample } from "../../src/render/workshop"
+import { open } from "../../src/render/world"
 
-const VARIETIES = "ABCDEFGH", VIEWS = 8, WIDTH = 320, HEIGHT = 480
-/** The height a picture covers, for a tree one unit tall. */
-const span = 1.05
-const scaleX = span * WIDTH / HEIGHT
-
-const grain = `
-  float seedAt(vec3 p) {
-    vec3 a = fract(p * vec3(.1031,.1030,.0973));
-    a += dot(a, a.yzx + 33.33);
-    return fract((a.x + a.y) * a.z);
-  }
-  float grainAt(vec3 p) {
-    vec3 cell = floor(p), f = smoothstep(0.,1.,fract(p));
-    vec3 x = vec3(1,0,0), y = x.zxy, z = x.yzx;
-    return mix(
-      mix(mix(seedAt(cell),seedAt(cell+x),f.x),mix(seedAt(cell+y),seedAt(cell+x+y),f.x),f.y),
-      mix(mix(seedAt(cell+z),seedAt(cell+x+z),f.x),mix(seedAt(cell+y+z),seedAt(cell+1.),f.x),f.y),
-      f.z);
-  }
-`
-
-const bark = `
-  // Irregular grey-brown plates, elongated with the grain of the trunk.
-  vec3 p = localPoint * vec3(425., 177., 425.);
-  vec3 warped = p + grainAt(p*.58)*.78 + grainAt(p*2.5)*.26;
-  float fine = grainAt(p*vec3(3.7,2.3,3.7));
-  float flake = grainAt(warped) + .32*(fine-.5);
-  float ridge = smoothstep(.27,.34,flake);
-  float scale = floor(clamp(flake,0.,.99)*6.)/6.;
-  vec3 plate = mix(vec3(.057,.035,.026),vec3(.15,.121,.102),scale);
-  diffuseColor.rgb = mix(vec3(.031,.021,.018),plate,ridge) * (.72+.59*fine);
-  float relief = .003 * (ridge*.49 + scale*.46 + fine*.25);
-`
-
-const snow = `
-  // Small, shallow undulations soften the transition from the sculpt
-  // to the baked pockets. Use object space so they rotate with the tree.
-  float powder = grainAt(localPoint*186.);
-  float crust = grainAt(localPoint*517.);
-  float relief = .007 * powder + .0016 * crust;
-  diffuseColor.rgb *= .915 + .10*powder + .07*crust;
-`
-
-const raised = `
-  vec3 gradX = dFdx(-vViewPosition), gradY = dFdy(-vViewPosition);
-  vec3 bx = cross(gradY, normal), by = cross(normal, gradX);
-  float area = dot(gradX, bx);
-  normal = normalize(abs(area)*normal - sign(area)*(bx*dFdx(relief) + by*dFdy(relief)));
-`
-
-const needles = `
-  #include <map_fragment>
-  // At a distance the tiny brown stems and needles blend into the
-  // same mip. Keep the green of the living tips in this mixture.
-  float needles = 1. - smoothstep(.11,.38,diffuseColor.g);
-  float growth = smoothstep(.014,.088,diffuseColor.g);
-  vec3 fir = mix(vec3(.012,.041,.038),vec3(.065,.15,.117),growth);
-  diffuseColor.rgb = mix(diffuseColor.rgb, fir, .84*needles);
-`
-
-/** Makes a material draw its own colour or normals, with no light on it. */
-function dress(material: T.MeshStandardMaterial, mode: "colour" | "normal") {
-  material.needsUpdate = true
-  material.normalScale.setScalar(.78)
-  material.aoMapIntensity = .65
-  material.alphaToCoverage = true
-  material.customProgramCacheKey = () => material.name + mode
-  material.onBeforeCompile = shader => {
-    shader.vertexShader = "varying vec3 localPoint;\n" + shader.vertexShader.replace(
-      "#include <project_vertex>",
-      "#include <project_vertex>\nlocalPoint = position;"
-    )
-    const surface = material.name === "Bark" ? bark : material.name === "Settled snow" ? snow : ""
-    let source = shader.fragmentShader
-    if (surface) source = source.replace("#include <map_fragment>", surface).replace("#include <normal_fragment_maps>", raised)
-    else if (material.map) source = source.replace("#include <map_fragment>", needles)
-    shader.fragmentShader = (surface && grain) + "varying vec3 localPoint;\n" + source.replace("#include <opaque_fragment>", `
-      vec3 albedo = diffuseColor.rgb;
-      #ifdef USE_AOMAP
-        albedo *= ambientOcclusion;
-      #endif
-      outgoingLight = ${mode === "colour" ? "sqrt(albedo)" : "inverseTransformDirection(normal, viewMatrix) * .5 + .5"};
-      #include <opaque_fragment>
-    `)
-  }
-}
-
-// Spin the model so the stored normals face the camera.
-function capture(renderer: T.WebGLRenderer, trees: T.Object3D[], mode: "colour" | "normal") {
-  const target = new T.WebGLRenderTarget(WIDTH * VIEWS, HEIGHT * trees.length, { samples: 4 })
-  const scene = new T.Scene()
-  const camera = new T.OrthographicCamera(-scaleX/2, scaleX/2, .5+span/2, .5-span/2, .1, 40)
-  camera.zoom = .1
-  camera.updateProjectionMatrix()
-  camera.position.set(0,4.5,20)
-  renderer.setClearColor(0, 0)
-  target.scissorTest = true
-  trees.forEach((tree, row) => {
-    // Match object-space relief derivatives to a ten metre tree.
-    tree.position.set(0,0,0)
-    tree.scale.setScalar(10)
-    tree.traverse(obj => { if (obj instanceof T.Mesh) dress(obj.material, mode) })
-    scene.add(tree)
-    for (let i = 0; i < VIEWS; i++) {
-      tree.rotation.y = i * Math.PI * 2 / VIEWS
-      target.viewport.set(i * WIDTH, row * HEIGHT, WIDTH, HEIGHT)
-      target.scissor.copy(target.viewport)
-      renderer.setRenderTarget(target)
-      renderer.render(scene, camera)
-    }
-    tree.removeFromParent()
-  })
-  return target
-}
+const VARIETIES = "ABCDEFGH", VIEWS = 8, WIDTH = 320, HEIGHT = 480, FORMAT = "rgba8unorm"
+const COPY_DST = 8, MAP_READ = 1
 
 export async function createBake() {
-  const renderer = new T.WebGLRenderer()
   // The full export from Blender, which stays out of the app.
-  const url = "/assets/winter-clearing/trees/blender/Spruce.glb"
-  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)
+  const [gpu, file] = await Promise.all([openGpu(new OffscreenCanvas(1, 1)), open("/assets/winter-clearing/trees/blender/Spruce.glb")])
+  const { json, read, view } = file, { device, queue } = gpu, module = device.createShaderModule({ code: SHADER })
+  const painted = json.materials.findIndex(material => material.normalTexture), { normalTexture, occlusionTexture, pbrMetallicRoughness: { baseColorTexture } } = json.materials[painted]!
+  const picture = async (texture: { index: number }, srgb = false) => {
+    const { bufferView, mimeType } = json.images[json.textures[texture.index]!.source!]!
+    return gpu.image(await createImageBitmap(new Blob([view(bufferView) as BlobPart], { type: mimeType }), { colorSpaceConversion: "none", premultiplyAlpha: "none" }), { srgb })
+  }
+  const pictures = await Promise.all([picture(baseColorTexture!, true), picture(normalTexture!), picture(occlusionTexture!)])
+  const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear", addressModeU: "repeat", addressModeV: "repeat" })
+
   const trees = [...VARIETIES].map(letter => {
-    const tree = scene.getObjectByName(`Spruce_${letter}`)
-    if (!tree) throw Error(`${url} has no Spruce_${letter}`)
-    return tree
+    const root = json.nodes.find(node => node.name === `Spruce_${letter}`)
+    if (!root) throw Error(`The export has no Spruce_${letter}`)
+    return root.children!.flatMap(child => json.meshes[json.nodes[child]!.mesh!]!.primitives).map(({ attributes, indices, material }) => {
+      const index = Uint32Array.from(read(indices)), streams = [attributes.POSITION!, attributes.NORMAL!, ...material === painted ? [attributes.TEXCOORD_0!] : []]
+      return { name: json.materials[material]!.name as string, streams: streams.map(stream => gpu.buffer(Float32Array.from(read(stream)), VERTEX)), index: gpu.buffer(index, INDEX), count: index.length }
+    })
   })
-  return (mode: "colour" | "normal") => {
-    const target = capture(renderer, trees, mode)
-    const pixels = new Uint8Array(target.width * target.height * 4)
-    renderer.readRenderTargetPixels(target,0,0,target.width,target.height,pixels)
-    target.dispose()
-    if (!pixels.some(value=>value)) throw Error("Empty spruce atlas")
+
+  return async (mode: "colour" | "normal") => {
+    const size = [WIDTH * VIEWS, HEIGHT * trees.length] as const
+    const samples = gpu.target(...size, FORMAT, 4), depth = gpu.target(...size, DEPTH, 4), whole = gpu.target(...size, FORMAT, 1, { copied: true })
+    const pipe = (fragment: string, needled = false) => device.createRenderPipeline({
+      layout: "auto", multisample: { ...multisample, alphaToCoverageEnabled: true },
+      vertex: { module, entryPoint: needled ? "needled" : "solid", buffers: floats({ sizes: [3] }, { sizes: [3] }, ...needled ? [{ sizes: [2] }] : []) },
+      fragment: { module, entryPoint: fragment, targets: [{ format: FORMAT }], constants: { NORMALS: Number(mode === "normal") } },
+      // The vertex shader draws upside down, because the first row in the file is the lowest.
+      primitive: { frontFace: "cw" }, depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: "less-equal" },
+    })
+    const needles = pipe("needles", true), pipes: Record<string, GPURenderPipeline> = { Bark: pipe("bark"), "Settled snow": pipe("snow") }
+    const wearing = device.createBindGroup({ layout: needles.getBindGroupLayout(0), entries: [...pictures, sampler].map((resource, binding) => ({ binding, resource })) })
+
+    trees.forEach((tree, row) => {
+      const encoder = device.createCommandEncoder(), loadOp = row ? "load" : "clear"
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [{ view: samples.createView(), resolveTarget: whole.createView(), loadOp, storeOp: "store" }],
+        depthStencilAttachment: { view: depth.createView(), depthLoadOp: loadOp, depthStoreOp: "store", depthClearValue: 1 },
+      })
+      for (const { name, streams, index, count } of tree) {
+        pass.setPipeline(pipes[name] ?? needles)
+        if (!pipes[name]) pass.setBindGroup(0, wearing)
+        streams.forEach((stream, slot) => pass.setVertexBuffer(slot, stream))
+        pass.setIndexBuffer(index, "uint32")
+        for (let turn = 0; turn < VIEWS; turn++) {
+          pass.setViewport(turn * WIDTH, row * HEIGHT, WIDTH, HEIGHT, 0, 1)
+          pass.setScissorRect(turn * WIDTH, row * HEIGHT, WIDTH, HEIGHT)
+          pass.drawIndexed(count, 1, 0, 0, turn)
+        }
+      }
+      pass.end()
+      queue.submit([encoder.finish()])
+    })
+
+    // A row's bytes are already a multiple of 256, as the copy needs.
+    const bytesPerRow = size[0] * 4, out = device.createBuffer({ size: bytesPerRow * size[1], usage: COPY_DST | MAP_READ }), encoder = device.createCommandEncoder()
+    encoder.copyTextureToBuffer({ texture: whole }, { buffer: out, bytesPerRow }, size)
+    queue.submit([encoder.finish()])
+    await out.mapAsync(MAP_READ)
+    const pixels = new Uint8Array(out.getMappedRange()).slice()
+    for (const used of [samples, depth, whole, out]) used.destroy()
+    if (!pixels.some(value => value)) throw Error("Empty spruce atlas")
     return pixels
   }
 }

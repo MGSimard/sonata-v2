@@ -102,7 +102,7 @@ He keeps one finish everywhere and each Scene has its own lights on him. Porcela
 
 - **The normal map** is stored with x above y as one grey picture. Lossy WebP keeps colour at half its resolution, which put faint rectangles on his shoulders. AVIF was a little smaller, but Edge 120 can't read it and the build supports that.
 - **The gold map** has the distance to the gold in red and the worn spots in green. It is lossless, because ordinary WebP mixes the two and frayed the gold. The app joins both maps into one texture.
-- **Watch the map's direction.** Three.js turns the green of a glTF normal map over through `normalScale`. A shader that leaves that out looks plausible but is lit wrong. Compare with the last approved picture, not only with another new file.
+- **Watch the map's direction.** A shader that reads the green of the normal map the wrong way round looks plausible but is lit wrong. Compare with the last approved picture, not only with another new file.
 - **Only the outside of every piece is drawn,** so a piece that is inside out disappears.
 - **A clean rebuild** gives the same picture, but the map is laid out differently each time and the files never match byte for byte. Compare them with `phases/14/same.py` and `close.mjs`.
 - **Frame cost** at 2560×1440 with 20 keys held, on the owner's machine: 9.5 ms close by in Winter, 5.9 in Infinite Horizon and 19.1 in After Hours. Moving him takes 0.14 ms. Measured with `phases/14/cost.mjs`.
@@ -123,7 +123,7 @@ He keeps one finish everywhere and each Scene has its own lights on him. Porcela
 - **Crossing.** The hand that travels furthest goes over, with its elbow out and his back turned to bring the shoulder round.
 - **The body.** He leans up to 7° for the outer octaves, looks towards the hand that played last and sways slightly.
 - **The pedal.** The foot rocks on its heel and the sole follows the pedal's real travel of about 10 mm.
-- **The skeleton.** `export` binds him as he sits, because three.js pinches a forearm that turns over a quarter of the way.
+- **The skeleton.** `export` binds him as he sits, because blending the joints pinches a forearm that turns over a quarter of the way.
 - **Checking it.** The scripts in `phases/12/` run from the repository with the dev server on 5199. `fingering.mjs` prints who plays what and needs no server. `chords.mjs` measures the landings, `smooth.mjs` finds snaps, `foot.mjs` follows the pedal and `play.mjs` films a phrase. `phases/13/shots.mjs` photographs him in every Scene.
 
 ## Still rough

@@ -1,6 +1,6 @@
 # Graphics sources
 
-Sonata draws with the Three.js WebGL2 renderer and writes shaders in GLSL. WebGPU, TSL and engine-specific sources need porting. See the [README](README.md) for how to use and extend this list.
+Sonata draws with its own WebGPU engine and writes shaders in WGSL. GLSL, TSL and other engines' sources need porting. See the [README](README.md) for how to use and extend this list.
 
 ## Scans, textures and HDRIs
 

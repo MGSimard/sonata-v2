@@ -63,7 +63,7 @@ For a new spray shape, first run `spray.py` with `-- --single` and inspect the f
 & $blender --background --factory-startup --python tools/blender/spruce.py
 ```
 
-Open [the clay study](http://localhost:5173/tools/blender/clay.html) on the Vite dev server. Reload after exporting. The GLB has two named roots, each one unit tall with its origin at the trunk foot. The page scales them to ten metres. The isolated scene uses a flat studio ground and a constant sky for AIR. Winter light uses the project's key direction, lantern response and atmosphere. All surfaces share a neutral clay material on the trees.
+Judge the masses in the `Spruce-clay.blend` it saves. Its two named roots are each one unit tall, with their origin at the trunk foot.
 
 ## Live Blender Lab session
 

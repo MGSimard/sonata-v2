@@ -19,6 +19,7 @@ export interface GltfMaterial {
   name?: string
   pbrMetallicRoughness: { baseColorFactor?: number[]; baseColorTexture?: { index: number }; roughnessFactor?: number; metallicFactor?: number }
   normalTexture?: { index: number; extensions: { KHR_texture_transform: { offset: number[]; scale: number[] } } }
+  occlusionTexture?: { index: number }
   emissiveFactor?: number[]
   emissiveTexture?: { index: number }
   extensions?: { KHR_materials_emissive_strength?: { emissiveStrength: number } }
@@ -33,7 +34,7 @@ interface Gltf {
   nodes: Node[]
   scenes: { nodes: number[] }[]
   skins: { joints: number[]; inverseBindMatrices: number }[]
-  textures: { extensions: { EXT_texture_webp: { source: number } } }[]
+  textures: { source?: number; extensions: { EXT_texture_webp: { source: number } } }[]
 }
 
 async function fetched(url: string) {
@@ -185,7 +186,7 @@ function addBench(mesh: Mesh, file: File) {
   for (const root of json.scenes[0]!.nodes) walk(root, poses[json.nodes[root]!.name ?? ""] ?? still)
 }
 
-/** A picture's exact pixels, upside down if `imageOrientation` says so, because three.js counts a picture's rows from its bottom. */
+/** A picture's exact pixels, upside down if `imageOrientation` says so, for coordinates that count a picture's rows from its bottom. */
 export async function picture(url: string, options: ImageBitmapOptions = {}) {
   return createImageBitmap(await (await fetched(url)).blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none", ...options })
 }

@@ -16,7 +16,7 @@ try {
   })
   for (const mode of ["colour","normal"]) {
     const data = await bake.evaluate(async (render, pass) => {
-      const pixels = render(pass)
+      const pixels = await render(pass)
       const compressed = new Blob([pixels]).stream().pipeThrough(new CompressionStream("deflate"))
       const blob = await new Response(compressed).blob()
       return new Promise((resolve,reject) => {
