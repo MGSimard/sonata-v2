@@ -29,6 +29,18 @@ See the [README](README.md) for how to use and extend this list.
 - [glTF-Transform](https://gltf-transform.dev/) · MIT · CLI and JS toolkit to compress and optimise GLB files. Sonata already depends on `meshoptimizer`.
 - [RenderDoc](https://renderdoc.org/) · MIT · GPU frame, draw-call and shader debugger.
 
+## WebGPU and WebAssembly
+
+- [WebGPU best practices](https://toji.dev/webgpu-best-practices/) · free, by Brandon Jones · uploads, render bundles, error handling and lost devices.
+- [WebGPU Inspector](https://github.com/brendan-duncan/webgpu_inspector) · MIT · browser extension that records a WebGPU frame: passes, buffers, textures and shaders. RenderDoc sees only what the browser made of them.
+- [webgpu-memory](https://github.com/greggman/webgpu-memory) · MIT · counts what textures and buffers take on the card.
+- [WebGPU implementation status](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status) and [Web3D Survey](https://web3dsurvey.com/webgpu) · which browsers have WebGPU, and which limits and features real visitors' cards offer.
+- [WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices) and [ANGLE](https://chromium.googlesource.com/angle/angle) · for the WebGL2 fallback. ANGLE is how browsers turn WebGL into Direct3D, Metal or Vulkan.
+- [Advances in Real-Time Rendering](https://advances.realtimerendering.com/), [Graphics Programming Weekly](https://www.jendrikillner.com/tags/weekly/) and [GPUOpen](https://gpuopen.com/learn/) · free · where new rendering techniques turn up first. GPUOpen is AMD's, and the owner's card is AMD.
+- [zerolang](https://github.com/vercel-labs/zerolang) · Apache 2.0 · toolchain for machine code that agents write as bytes, with a verifier, fuzzing and profiling. Checked in December 2026, never run: it has [WebAssembly targets for the browser](https://zerolang.ai/docs/wasm), with SIMD and threads, but its project commands don't take them yet. [The Ocean](https://ocean-wasm.vercel.dev) is a wave simulation made with agent-written WebAssembly.
+- [Rust's WebAssembly target](https://doc.rust-lang.org/rustc/platform-support/wasm32-unknown-unknown.html) · builds `tools/webgl/translate.wasm`. [Binaryen](https://github.com/WebAssembly/binaryen) (Apache 2.0) makes the result smaller, not used so far.
+- [SIMD](https://v8.dev/features/simd) and [threads](https://web.dev/articles/webassembly-threads) in WebAssembly · free guides from the Chrome team.
+
 ## Agent pipelines and skills
 
 - [GameDev Craft](https://github.com/ndragun92/gamedev-craft) · MIT · game development skills for Codex and Claude Code: game feel, visuals, performance and quality audits.

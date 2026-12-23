@@ -65,14 +65,32 @@ None of these was measured to reach 5% of a frame, or each serves one Scene only
 - The smaller copies of the reflection made in a compute pass.
 - The aurora drawn into something smaller than a multisampled picture.
 - Loading: laying the snow, reading the spruces and sorting the piano's triangles take 70 to 180 ms each on the drawing worker.
-- WebAssembly for the CPU side. In the prototype the piano's action and the music's logic took 0.08 of 0.22 ms a frame. Rust with SIMD did the matrix work 6 times faster. The rest was mostly calls to WebGPU, which WebAssembly can't make faster.
 - After Hours, loading: the backs of surfaces, the brass's table and the Pianist could read stored light as the WebGL2 fallback does. It cut compiling there to a third. Not measured in WebGPU.
+
+### Never tried
+
+Ideas from issue #20 that are not in the code. Nobody has measured what they could save.
+
+- **Render bundles:** record the draw calls once and replay them. They save CPU time only. [Brandon Jones](https://toji.dev/webgpu-best-practices/render-bundles.html) explains them.
+- **Textures that stay compressed on the card** (KTX2 with [Basis Universal](https://github.com/BinomialLLC/basis_universal)): less memory, and less to upload while loading. They are WebP and PNG today. This changes finished files, so ask the owner first.
+- **Piano samples kept decoded in the browser's own storage (OPFS)** after the first visit, the most used ones first. Today the browser keeps the FLAC files and decodes them again on every visit.
+- **Bounced light from Cycles that still answers to the playing:** bake one light map for each light that the notes change, then add them up by each light's live colour. It is for the look more than for speed.
+
+### Moving the CPU side to WebAssembly
+
+To weigh once the TypeScript engine is as fast as it gets.
+
+- **What it can win:** the CPU takes at most about 0.9 ms a frame. In the prototype the piano's action and the music's logic were 0.08 of 0.22 ms, and Rust with SIMD did the matrix work 6 times faster. The rest was mostly calls to WebGPU, which WebAssembly can't make faster.
+- **What would move:** the frame plan, transforms, culling, Stems, particles and animation, all in one block of memory that JavaScript only hands to the card. Nothing is left for the garbage collector to pause on.
+- **Threads can share that memory.** `public/_headers` already sends what `SharedArrayBuffer` needs.
+- **Give each module a size limit** that fails the checks when it is passed.
+- **Languages:** Rust or Zig without their standard library, and zerolang for the smallest, hottest loops. They are in [Tools](../resources/tools.md#webgpu-and-webassembly).
 
 **What would reopen the push:** a new Scene that misses the goal, a slower graphics card that matters, or a profile where a shared pass is the dearest thing.
 
 ## Measuring
 
-In the `engine` worktree, against `npx vite --port 5311`:
+Against `npx vite --port 5311`:
 
 - `node tools/profile-scenes.mjs [scene...]` times each pass, silent, playing and awake, parked and turning. `ONLY="silent, turning"` keeps one situation. `WITHOUT="needles;bark,settled"` times it again without those fragment shaders and counts triangles.
 - `AGAINST=<url> URL=<url>` in front of it compares two finished builds in the order other, this, this, other.

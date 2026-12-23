@@ -1,6 +1,15 @@
 # Engine notebook
 
-What we know about Sonata's own engine, and what comes next. [Issue #20](https://github.com/MGSimard/sonata-v2/issues/20) says what the engine is for. The `sonata-lab` skill describes how the work goes.
+What we know about Sonata's own engine, and what comes next. The `sonata-lab` skill describes how the work goes.
+
+## What it is for
+
+Most of a Sonata frame never changes. The camera is usually parked while someone plays, and only the keys, hands, Stems, particles and the light they give off move. Three.js redrew everything in every frame, because it is built for any app. An engine built for Sonata alone doesn't have to.
+
+- **The intent is the spec.** What carries over is what Sonata is: why someone would want to play in each Scene, the piano and the Pianist, the build toward awakening, focus mode, Transpose and Stray notes. How any of it is built stays open.
+- **Speed has no number to stop at.** Keep going after a number looks good. The amount of work doesn't matter.
+
+It began as [issue #20](https://github.com/MGSimard/sonata-v2/issues/20), closed on 23 December 2026. The issue keeps the first brainstorm and a reading list of about 180 links. What was read of it is judged in the reading notes on [structure](architecture-reading.md) and [camera movement](moving-the-camera-reading.md).
 
 ## Where it stands
 
@@ -35,7 +44,7 @@ What we know about Sonata's own engine, and what comes next. [Issue #20](https:/
 
 ## Tools
 
-In the `engine` worktree, against `npx vite --port 5311`:
+Against `npx vite --port 5311`:
 
 - `node tools/engine-shots.mjs <folder> [name] [port]` takes five pictures in about 15 seconds and prints any shader error.
 - `node tools/engine-playing.mjs <folder> [name] [close] [port]` shows the Pianist at rest, in chords, with sustain, and while the camera turns.
@@ -44,7 +53,7 @@ In the `engine` worktree, against `npx vite --port 5311`:
 - `node tools/engine-loading.mjs <port>` times loading and changing Scenes, on a production build only.
 - The [push](push.md#measuring) lists the tools that time frames and compare pictures.
 
-To see the app as it was before the engine, build `master`.
+To see the app as it was before the engine, build `bae9e80`.
 
 ## Loading and changing Scenes
 

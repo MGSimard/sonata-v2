@@ -2,6 +2,7 @@
 
 Follow the [design iteration loop](../../../AGENTS.md#design-iteration) at each stage. Show the smallest running change that lets the owner judge the current decision. Update the brief when a choice changes.
 
+- **Hand the Scene to the engine.** A Scene says what it contains, and the engine decides how to draw it, so a new Scene starts out fast and works without WebGPU too. Read [How the engine is structured](../../engine/architecture.md) before writing its code, and implement `Scene` from [frame.ts](../../../src/render/frame.ts).
 - **Block out the space.** Place the piano, player, ground, main silhouettes and light sources in the [graphics worker](../../../src/render/worker.ts). Match the opening frame, then sit at the keys and orbit. Fit the reference's camera to a few measured landmarks, such as the piano's feet, rim corners and lid tip, before building: After Hours' fit showed that Sonata's shared orbit couldn't frame its keyframe. Indoors, check the orbit's nearest distance against the walls. Fix scale and sightlines before detailing props.
 - **Show the Scene at rest.** Add materials, depth, idle motion and the ambient mix. Let the owner see and hear the place before the first note.
 - **Play a phrase.** Try any musical response as soon as the Scene can show it. If the Scene changes during sustained playing, include the transition and the return to rest. Show the same passage from the bench and from a distance. Include the silence afterwards.

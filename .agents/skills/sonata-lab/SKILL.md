@@ -7,7 +7,7 @@ description: Builds Sonata's custom engine whole, one piece at a time in the rea
 
 Sonata's custom engine is **built whole first and pushed second**. A part measured alone isn't reality: the pieces still to come share its frame, its passes and its memory, and they move the cost somewhere else.
 
-The [notebook](../../../docs/engine/README.md) holds the plan, what is already known and the next action. Update it while you work, because the next chat starts from it. [Issue #20](https://github.com/MGSimard/sonata-v2/issues/20) says what the engine is for.
+The [notebook](../../../docs/engine/README.md) says what the engine is for, what is already known and what comes next. Update it while you work, because the next chat starts from it.
 
 ## Scope
 
@@ -20,17 +20,12 @@ The [notebook](../../../docs/engine/README.md) holds the plan, what is already k
 
 Take the next piece of the plan.
 
-1. **Pick up.** Read the notebook, then what the piece has to achieve in today's app and in its docs. For the engine's purpose, read the issue without its long reading list:
-
-   ```
-   gh issue view 20 --json body --jq '.body | split("## Learning material")[0]'
-   ```
-
+1. **Pick up.** Read the notebook, then what the piece has to achieve in today's app and in its docs.
 2. **Build it in the running app.** Start from the techniques the notebook says work. Where it has none, take the most promising one you know and carry on.
    - An idea for more speed goes on the notebook's push list in one line, unbuilt. Work on speed now only if the piece visibly stutters.
    - A choice that everything after it stands on, such as how a frame is put together or where data lives, is worth a small experiment first. Compare the two strongest options, choose, and write down why.
 3. **Show it** beside today's app and end the turn. The Design iteration rule in `AGENTS.md` applies until the owner approves the look.
-4. **Record it.** Tick the piece off, name the next one, and commit on the engine's branch.
+4. **Record it.** Tick the piece off, name the next one, and commit.
 
 Done when the piece does everything in the app that today's version does, and the owner has approved it. That is a good place for a new chat: give the owner the line to open it with, such as `/sonata-lab build Winter Clearing`.
 
@@ -39,7 +34,7 @@ Done when the piece does everything in the app that today's version does, and th
 The push starts when every piece of the plan is ticked off.
 
 1. **Profile the whole app**: every Scene, silent, playing and awake, with the camera parked and moving. Include CPU, memory and loading.
-2. **Take the dearest cost**, wherever it is. Write the candidates down with the most each could save. They come from the push list, the learning material in issue #20, the [catalogues](../../../docs/resources/README.md), the source code of engines that solved it, and other fields with the same problem.
+2. **Take the dearest cost**, wherever it is. Write the candidates down with the most each could save. They come from the push list, the reading list in [closed issue #20](https://github.com/MGSimard/sonata-v2/issues/20), the [catalogues](../../../docs/resources/README.md), the source code of engines that solved it, and other fields with the same problem.
 3. **Race the strongest**, with one long shot among them. Tune each to its best before you judge it, because a rough version of a good idea loses to a polished version of a weaker one.
 4. **Build the winner into the engine**, as a rule that every Scene is drawn by. The first push tuned one Scene at a time: nine commits each helped one Scene, and none would have helped the next.
 5. **Profile the whole app again.** The dearest cost is now somewhere else. Go there.
