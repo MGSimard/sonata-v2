@@ -93,7 +93,8 @@ fn shade(i: Solid) -> vec3f {
   var c = mix(diffuse + gloss * shine, brass, metal);
   let spread = spreadOf(ray);
   if (casting) { c = castLight(world, frame_, ray, metal, fresnel, reflected, spread, nearby); }
-  else if (lacquer) { c = diffuse * .35 + reflected * (.14 + .86 * pow(1. - facing, 5.)); }
+  // Cured polyester, refractive index about 1.54, mirrors 4.5% face on.
+  else if (lacquer) { c = diffuse * .35 + reflected * (.045 + .955 * pow(1. - facing, 5.)); }
   else { c += LIVELY * max(0., dot(n, normalize(vec3f(-.5, .3, -1.)))) * .06 * (.19 + fresnel); }
   if (abs(kind - 3.) < .5 && n.z > .95 && ray.y < -.02) {
     let hit = world.xz + ray.xz * ((.717 - world.y) / ray.y); let key = (hit.x / 1.225 + .5) * 52. + .5; let gap = abs(fract(key) - .5);
