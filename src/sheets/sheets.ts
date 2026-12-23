@@ -29,52 +29,42 @@ function download(sheet: Sheet) {
 
 /** The Presets and the one being read. */
 export function createSheets(sonata: Pick<Sonata, "settings" | "change">) {
-  const [message, setMessage] = createSignal("")
   const [popout, setPopout] = createSignal<Window | null>(null)
 
   const find = (id: string | null) => presets().find((sheet) => sheet.id === id) ?? null
 
   const [view, setView] = createSignal<View>(untrack(() => (find(sonata.settings().sheet) ? "read" : "list")))
 
-  function go(next: View) {
-    setMessage("")
-    setView(next)
-  }
-
   return {
     presets,
     view,
-    message,
     current: () => find(sonata.settings().sheet),
 
     open(id: string) {
       sonata.change({ sheet: id })
-      go("read")
+      setView("read")
     },
 
     /** The window the Sheet is being read in, if it isn't in the panel. */
     popout,
     popOut() {
-      setMessage("")
       const opened = openPopout(() => {
-        setMessage("")
         setPopout(null)
-        if (view() === "list" && find(sonata.settings().sheet)) go("read")
+        if (view() === "list" && find(sonata.settings().sheet)) setView("read")
         sonata.change({ sheetsOpen: true })
       })
       if (opened) setPopout(opened)
-      else setMessage(BLOCKED)
+      else alert(BLOCKED)
     },
 
     /** The panel steps aside while its Sheet is in a window, until another is wanted. */
     panelOpen: () => sonata.settings().sheetsOpen && !(popout() && view() === "read"),
     openPanel(open: boolean) {
-      if (!open && !popout()) setMessage("")
-      if (open && popout() && view() === "read") go("list")
+      if (open && popout() && view() === "read") setView("list")
       sonata.change({ sheetsOpen: open })
     },
 
-    list: () => go("list"),
+    list: () => setView("list"),
 
     export: (sheet: Sheet) => download(sheet),
   }

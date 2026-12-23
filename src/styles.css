@@ -861,21 +861,9 @@
   }
 
   .bindings-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-top: 0.25rem;
-
-    [role="status"] {
-      min-height: 1.5em;
-      font-size: 0.75rem;
-      opacity: 0.7;
-    }
-
-    .sheet-btn {
-      margin-inline-end: -0.5rem;
-    }
+    margin-block-start: 0.25rem;
+    margin-inline-end: -0.5rem;
+    text-align: end;
   }
 
   @media (width < 30rem) {
@@ -1266,18 +1254,6 @@
 
     @media (prefers-reduced-motion: reduce) {
       transition: none;
-    }
-  }
-
-  .sheet-message {
-    margin: 0;
-    white-space: pre-line;
-    overflow-wrap: anywhere;
-    max-height: 6rem;
-    overflow-y: auto;
-
-    &:empty {
-      display: none;
     }
   }
 

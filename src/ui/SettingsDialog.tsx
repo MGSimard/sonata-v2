@@ -142,6 +142,7 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
 function Bindings(props: { sonata: Sonata; open: boolean }) {
   const [waiting, setWaiting] = createSignal<Control | null>(null)
   const [refused, setRefused] = createSignal(false)
+  const prompt = () => (refused() ? "That key is taken" : "Press a key…")
   const bindings = () => props.sonata.settings().bindings
   const nameFor = (control: Control) => nameOfKey(bindings()[control], props.sonata.keyNames())
 
@@ -176,14 +177,14 @@ function Bindings(props: { sonata: Sonata; open: boolean }) {
             <Button
               class="keycap"
               data-waiting={waiting() === control ? "" : undefined}
-              aria-label={`${label}: ${waiting() === control ? "press a key" : control === "stray" ? `Ctrl and ${nameFor(control)}` : nameFor(control)}`}
+              aria-label={`${label}: ${waiting() === control ? prompt() : control === "stray" ? `Ctrl and ${nameFor(control)}` : nameFor(control)}`}
               onClick={() => {
                 setRefused(false)
                 setWaiting(control)
               }}
             >
               {waiting() === control ? (
-                "Press a key…"
+                prompt()
               ) : control === "stray" ? (
                 <>
                   <kbd>Ctrl</kbd> & <kbd>{nameFor(control)}</kbd>
@@ -196,7 +197,7 @@ function Bindings(props: { sonata: Sonata; open: boolean }) {
         )}
       </For>
       <div class="bindings-foot">
-        <p role="status">{refused() && waiting() ? "That key is already used to play or by your browser. Try another." : ""}</p>
+        <p class="unseen" role="status">{refused() && waiting() ? prompt() : ""}</p>
         <Button class="sheet-btn" onClick={() => props.sonata.change({ bindings: DEFAULT_BINDINGS })}>Reset keys</Button>
       </div>
     </div>

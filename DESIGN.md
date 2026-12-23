@@ -154,7 +154,7 @@ Use the files in `docs/icons/` as they are. Before drawing or changing one, load
 ## Words
 
 - Leave out what the player can see or work out. Never explain how to play a piano.
-- An error says what didn't work, in one short sentence. Never guess at the cause or give advice.
+- An error says what didn't work, in one short sentence, right where the player acted. Never guess at the cause. Give advice only when the fix is outside Sonata, such as allowing popups.
 
 ## Start screen
 

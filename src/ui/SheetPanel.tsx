@@ -77,8 +77,6 @@ export function SheetPanel(props: { sonata: Sonata; sheets: Sheets }) {
               </div>
             </FloatingPanelBar>
 
-            <p class="sheet-message" role="status">{props.sheets.message()}</p>
-
             <Switch>
               <Match when={view() === "list"}>
                 <SheetList sheets={props.sheets} />

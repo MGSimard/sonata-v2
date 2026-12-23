@@ -23,7 +23,7 @@
 /* Text that is faded in the normal look */
 
 .sheet-credit, .sheet-label, .sheet-btn, .sheet-rows small, .soundfont, .soundfont-item small,
-.settings-group h3, .credits p, .start-shortcuts, .setting .unit, .bindings-foot [role="status"] {
+.settings-group h3, .credits p, .start-shortcuts, .setting .unit {
   opacity: 1;
 }
 
