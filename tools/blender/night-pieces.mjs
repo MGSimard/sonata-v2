@@ -1,17 +1,17 @@
-// Print the original LP jacket with the two typefaces shipped by Sonata. No network requests.
+// Print the original LP jacket with two of Sonata's typefaces, from the originals tools/prepare-fonts.py downloads. No network requests.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { chromium } from "playwright-core"
 
 const dir = "assets/after-hours/headphones"
 mkdirSync(dir, { recursive: true })
 const fonts = ["newsreader", "figtree"].map(name =>
-  [name, readFileSync(`public/fonts/${name}-latin.woff2`).toString("base64")])
+  [name, readFileSync(`assets/fonts/${name}.ttf`).toString("base64")])
 const browser = await chromium.launch({ channel: "chrome" })
 try {
   const page = await browser.newPage()
   const png = await page.evaluate(async fonts => {
     for (const [name, bytes] of fonts) {
-      const face = new FontFace(name, `url(data:font/woff2;base64,${bytes})`)
+      const face = new FontFace(name, `url(data:font/ttf;base64,${bytes})`)
       document.fonts.add(await face.load())
     }
     const canvas = document.createElement("canvas")

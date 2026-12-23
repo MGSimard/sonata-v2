@@ -26,4 +26,4 @@ How Virtual Piano, Perfect Piano, Online Piano, MidiToVirtualPianoMacro, midi-co
 ## Icons and type
 
 - [game-icons.net](https://game-icons.net/) · CC BY 3.0, needs credit · 4,100+ vector game icons. Sonata draws its own icons with the `sonata-icons` skill, so use these as silhouette references.
-- [Figtree](https://github.com/erikdkennedy/figtree), [Newsreader](https://github.com/productiontype/Newsreader) and [Fira Code](https://github.com/tonsky/FiraCode) · OFL · the shipped fonts, in `public/fonts/` with their licences.
+- [Figtree](https://github.com/erikdkennedy/figtree), [Newsreader](https://github.com/productiontype/Newsreader) and [Fira Code](https://github.com/tonsky/FiraCode) · OFL · the shipped fonts, in `public/fonts/` with their licences. `tools/prepare-fonts.py` cuts them from the [Google Fonts](https://github.com/google/fonts) builds. Fira Code's own release has a different em size, so it renders larger.
