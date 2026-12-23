@@ -3,6 +3,7 @@
 // The drawing worker's clock only moves when told, so nothing depends on how fast the frames come. ONLY="awake" keeps some of the pictures,
 // STEPS=400 plays for less than the 1150 steps that wake a Scene, to see it halfway,
 // and WITHOUT="drifting,mirrored" leaves out what those fragment shaders draw, such as Winter's snowflakes, which land a little differently each time.
+// GPU=none takes WebGPU away, to see what other browsers get.
 import { mkdirSync } from "node:fs"
 import { chromium } from "playwright-core"
 
@@ -10,13 +11,20 @@ const { WITHOUT = "", URL: url = "http://localhost:5311", ONLY, SIZE = "1920x108
 mkdirSync(folder, { recursive: true })
 
 /** Runs in the drawing worker before anything else. */
-function patch(without) {
+function patch(without, bare) {
   const START = 1e5, state = { now: START, steps: 0, moving: false, playing: false, view: {}, frames: 0 }
   self.fixed = state
   performance.now = () => state.now
   Object.defineProperty(performance, "timeOrigin", { value: 0 })
   // Every frame is drawn, however busy the graphics card is.
   GPUQueue.prototype.onSubmittedWorkDone = () => Promise.resolve()
+  WebGL2RenderingContext.prototype.clientWaitSync = () => WebGL2RenderingContext.ALREADY_SIGNALED
+  if (bare) {
+    Object.defineProperty(navigator, "gpu", { value: undefined })
+    // The stand-in asks after a millisecond whether the card is done.
+    const later = self.setTimeout
+    self.setTimeout = (what, wait, ...of) => wait === 1 ? queueMicrotask(what) : later(what, wait, ...of)
+  }
   // Coarser models come from workers of their own, and the pictures wait for them.
   const Helper = self.Worker
   state.helpers = 0
@@ -59,7 +67,7 @@ async function shoot(scene) {
   page.on("console", message => { const text = message.text().slice(0, 900); if (message.type() === "error" && !said.has(text) && said.size < 5) console.error(scene, [...said.add(text)].at(-1)) })
   await page.route(/render\/worker\.ts|assets\/worker-/, async route => {
     const response = await route.fetch()
-    await route.fulfill({ response, body: `;(${patch})(${JSON.stringify(WITHOUT.split(","))});\n${await response.text()}` })
+    await route.fulfill({ response, body: `;(${patch})(${JSON.stringify(WITHOUT.split(","))}, ${process.env.GPU === "none"});\n${await response.text()}` })
   })
   await page.goto(url, { waitUntil: "domcontentloaded" })
   await page.getByText("Play in window", { exact: true }).click({ timeout: 60000 })

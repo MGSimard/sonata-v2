@@ -6,3 +6,4 @@ docs/scenes/after-hours/baseline/
 
 # Personal Claude Code settings
 .claude/settings.local.json
+tools/webgl/translate/target

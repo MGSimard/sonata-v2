@@ -1,11 +1,15 @@
 // Looks for errors where a picture alone won't show them: node tools/engine-check.mjs <folder> wake|change|aurora|sunrise [name] [port]
-// The aurora takes 75 seconds and the sunrise 55, because they only come to someone who plays for half a minute.
+// The aurora takes 75 seconds and the sunrise 55, because they only come to someone who plays for half a minute. GPU=none takes WebGPU away.
 import { chromium } from "playwright-core"
 const [folder, what, which = "new", port = 5311] = process.argv.slice(2)
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] })
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }), said = new Set()
 page.on("console", message => { if (["error", "warning"].includes(message.type())) said.add(message.text().slice(0, 1200)) })
 page.on("pageerror", error => said.add("page: " + error.message))
+if (process.env.GPU === "none") await page.route(/render\/worker\.ts\?worker_file/, async route => {
+  const response = await route.fetch()
+  await route.fulfill({ response, body: `${await response.text()}\nObject.defineProperty(navigator, "gpu", { value: undefined })` })
+})
 const scene = { aurora: "winter", sunrise: "after-hours" }[what]
 if (scene) await page.addInitScript(scene => { if (!localStorage.getItem("sonata")) localStorage.setItem("sonata", JSON.stringify({ scene })) }, scene)
 const shot = name => page.screenshot({ path: `${folder}/${what}-${name}-${which}.png` })

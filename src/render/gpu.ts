@@ -21,16 +21,28 @@ export type Gpu = Awaited<ReturnType<typeof openGpu>>
 /** Stops a Scene from loading further once the player has chosen another. */
 class Left extends Error {}
 
-/** The graphics card, with what every part of the engine needs to put things on it. */
-export async function openGpu(canvas: OffscreenCanvas) {
+async function openWebGpu(canvas: OffscreenCanvas) {
+  // On the dev server, /?webgl shows what other browsers get.
+  if (import.meta.env.DEV && self.name === "?webgl") return
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" })
-  if (!adapter) throw new Error("This browser has no WebGPU.")
-  const wanted = (["timestamp-query", "rg11b10ufloat-renderable"] as const).filter(feature => adapter.features.has(feature))
-  const device = await adapter.requestDevice({ requiredFeatures: wanted })
-  device.addEventListener("uncapturederror", ({ error }) => console.error(error.message))
-  const { queue } = device
+  if (!adapter) return
+  const wanted: string[] = (["timestamp-query", "rg11b10ufloat-renderable"] as const).filter(feature => adapter.features.has(feature))
+  const device = await adapter.requestDevice({ requiredFeatures: wanted as GPUFeatureName[] })
   const context = canvas.getContext("webgpu") as unknown as GPUCanvasContext, screen = navigator.gpu.getPreferredCanvasFormat()
   context.configure({ device, format: screen, alphaMode: "opaque" })
+  return { device, context, screen, wanted }
+}
+/** Only browsers without WebGPU load this. */
+async function openWebGl(canvas: OffscreenCanvas) {
+  const { standIn } = await import("./webgl/device")
+  return { ...standIn(canvas), screen: "rgba8unorm" as GPUTextureFormat, wanted: ["rg11b10ufloat-renderable"] }
+}
+
+/** The graphics card, with what every part of the engine needs to put things on it. */
+export async function openGpu(canvas: OffscreenCanvas) {
+  const { device, context, screen, wanted } = await openWebGpu(canvas) ?? await openWebGl(canvas)
+  device.addEventListener("uncapturederror", ({ error }) => console.error(error.message))
+  const { queue } = device
   /** Light without alpha, in half the bytes where the card can draw to it. */
   const light: GPUTextureFormat = wanted.includes("rg11b10ufloat-renderable") ? "rg11b10ufloat" : HDR
 

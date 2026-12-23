@@ -1,10 +1,14 @@
-// Takes the same pictures of any version that runs on a port, for comparing them: node tools/engine-shots.mjs <folder> [name] [port], with SCENE=winter for another Scene
+// Takes the same pictures of any version that runs on a port, for comparing them: node tools/engine-shots.mjs <folder> [name] [port], with SCENE=winter for another Scene and GPU=none for a browser without WebGPU
 import { chromium } from "playwright-core"
 const [folder, which = "new", port = 5311] = process.argv.slice(2)
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] })
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } }), said = new Set()
 const scene = process.env.SCENE ?? "horizon"
 await page.addInitScript(scene => { if (!localStorage.getItem("sonata")) localStorage.setItem("sonata", JSON.stringify({ scene })) }, scene)
+if (process.env.GPU === "none") await page.route(/render\/worker\.ts\?worker_file/, async route => {
+  const response = await route.fetch()
+  await route.fulfill({ response, body: `${await response.text()}\nObject.defineProperty(navigator, "gpu", { value: undefined })` })
+})
 let stop
 const stopped = new Promise((_, reject) => { stop = reject })
 stopped.catch(() => {})
