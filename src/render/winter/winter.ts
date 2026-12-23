@@ -5,7 +5,7 @@ import { PULSES, type Pulse, type SkyState, WinterMusic } from "../../graphics/w
 import { PHOTO, Cameras } from "../cameras"
 import { depthOf, Film, fresh, onto } from "../film"
 import { Glow, type Tints } from "../glow"
-import { DEPTH, HDR, INDEX, UNIFORM, type Gpu } from "../gpu"
+import { DEPTH, HDR, INDEX, STORAGE, UNIFORM, type Gpu } from "../gpu"
 import { inView, sides, type Run } from "../groups"
 import type { Instrument } from "../instrument"
 import { Lens, VIEW } from "../lens"
@@ -67,7 +67,7 @@ export class Winter implements SceneView {
   #lastDrawn = 0
 
   constructor(gpu: Gpu, quality: Quality, layout: GPUBindGroupLayout, built: Built, things: Things) {
-    const { device, room, bind, pixels, target, levelsOf } = gpu, { groups, pipes } = built
+    const { device, room, bind, pixels, target, light, levelsOf } = gpu, { groups, pipes } = built
     this.#gpu = gpu
     this.#built = built
     this.#things = things
@@ -77,7 +77,7 @@ export class Winter implements SceneView {
     const cameras = new Cameras(), around = cameras.cube(PHOTO), at = shadowCameras(cameras), fixed = cameras.buffer(gpu)
     const cube = (size: number) => target(size, size, HDR, 1, { layers: 6, levels: levelsOf(size) })
     const wide = quality === "low" ? 1024 : 2048, ground = { low: 1024, medium: 1536, high: 2048 }[quality]
-    const environment = cube(256), clearing = cube(512), curtains = target(wide, wide, HDR, 1, { levels: levelsOf(wide) }), shadows = target(ground, ground, HDR, 1, { levels: levelsOf(ground) })
+    const environment = cube(256), clearing = cube(512), curtains = target(wide, wide, light, 1, { levels: levelsOf(wide) }), shadows = target(ground, ground, HDR, 1, { levels: levelsOf(ground) })
     const whole = (texture: GPUTexture) => texture.createView({ dimension: texture.depthOrArrayLayers === 6 ? "cube" : "2d" })
     const dark = { cube: whole(target(1, 1, HDR, 1, { layers: 6 })), flat: whole(target(1, 1, HDR)) }
     const air = noise(), wind = pixels(air.data, air.size), linear = { magFilter: "linear", minFilter: "linear", mipmapFilter: "linear" } as const
@@ -103,23 +103,29 @@ export class Winter implements SceneView {
       })
       shrinkSky(film.encoder)
     }
-    const woven = target(wide, wide, HDR, 4).createView(), curtainSide = face(curtains, 0), state = new Float32Array(4 + PULSES * 4), waves = room(state.byteLength, UNIFORM), waving = bind(groups.curtains, { buffer: waves })
-    const [columns, rows] = WEAVE, weave = new Uint32Array(columns * rows * 6)
+    const woven = target(wide, wide, light, 4).createView(), curtainSide = face(curtains, 0), state = new Float32Array(4 + PULSES * 4), waves = room(state.byteLength, UNIFORM), [columns, rows] = WEAVE, threads = (columns + 1) * 5, line = { buffer: room(threads * 40, STORAGE) }
+    const waving = bind(groups.curtains, { buffer: waves }, line), spinning = bind(groups.spinning, { buffer: waves }, line), weave = new Uint32Array(columns * rows * 6)
     for (let i = 0, k = 0; i < columns; i++) for (let j = 0; j < rows; j++, k += 6) {
       const a = i * (rows + 1) + j, b = a + rows + 1
       weave.set([a, b, a + 1, b, b + 1, a + 1], k)
     }
-    const threads = gpu.buffer(weave, INDEX)
+    const quads = gpu.buffer(weave, INDEX)
     const drawAurora = (time: number, { open, active }: SkyState, pulses: Pulse[]) => {
       state.fill(0)
       state.set([time, open, active])
       pulses.forEach(({ start, place, power }, i) => state.set([time - start, place, power], 4 + i * 4))
       gpu.queue.writeBuffer(waves, 0, state)
+      const spin = film.encoder.beginComputePass()
+      spin.setPipeline(pipes.spin)
+      spin.setBindGroup(0, blind, [0])
+      spin.setBindGroup(1, spinning)
+      spin.dispatchWorkgroups(Math.ceil(threads / 64))
+      spin.end()
       const on = film.pass([fresh(woven, curtainSide)])
       on.setBindGroup(0, blind, [0])
       on.setBindGroup(1, waving)
       on.setPipeline(pipes.curtain)
-      on.setIndexBuffer(threads, "uint32")
+      on.setIndexBuffer(quads, "uint32")
       on.drawIndexed(weave.length, 5)
       on.end()
       shrinkCurtains(film.encoder)

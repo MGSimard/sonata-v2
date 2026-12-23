@@ -1,8 +1,12 @@
 // Every band is a sheet that hangs along the earth's magnetic field, in kilometres. Together they are drawn onto one round map of the sky.
 struct Curtains { state: vec4f, pulses: array<vec4f, 5> } // time, how far it has opened, how far it has broken into folds; each wave's age, place and strength
+/** What is the same all the way up a sheet: where it hangs and which way it runs, how far along the band, how sharply it turns, what the waves add, the height of its hem, how bright. */
+struct Thread { at: vec2f, run: vec2f, along: f32, bend: f32, lift: f32, hem: f32, patch_: f32 }
 @group(1) @binding(0) var<uniform> curtains: Curtains;
+@group(1) @binding(1) var<storage, read> threads: array<Thread>;
+@group(1) @binding(1) var<storage, read_write> spun: array<Thread>;
 const ROWS = 23u;
-const COLUMNS = 3200.;
+const COLUMNS = 3200u;
 /** Kilometres right of the valley's line, brightness, how far it wanders, when it appears. */
 const BANDS = array(vec4f(-18., 1., 1., 0.), vec4f(-118., .72, .8, .25), vec4f(88., .62, .9, .4), vec4f(205., .42, .8, .55), vec4f(-245., .36, .7, .6));
 const SEEDS = array(1.7, 5.1, 9.4, 13.8, 21.3);
@@ -21,29 +25,34 @@ fn line(u: f32, band: vec4f, seed: f32) -> vec2f {
   let b = u / 9. + 2. * swing(u / 40. + seed * 7.) + t * .16;
   return p + vec2f(.55 * sin(2. * b), sin(b)) * active_ * 5.5 * smoothstep(-.5, .9, swing(u / 60. + seed * 9. + t * .02));
 }
-struct Sheet {
-  @builtin(position) at: vec4f, @location(0) P: vec3f, @location(1) N: vec2f,
-  @location(2) shape: vec4f, // along the band, above its hem, how sharply it turns, what the waves add
-  @location(3) @interpolate(flat) which: u32,
-}
-@vertex fn hang(@builtin(vertex_index) index: u32, @builtin(instance_index) which: u32) -> Sheet {
-  let band = BANDS[which]; let seed = SEEDS[which]; let k = f32(index / ROWS) / COLUMNS * 2. - 1.; let high = f32(index % ROWS) / f32(ROWS - 1u);
+@compute @workgroup_size(64) fn spin(@builtin(global_invocation_id) turn: vec3u) {
+  let each = COLUMNS + 1u; let which = turn.x / each; if (which >= 5u) { return; }
+  let band = BANDS[which]; let seed = SEEDS[which]; let k = f32(turn.x % each) / f32(COLUMNS) * 2. - 1.;
   let u = select(-800. * pow(max(-k, 0.), 1.7), 1250. * pow(max(k, 0.), 1.7), k > 0.);
-  var p = line(u, band, seed); let q = line(u + .25, band, seed) - p; let r = line(u - .25, band, seed) - p;
-  let bend = abs(q.x * r.y - q.y * r.x) / max(pow(length(q), 3.), 1e-4);
-  // The field leans a little, so the rays meet just behind the zenith.
-  let above = 270. * high * high; p.x -= above * .10;
-  let right = vec2f(-VALLEY.y, VALLEY.x); let ground = VALLEY * p.x + right * p.y; let run = normalize(VALLEY * q.x + right * q.y + 1e-6);
-  var o: Sheet; o.which = which; o.N = vec2f(-run.y, run.x);
-  // The hem dips where the light is strongest. The earth curves away below it.
-  o.P = vec3f(ground.x, 98. + 5. * swing(u / 45. + seed) + above - dot(ground, ground) / 12742., ground.y);
+  let p = line(u, band, seed); let q = line(u + .25, band, seed) - p; let r = line(u - .25, band, seed) - p;
+  let bend = abs(q.x * r.y - q.y * r.x) / max(pow(length(q), 3.), 1e-4); let right = vec2f(-VALLEY.y, VALLEY.x);
   // Each wave comes out of the valley's far end and runs overhead. Low notes favour the bands on the left, high ones those on the right.
   var lift = 0.;
   for (var i = 0; i < 5; i++) {
     let pulse = curtains.pulses[i]; let at = 1000. * exp(-.95 * pulse.x) - 90.; let off = (u - at) / (30. + .42 * abs(at)); let beside = (band.x - mix(-170., 170., pulse.y)) / 170.;
     lift += pulse.z * exp(-off * off) * (.35 + .65 * exp(-beside * beside)) * smoothstep(0., .9, pulse.x) * smoothstep(5., 3., pulse.x);
   }
-  o.shape = vec4f(u, above, bend, lift);
+  // Bright patches travel along the band. Its hem dips where the light is strongest.
+  let t = curtains.state.x; let active_ = curtains.state.z; let s = u + seed * 100.;
+  let patch_ = mix(.75, .12 + 1.5 * pow(waver(s / 38. - t * .09), 1.6), .35 + .65 * active_) * (.55 + .9 * waver(s / 170. + t * .02));
+  spun[turn.x] = Thread(p, normalize(VALLEY * q.x + right * q.y + 1e-6), u, bend, lift, 98. + 5. * swing(u / 45. + seed), patch_);
+}
+struct Sheet {
+  @builtin(position) at: vec4f, @location(0) P: vec3f, @location(1) N: vec2f,
+  @location(2) shape: vec4f, // along the band, above its hem, how sharply it turns, what the waves add
+  @location(3) patch_: f32, @location(4) @interpolate(flat) which: u32,
+}
+@vertex fn hang(@builtin(vertex_index) index: u32, @builtin(instance_index) which: u32) -> Sheet {
+  let thread = threads[which * (COLUMNS + 1u) + index / ROWS]; let high = f32(index % ROWS) / f32(ROWS - 1u); let above = 270. * high * high;
+  // The field leans a little, so the rays meet just behind the zenith. The earth curves away below.
+  let ground = VALLEY * (thread.at.x - above * .10) + vec2f(-VALLEY.y, VALLEY.x) * thread.at.y;
+  var o: Sheet; o.which = which; o.patch_ = thread.patch_; o.N = vec2f(-thread.run.y, thread.run.x);
+  o.P = vec3f(ground.x, thread.hem + above - dot(ground, ground) / 12742., ground.y); o.shape = vec4f(thread.along, above, thread.bend, thread.lift);
   let d = normalize(o.P); let at = d.xz / max(1. + d.y, .2) / AURORA_EDGE; o.at = vec4f(at.x, -at.y, 0., 1.);
   return o;
 }
@@ -55,13 +64,11 @@ const VIOLET = vec3f(.36, .18, 1.);
 @fragment fn shine(i: Sheet) -> @location(0) vec4f {
   let band = BANDS[i.which]; let t = curtains.state.x; let open = curtains.state.y; let active_ = curtains.state.z;
   let along = i.shape.x; let above = i.shape.y; let lift = i.shape.w; let s = along + SEEDS[i.which] * 100.; let d = normalize(i.P);
-  // Bright patches travel along the band, and fine rays drift through them.
-  let patch_ = mix(.75, .12 + 1.5 * pow(waver(s / 38. - t * .09), 1.6), .35 + .65 * active_) * (.55 + .9 * waver(s / 170. + t * .02));
-  // Rays too fine for this distance melt together. Where the sheet doubles back, its normal passes through zero.
+  // Fine rays drift through the bright patches. Rays too fine for this distance melt together. Where the sheet doubles back, its normal passes through zero.
   let facing = abs(dot(i.N / max(length(i.N), 1e-4), d.xz)); let width = length(i.P) * .0012 / max(facing, .1);
   let fine = mix(waver(s * .95 - t * .55) * .6 + waver(s * 2.3 + t * .8) * .4, .5, smoothstep(.35, 1.1, width));
   let broad = mix(waver(s * .27 - t * .22), .5, smoothstep(1.2, 4., width));
-  let ray = mix(1., .40 + 2. * pow(fine * .5 + broad * .5, 2.), .2 + .7 * active_); let energy = patch_ * ray * (1. + 1.2 * lift) + .18 * lift * ray;
+  let ray = mix(1., .40 + 2. * pow(fine * .5 + broad * .5, 2.), .2 + .7 * active_); let patch_ = i.patch_; let energy = patch_ * ray * (1. + 1.2 * lift) + .18 * lift * ray;
   // How high each ray still glows. The red lasts almost two minutes, so it smears and shows no rays.
   let reach = 10. + 20. * broad * (.3 + .7 * active_) + 9. * patch_; let hem = smoothstep(0., mix(11., 5., active_), above);
   let green = hem * exp(-above / reach); let violet = smoothstep(18., 85., above) * exp(-above / (reach * 2.2)) * active_;

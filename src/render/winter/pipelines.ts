@@ -8,7 +8,7 @@ import LAMPLIGHT from "../shaders/lamplight.wgsl?raw"
 import OUTDOORS from "../shaders/outdoors.wgsl?raw"
 import SOLID from "../shaders/solid.wgsl?raw"
 import { stillPipes } from "../still"
-import { all, back, BLEND, floats, mirroredBack, multisample, NEAREST, onHdr, strip, workshop } from "../workshop"
+import { all, back, BLEND, floats, inTurn, mirroredBack, multisample, NEAREST, onHdr, strip, workshop } from "../workshop"
 import type { CutPipes, SprucePipes } from "./place"
 import AURORA from "./shaders/aurora.wgsl?raw"
 import CARDS from "./shaders/cards.wgsl?raw"
@@ -49,9 +49,10 @@ export const commonLayout: GPUBindGroupLayoutEntry[] = [
 
 /** Builds every pipeline while the Scene loads, so nothing stops to compile once it plays. */
 export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
-  const { device, layout, screen } = gpu, shop = workshop(gpu, common, `${PLACE}\n${NIGHT}`), { code, make } = shop, { nearest, equal, behind, anywhere } = NEAREST
+  const { device, layout, light, screen } = gpu, shop = workshop(gpu, common, `${PLACE}\n${NIGHT}`), { code, make } = shop, { nearest, equal, behind, anywhere } = NEAREST
   const groups = {
-    solid: solidLayout(gpu), three: layout("picture", "picture", "picture"), two: layout("picture", "picture"), curtains: layout("uniform"),
+    solid: solidLayout(gpu), three: layout("picture", "picture", "picture"), two: layout("picture", "picture"), curtains: layout("uniform", "storage"),
+    spinning: device.createBindGroupLayout({ entries: [{ binding: 0, visibility: 4, buffer: {} }, { binding: 1, visibility: 4, buffer: { type: "storage" } }] }),
     flakes: layout("depths"),
     shadows: device.createBindGroupLayout({ entries: [
       { binding: 0, visibility: 2, buffer: {} }, { binding: 1, visibility: 2, sampler: { type: "non-filtering" } },
@@ -64,7 +65,7 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
     { arrayStride: 8, attributes: [{ shaderLocation: 2, offset: 0, format: "float32x2" }] },
     { arrayStride: 32, stepMode: "instance", attributes: [{ shaderLocation: 3, offset: 0, format: "float32x4" }, { shaderLocation: 4, offset: 16, format: "float32x4" }] },
   ]
-  const mixed: GPUColorTargetState[] = [{ format: HDR, blend: BLEND.over }], lights: GPUColorTargetState[] = [{ format: HDR, blend: BLEND.add }]
+  const mixed: GPUColorTargetState[] = [{ format: HDR, blend: BLEND.over }], lights: GPUColorTargetState[] = [{ format: HDR, blend: BLEND.add }], aurora = code(AURORA)
   const solid = code(BRONZE, LAMPLIGHT, OUTDOORS, SOLID_WINTER, SOLID), rock = code(ROCKS), spruce = code(FOREST_LIGHT, SPRUCE), cards = code(FOREST_LIGHT, CARDS), ground = code(GROUND), sky = code(SKY)
   const lantern = code(LANTERN), flakes = code(FLAKES), shadows = code(SHADOWS)
 
@@ -105,7 +106,8 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
     cards: make(cards, { ...standing, group: groups.two, vertex: "card", fragment: "distant", buffers: standsIn, primitive: strip, multisample: { count: 4, alphaToCoverageEnabled: true } }),
     ground: snow(0), groundKept: snow(1), ice: snow(2), groundInCube: snow(0, 0),
     heavens: make(sky, { fragment: "heavens", targets: onHdr, depthStencil: behind, multisample }), skyAlone: make(sky, { fragment: "heavens", targets: onHdr }),
-    curtain: make(code(AURORA), { group: groups.curtains, vertex: "hang", fragment: "shine", targets: lights, multisample }),
+    curtain: make(aurora, { group: groups.curtains, vertex: "hang", fragment: "shine", targets: [{ format: light, blend: BLEND.add }], multisample }),
+    spin: inTurn(() => device.createComputePipelineAsync({ layout: device.createPipelineLayout({ bindGroupLayouts: [common, groups.spinning] }), compute: { module: aurora, entryPoint: "spin" } })),
     pool: make(lantern, { ...clear, vertex: "puddle", fragment: "pool", primitive: strip }),
     halo: make(lantern, { ...clear, depthStencil: anywhere, vertex: "halo", fragment: "mist", primitive: strip }),
     flakesBelow: make(flakes, { group: groups.flakes, vertex: "flake", fragment: "mirrored", targets: lights, buffers: floats({ each: true, sizes: [4] }), primitive: strip, depthStencil: behind, multisample }),
