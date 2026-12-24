@@ -102,7 +102,7 @@ He keeps one finish everywhere and each Scene has its own lights on him. Porcela
 
 - **The normal map** is stored with x above y as one grey picture. Lossy WebP keeps colour at half its resolution, which put faint rectangles on his shoulders. AVIF was a little smaller, but Edge 120 can't read it and the build supports that.
 - **The gold map** has the distance to the gold in red and the worn spots in green. It is lossless, because ordinary WebP mixes the two and frayed the gold. The app joins both maps into one texture.
-- **Watch the map's direction.** A shader that reads the green of the normal map the wrong way round looks plausible but is lit wrong. Compare with the last approved picture, not only with another new file.
+- **Watch the map's direction.** A shader that reads the green of the normal map the wrong way round looks plausible but is lit wrong. Compare with the last approved picture, not only with another new file. The engine had it wrong until 24 December 2026: Three.js turns the green around by itself when it loads a model without tangents, and `solid.wgsl` has to do the same.
 - **Only the outside of every piece is drawn,** so a piece that is inside out disappears.
 - **A clean rebuild** gives the same picture, but the map is laid out differently each time and the files never match byte for byte. Compare them with `phases/14/same.py` and `close.mjs`.
 - **Frame cost** at 2560×1440 with 20 keys held, on the owner's machine: 9.5 ms close by in Winter, 5.9 in Infinite Horizon and 19.1 in After Hours. Moving him takes 0.14 ms. Measured with `phases/14/cost.mjs`.

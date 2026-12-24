@@ -58,7 +58,8 @@ fn shade(i: Solid) -> vec3f {
   var n = normalize(i.N);
   let px = dpdx(world); let py = dpdy(world);
   var flatly = normalize(cross(px, py)); flatly *= sign(dot(flatly, n));
-  n = normalize(mix(n, flatly, smoothstep(.9990, .9997, dot(flatly, n))));
+  // The Pianist is round all over, and his faces would show as streaks.
+  if (kind < 6.5) { n = normalize(mix(n, flatly, smoothstep(.9990, .9997, dot(flatly, n)))); }
   n = aligned(world, normalize(i.N), n, kind);
   var rough = i.finish.x; var metal = i.finish.y; var base = i.pigment;
   let coat = select(0., 1., abs(kind - 1.) < .5);
@@ -70,7 +71,8 @@ fn shade(i: Solid) -> vec3f {
     rough = mix(rough, mix(.36, .25, worn), gold); metal = mix(metal, .7 - .7 * worn, gold);
     let q1 = cross(py, n); let q0 = cross(n, px);
     let T = q1 * ux.x + q0 * uy.x; let B = q1 * ux.y + q0 * uy.y; let long = max(dot(T, T), dot(B, B));
-    let carved = baked.rg * 2. - 1.; let turn = inverseSqrt(max(long, 1e-20)) * sign(dot(cross(px, py), n));
+    // The map's green points up its picture, against the way its rows are counted.
+    let carved = (baked.rg * 2. - 1.) * vec2f(1., -1.); let turn = inverseSqrt(max(long, 1e-20)) * sign(dot(cross(px, py), n));
     n = normalize((T * carved.x + B * carved.y) * turn + n * sqrt(max(0., 1. - dot(carved, carved))));
   }
   if (kind > 6.5) {
