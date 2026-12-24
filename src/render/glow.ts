@@ -39,13 +39,16 @@ export class Glow {
     this.#sunny = sunny
   }
 
-  /** `picture` is what it reads. */
-  resize(width: number, height: number, picture: GPUTextureView) {
+  /** Where the finished picture goes first when it can't go straight to the screen. */
+  get whole() { return this.#targets.whole }
+
+  /** `picture` is what it reads, and `apart` whether the finished picture goes to the screen in a step of its own. */
+  resize(width: number, height: number, picture: GPUTextureView, apart: boolean) {
     this.#targets?.textures.forEach(this.#gpu.drop)
-    this.#targets = this.makeTargets(width, height, picture)
+    this.#targets = this.makeTargets(width, height, picture, apart)
   }
 
-  private makeTargets(width: number, height: number, picture: GPUTextureView) {
+  private makeTargets(width: number, height: number, picture: GPUTextureView, apart: boolean) {
     const { bind, target, light, buffer, screen } = this.#gpu, { groups, pipes: { extract, shrink, grow } } = this.#made, tints = this.#tints, levels = tints.length
     const textures: GPUTexture[] = []
     const made = (format: GPUTextureFormat, w: number, h: number) => {
@@ -55,7 +58,7 @@ export class Glow {
     }
     // A fixed height keeps the glow's size the same at every resolution.
     const tall = (level: number): [number, number] => [Math.round(540 / 2 ** level * width / height), Math.round(540 / 2 ** level)]
-    const down = tints.map((_, i) => made(light, ...tall(i))), up = down.slice(1).map((_, i) => made(light, ...tall(i))), shafts = made(light, ...tall(1)), shown = made(screen, width, height)
+    const down = tints.map((_, i) => made(light, ...tall(i))), up = down.slice(1).map((_, i) => made(light, ...tall(i))), shafts = made(light, ...tall(1)), shown = made(screen, width, height), whole = apart ? made(screen, width, height) : undefined
     const step = (level: number, tint: readonly number[] = [0, 0, 0], wide: readonly number[] = [1, 1, 1]) =>
       ({ buffer: buffer(new Float32Array([1 / tall(level)[0], 1 / tall(level)[1], 0, 0, ...tint, 0, ...wide, 0]), UNIFORM) })
     const steps = [{ to: down[0]!, pipe: extract, group: bind(groups.glow, picture, picture, step(0)) }]
@@ -65,8 +68,8 @@ export class Glow {
       steps.push({ to: up[i]!, pipe: grow, group: bind(groups.glow, down[i]!, widest ? down[i + 1]! : up[i + 1]!, step(i + 1, tints[i], widest ? tints[levels - 1] : undefined)) })
     }
     return {
-      textures, steps, shafts, shown,
-      groups: { shafts: bind(groups.one, down[2]!), finish: bind(groups.finish, picture, up[0]!, down[4]!, shafts), shown: bind(groups.one, shown) },
+      textures, steps, shafts, shown, whole,
+      groups: { shafts: bind(groups.one, down[2]!), finish: bind(groups.finish, picture, up[0]!, down[4]!, shafts), shown: bind(groups.one, shown), whole: whole && bind(groups.one, whole) },
     }
   }
 
@@ -95,4 +98,7 @@ export class Glow {
   }
 
   show(film: Film, on: GPURenderPassEncoder) { film.fill(on, this.#made.pipes.show, this.#targets.groups.shown) }
+
+  /** Stretches the finished picture over the whole screen. */
+  stretch(film: Film, on: GPURenderPassEncoder) { film.fill(on, this.#made.pipes.show, this.#targets.groups.whole!) }
 }

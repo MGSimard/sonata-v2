@@ -24,6 +24,8 @@ class Left extends Error {}
 async function openWebGpu(canvas: OffscreenCanvas) {
   // On the dev server, /?webgl shows what other browsers get.
   if (import.meta.env.DEV && self.name === "?webgl") return
+  // Firefox shows a WebGPU canvas before the card has drawn it, so black or an older picture flashes up. Its WebGL waits, and drew 3 times as many frames.
+  if (navigator.userAgent.includes("Firefox")) return
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" })
   if (!adapter) return
   const wanted: string[] = (["timestamp-query", "rg11b10ufloat-renderable"] as const).filter(feature => adapter.features.has(feature))
@@ -32,7 +34,7 @@ async function openWebGpu(canvas: OffscreenCanvas) {
   context.configure({ device, format: screen, alphaMode: "opaque" })
   return { device, context, screen, wanted }
 }
-/** Only browsers without WebGPU load this. */
+/** Only Firefox and browsers without WebGPU load this. */
 async function openWebGl(canvas: OffscreenCanvas) {
   const { standIn } = await import("./webgl/device")
   return { ...standIn(canvas), screen: "rgba8unorm" as GPUTextureFormat, wanted: ["rg11b10ufloat-renderable"] }

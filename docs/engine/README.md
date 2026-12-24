@@ -80,7 +80,7 @@ If Horizon's tree changes, the engine needs its own way to retake the six pictur
 
 All three Scenes draw in WebGL2 since 23 December 2026. The owner tried it that day and it works for them.
 
-**How it works.** `src/render/webgl/` stands in for the part of WebGPU that the engine uses, under 40 calls, so the engine and its Scenes run on it unchanged. `openGpu` loads it only when the browser offers no WebGPU card. A new Scene needs nothing of its own.
+**How it works.** `src/render/webgl/` stands in for the part of WebGPU that the engine uses, under 40 calls, so the engine and its Scenes run on it unchanged. `openGpu` loads it only in Firefox and when the browser offers no WebGPU card. A new Scene needs nothing of its own.
 
 - **Shaders** are translated by every build and by the dev server, through a Vite plugin (`tools/webgl/shaders.ts`), so they can't go out of date. It collects every shader the Scenes ask for, rewrites what WebGL2 lacks (`tools/webgl/adapt.ts`) and has naga translate the rest. naga is a 1.3 MB WebAssembly file that never reaches visitors, and Rust is only needed to change it. A shader without a WebGL2 version stops the build and fails a test, and so do two shaders that differ only in a number. It adds about 3 s to a build.
 - **Storage buffers** become pictures of whole numbers. **Multisampled pictures** arrive already averaged. **Sample masks** become an alpha that the card turns into samples. **Compute** draws into slices, except the blossom's sort, which runs on the CPU.
@@ -103,7 +103,7 @@ All three Scenes draw in WebGL2 since 23 December 2026. The owner tried it that 
 
 Rough: one or two runs each. Only After Hours was timed on a card known to be free. The owner closed this on 23 December 2026: the fallback is faster, so don't time it again. Runs that the owner's Chrome clearly spoiled, at 80% of the card, are left out. An earlier reading of Winter had the fallback at half the old app's speed: it had read random slices of the swing. In the dev server the fallback gave 45 to 90% of WebGPU's frames.
 
-**Download:** 822 kB, 137 kB with gzip, only for browsers without WebGPU. It was 402 kB before each piece of shader code was stored once. The normal app didn't grow.
+**Download:** 822 kB, 137 kB with gzip, only for Firefox and browsers without WebGPU. It was 402 kB before each piece of shader code was stored once. The normal app didn't grow.
 
 **Loading**, milliseconds to the first picture on a first visit and on a return, Chrome without WebGPU, dev server at 1920×1080: Horizon 3409 / 2212, Winter 3398 / 1951, After Hours 6627 / 2739. Firefox 162 with WebGPU off takes about 7 to 8 s for Horizon and Winter and 21 s for After Hours, where the old app takes 35 s. Firefox compiles one shader at a time.
 
@@ -141,6 +141,37 @@ Most of the second column does have WebGPU. Chrome on Linux counts as having it,
 **For the phone phase:** asking for `featureLevel: "compatibility"` reaches older Android phones since Chrome 146, with fewer features. The same limits may stop some of our shaders. Not tried.
 
 **To see it:** open `/?webgl` on the dev server. `GPU=none` does the same for `engine-shots`, `engine-check` and `fixed-shots`. Chrome's `--disable-features=WebGPU` doesn't switch WebGPU off.
+
+## Firefox
+
+Firefox has WebGPU, but gets the WebGL2 version above since 24 December 2026. The owner saw the Scene flash black while playing Winter Clearing, mostly when frames were dropped.
+
+**Two causes, both in Firefox 162's WebGPU:**
+
+- **A new size empties the canvas,** and every step of the automatic resolution gave it one. In recordings of the window's real pixels, 12 of 13 steps flashed black. See "Never resize the canvas for speed" in [architecture.md](architecture.md).
+- **It shows a picture before the card has drawn it.** What is seen is whatever that texture held before: an older picture, a few frames back, or black when the texture is new. Black came about once in 40 long stalls, and older pictures in up to 28 of 100. Clearing the canvas to white still gave black, so it was never our own picture.
+
+**WebGPU against WebGL2 in Firefox 162,** Winter at 2560×1440 while playing, recorded from the window, one run of 4 to 10 s each. Under load, a second program kept the card busy and the resolution changed twice a second:
+
+| | WebGPU | WebGL2 |
+| --- | --- | --- |
+| Pictures a second, card free | 37 | 125 |
+| Pictures a second, under load | 23 | 29 |
+| Waits of over 80 ms, card free | 27 in 7 s | 0 |
+| Older pictures shown again | 6 of 294 | 0 of 548 |
+| Black | none in this run, seen in others | none, with 20 changes of resolution and 9 of the window's size |
+
+Firefox 162 only looks every 100 ms whether the card is done, which is where the waits come from ([bug 1870699](https://bugzilla.mozilla.org/show_bug.cgi?id=1870699)).
+
+**What it costs is loading.** Seconds to the first picture, production build, Firefox 162 without a window, first visit and return: Winter 5.8 / 5.8, Horizon 5.8 / 6.0, After Hours 18.5 / 19.3. Firefox keeps nothing it compiled for the next visit. In the dev server, Winter took 9.2 with WebGL2 and 8.3 with WebGPU. After Hours was never timed there with WebGPU.
+
+**Tried and rejected, all with WebGPU:**
+
+- Copying the finished picture to the canvas, or not clearing it first: older pictures still came back.
+- Only handing over pictures that the card has finished: no older pictures, but 17 frames a second fell to 4.
+- `queue.submit([])` when three frames wait, which makes Firefox look at once: 33 to 43 frames a second in one test, 37 to 39 in another, and the flashes stay.
+
+**When to try WebGPU again:** bug 1870699 was fixed on 21 December 2026, for a version after 162. With it, handing over only finished pictures may be fast enough. Take the Firefox line out of `openWebGpu`, and record the window's own pixels (`ffmpeg`'s `gfxcapture`), because the page can't see the flashes itself.
 
 ## Where the work lives
 

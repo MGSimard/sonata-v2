@@ -72,7 +72,7 @@ async function enter({ turn, scene, quality }: SceneOrder) {
     if (left) return
     view = opened
     for (const message of missed.splice(0)) tell(message)
-    const halt = run(opened, own.context.canvas as OffscreenCanvas, turn)
+    const halt = run(opened, turn)
     end = () => { halt(); own.clear() }
   } catch (error) {
     if (!left) fail(error)
@@ -86,7 +86,7 @@ function tell(message: Start | Stop) {
 }
 
 /** Draws a Scene for as long as the player stays. Call the result to stop. */
-function run(view: SceneView, canvas: OffscreenCanvas, turn: number) {
+function run(view: SceneView, turn: number) {
   view.onMoment = moment => send({ type: "moment", turn, moment })
   const resolution = new AutoResolution(), rig = rigFor(order.scene)
   let { size, camera: target } = order
@@ -132,7 +132,7 @@ function run(view: SceneView, canvas: OffscreenCanvas, turn: number) {
     if (measuring) {
       const readout = {
         fps: 1000 / frameMs, cpu: slowest1Percent(cpuTimes), gpu: gpuTimes.length ? slowest1Percent(gpuTimes) : null,
-        width: canvas.width, height: canvas.height,
+        width: view.size[0], height: view.size[1],
       }
       send({ type: "readout", readout })
     }
@@ -143,11 +143,14 @@ function run(view: SceneView, canvas: OffscreenCanvas, turn: number) {
     periodFrames = 0
   }
 
-  let next = 0, shown = 0
+  let next = 0, ready = false
   function frame() {
     next = requestAnimationFrame(frame)
     // The page still has the last Scene's picture until this one's first has gone out.
-    if (shown++ === 1) send({ type: "ready", turn })
+    if (!ready && view.shown) {
+      ready = true
+      send({ type: "ready", turn })
+    }
     const now = performance.now()
     const elapsed = now - last
     last = now
@@ -163,8 +166,7 @@ function run(view: SceneView, canvas: OffscreenCanvas, turn: number) {
     size = order.size
     if (resized) {
       resized = false
-      const scaled = (pixels: number) => Math.max(1, Math.round(pixels * resolution.scale))
-      view.resize(scaled(size.width), scaled(size.height))
+      view.resize(Math.max(1, size.width), Math.max(1, size.height), resolution.scale)
     }
     if (covered !== size.covered) {
       covered += (size.covered - covered) * (1 - Math.exp(-seconds * 14))

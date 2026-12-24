@@ -32,6 +32,7 @@ The engine owns the passes, depth, order, pipelines, kept pictures, resizing, gl
 - **A kept picture holds a whole light, not its share.** The screen's values are averaged, so shares would average differently from today's look.
 - **Air is worked out live** from the kept depth, and so is whatever mirrors a changing light.
 - **Coarser models need a strict limit on normals.** With a loose one the outline was right, but the lacquer's reflections broke into zigzags. A tilted normal counts like moving a point 0.75 m away from it.
+- **Never resize the canvas for speed.** On a new size, [Firefox](https://github.com/mozilla-firefox/firefox/blob/main/dom/webgpu/CanvasContext.cpp) drops the canvas's whole swap chain, starts an empty one and shows it at once (`SetDimensions`, `Configure`, `ForceNewFrame`). In Firefox 162, 12 of 13 changes flashed black. So a lower resolution draws a smaller picture and stretches it over the canvas, as three.js's `PassNode.setResolutionScale` and Filament's dynamic resolution do. The window's own size still resizes it, right before a picture is put on it. Firefox flashed for a second reason too, so it [draws with WebGL2](README.md#firefox).
 - **Coarser versions arrive 2 to 3 seconds after the first picture.** Until then, and if the thread fails, everything is drawn at its finest.
 
 ## What it costs
