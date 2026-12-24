@@ -43,12 +43,13 @@ Controls that affect the piano go on the Overlay piano. The others go in the top
 
 ### How to play
 
-A callout at the top of Settings, always open, that says what a Sheet's marks mean: `a s d` Steady, `asd` Quicker, `[asd]` Together, `{asd}` Roll and `a - s` Pause. It's one small row on a wide screen.
+A callout at the top of Settings, always open, that says what a Sheet's marks mean: `a s d` Steady, `asd` Quicker, `[asd]` Together, `{asd}` Roll and `a - s` Pause. Each meaning sits under its notes, in five equal columns: side by side on one line, they read as a sentence. Under `22.5rem` it's three columns.
 
 - It shows the player's own keyboard layout.
 - Sustain and Stray notes are left out because Control keys, further down, already lists them. Sharps are left out because a Sheet shows the character to type.
 - Which key to use for Stray notes in a window is under Stray notes in Control keys.
 - One or two words each. "Nearly together, in order" and "Wait a step" were too much.
+- Built and set aside for the columns: a list read downwards, words written the way they play (`s t e a d y`, `[together]`), a small piano roll in place of each word, and one `a s d` with a slider that closes it up from Pause to Together.
 
 ### Top bar
 

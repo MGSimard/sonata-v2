@@ -717,20 +717,19 @@
 
     ul {
       display: grid;
-      grid-template-columns: repeat(5, auto);
-      justify-content: space-between;
-      gap: 0.25rem 0.75rem;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0.5rem 0.75rem;
       margin: 0;
       padding: 0;
       list-style: none;
       white-space: nowrap;
 
-      @media (width < 36rem) { grid-template-columns: repeat(3, auto); }
-      @media (width < 24rem) { grid-template-columns: repeat(2, auto); justify-content: start; column-gap: 1.5rem; }
+      @media (width < 22.5rem) { grid-template-columns: repeat(3, 1fr); }
     }
 
+    li { display: grid; }
+
     .written {
-      margin-inline-end: 0.25rem;
       color: var(--blush);
       font-family: var(--font-mono);
       font-weight: 400;
