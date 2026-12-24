@@ -1561,8 +1561,6 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     break-inside: avoid;
-
-    &[data-group] { margin-top: 0.7lh; }
   }
 
   .mark {

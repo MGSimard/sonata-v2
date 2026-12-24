@@ -14,7 +14,7 @@ import youtubeIcon from "../../docs/icons/youtube.svg?raw"
 import { inLayout } from "../input/layouts"
 import { MAX_SHEET_TEXT, MIN_SHEET_TEXT, type Settings } from "../settings"
 import type { StoredSheet } from "../sheets/sheet"
-import { groupStarts, readLine } from "../sheets/sheet"
+import { readLine } from "../sheets/sheet"
 import type { Sheets } from "../sheets/sheets"
 import type { Sonata } from "../sonata"
 import { BlurEdges } from "./BlurEdges"
@@ -46,7 +46,6 @@ export function SheetReader(props: Props & { hidden?: boolean }) {
   const [where, setWhere] = createSignal({ first: 0, total: 1 })
   const lines = createMemo(() => props.sheet.notes.split("\n"))
   const names = createMemo(() => props.sonata.keyNames())
-  const groups = createMemo(() => groupStarts(lines()))
   const partsOf = (line: string) => readLine(line).map(({ text, kind }) => ({ text: inLayout(text, names()), kind }))
   const matches = () => settings().transpose === props.sheet.transpose
   // A typical long line rather than the longest, so one stray line wraps instead of narrowing every column.
@@ -210,8 +209,8 @@ export function SheetReader(props: Props & { hidden?: boolean }) {
         >
           <ScrollAreaContent>
             <For each={lines()} keyed={false}>
-              {(line, index) => (
-                <div class="sheet-line" data-group={groups().has(index) ? "" : undefined}>
+              {(line) => (
+                <div class="sheet-line">
                   <For each={partsOf(line())}>
                     {({ text, kind }) =>
                       kind === "stray" ? (

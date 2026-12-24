@@ -116,7 +116,6 @@ Settled:
 - The notes run right up to the lines above and below them. The room at their start and end scrolls away with them.
 - The size of the notes is set under Display options in the reader.
 - Brackets, braces and pauses are at 38% of the notes' strength, so the keys stand out. High contrast mode shows them in full.
-- A gap comes after every four measures, counted in lines. A blank line in a Sheet starts the count over. A pickup isn't counted, nor is a later line written the same as it.
 - Notes show in the player's own keyboard layout, following Layout in Settings. Sharps on the number keys are `! @ $ % ^ * (` for everyone, because players know them that way: `docs/research/keyboard-symbols.md`.
 - Export saves the Sheet as it was written, in QWERTY. Notes can't be copied.
 

@@ -96,31 +96,6 @@ export function readLine(line: string): NotePart[] {
   })
 }
 
-const MEASURES_IN_GROUP = 4
-
-/** Every step of a line: a pause, or keys written together. */
-const stepsOf = (line: string) => line.match(/-|(?:\{[^}]*\}|\[[^\]]*\]|[^\s[\]{}-])+/g) ?? []
-
-/** The lines that start a new group of four measures. A blank line starts the count over, and a pickup isn't counted. */
-export function groupStarts(lines: readonly string[]): Set<number> {
-  const counts = new Map<number, number>()
-  for (const { length } of lines.map(stepsOf)) if (length) counts.set(length, (counts.get(length) ?? 0) + 1)
-  const usual = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0
-  const first = stepsOf(lines[0] ?? "")
-  // One chord held through the whole line is a measure, however few its steps.
-  const hasPickup = first.length <= usual / 2 && first.filter((step) => step !== "-").length > 1
-  const starts = new Set<number>()
-  let measures = 0
-  lines.forEach((line, index) => {
-    if (!line.trim()) measures = 0
-    else if (!hasPickup || line !== lines[0]) {
-      if (measures && measures % MEASURES_IN_GROUP === 0) starts.add(index)
-      measures++
-    }
-  })
-  return starts
-}
-
 /** "Time (Inception)" is the song and what it's from. */
 const splitTitle = (title: string) => title.match(/^(.+?)\s*\(([^()]+)\)$/)
 

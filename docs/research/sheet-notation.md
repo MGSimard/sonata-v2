@@ -2,7 +2,7 @@
 
 Studied on 24 December 2026, after every Sheet got one measure per line and `-` for pauses. The measurements cover all 36 Presets.
 
-**Decided:** the owner chose Dimmed with a gap after every four measures, for now. It's in the reader: see "Sheet reader" in `docs/interface.md`. The owner called the second round awful.
+**Decided:** the owner chose Dimmed, for now, without the gap after every four measures. It's in the reader: see "Sheet reader" in `docs/interface.md`. The owner called the second round awful.
 
 ## What is wrong with the marks
 
@@ -40,7 +40,7 @@ Keep the files as they are and change only how the reader draws them. One measur
 
 Room was measured in a panel of 680 by 536 pixels at the default text size.
 
-Two additions were shown with these: a gap after every four measures, which was chosen, and the next line's first chord, faint, at the end of each line.
+Two additions were shown with these: a gap after every four measures, and the next line's first chord, faint, at the end of each line.
 
 ## What Ruler needs
 
