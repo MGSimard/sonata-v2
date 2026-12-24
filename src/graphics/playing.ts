@@ -12,6 +12,19 @@ import { type Bone, clamp, Quaternion, Vector3 } from "./space"
 const FINGERS = ["thumb", "index", "middle", "ring", "little"] as const
 const UP = new Vector3(0, 1, 0)
 const SHARP_TOUCH = .088
+/** The figure sits with curled fingers. To play, the hand moves back and down and each long finger reaches further in, so they slope
+ * to the keys nearly straight, as measured in `docs/research/pianist-hand-shape.md`. */
+const BACK = .016, DOWN = .008, REACH = [-BACK, .008, .01, .008, .002]
+/** How far it comes back in at its roundest. It opens on sharps and wide chords, and rounds for repeated notes. */
+const ROUND = .016
+/** How far the hand turns as thumb and fingers cross, and how far the thumb goes under in a run before it is needed. */
+const TURN = .24, TUCK = .022
+/** How far aside a natural's middle lies between its sharps, where a finger that reaches in has to go. */
+const between = middles.map((x, i) => {
+  if (isSharp(i)) return 0
+  const [low, high] = [i - 1, i + 1].map((k, side) => middles[k] !== undefined && isSharp(k) ? middles[k]! - x + (side ? -.005 : .005) : side ? .0118 : -.0118)
+  return (low! + high!) / 2
+})
 /** How fast a joint of a finger can turn, in radians a second. */
 const QUICKEST = 14
 
@@ -63,7 +76,7 @@ function finger(joints: Bone[], pad: Bone, wrist: Vector3, hand: Quaternion, up:
   hinge.crossVectors(ahead, up)
   const flat = (v: Vector3) => [v.dot(ahead), v.dot(up)] as const
   const [ax, ay] = flat(b.clone().sub(a)), [bx, by] = flat(c.clone().sub(b)), [cx, cy] = flat(tip.clone().sub(c))
-  const FOLLOW = .65  // how much of the middle joint's bend the last one shares
+  const FOLLOW = .9  // how much of the middle joint's bend the last one shares
   let curl = 0, bent = 0, lifted = 0, spread = 0
   /** Turns a joint towards an angle, as fast as a finger can. */
   const move = (from: number, to: number, dt: number) => from + clamp(to - from, -dt * QUICKEST, dt * QUICKEST)
@@ -205,20 +218,27 @@ function playingHand(figure: Bone, side: "L" | "R", presses: Float32Array) {
   }
   const rest = bendTo(wrist), kept = [shoulder, elbow, twist].map((bone, k) => undo(rest[k]!).multiply(bone.turn())) as [Quaternion, Quaternion, Quaternion]
 
+  wrist.add(new Vector3(0, -DOWN, BACK))
+  for (const [f, tip] of tips.entries()) tip.z -= REACH[f]!
+
   let struck = -Infinity, lifted = -Infinity, down = false, swift = 24, before: number | undefined
   const goal = { x: 0, z: 0 }, x = new Drawn(0), z = new Drawn(0), bob = new Drawn(0), roll = new Drawn(0), rise = new Drawn(0), raised = new Drawn(0), square = new Drawn(0)
-  const pivotX = new Drawn(0), pivotZ = new Drawn(0), high = tips.map(tip => new Drawn(tip.y)), lively = new Drawn(0)
+  const turned = new Drawn(0), round = new Drawn(.5), pivotX = new Drawn(0), pivotZ = new Drawn(0), high = tips.map(tip => new Drawn(tip.y)), lively = new Drawn(0)
   /** How far each fingertip reaches aside from its place in the hand, how far it has closed in on its key, and which one that was. */
   const aside = tips.map(() => new Drawn(0)), closes = tips.map(() => new Drawn(0)), was = FINGERS.map(() => 0)
+  /** Which fingertips have arrived on the key they hold. They stay on it while the hand moves on. */
+  const landed = FINGERS.map(() => false)
   const mid = tips[2]!
 
-  /** How far a finger has to reach aside. One without a key goes along with the fingers next to it. */
-  function reachOf(f: number, holds: number[]) {
-    const own = (g: number) => middles[holds[g]!]! - tips[g]!.x - goal.x
+  /** How far a finger has to reach aside. One without a key goes along with the fingers next to it, but not with a thumb they cross. */
+  function reachOf(f: number, { holds, turn, around, tuck }: Hand) {
+    const keyOf = (g: number) => g === turn ? around : holds[g]!, own = (g: number) => middles[keyOf(g)]! - tips[g]!.x - goal.x
+    if (f === 0 && tuck && turn < 0 && holds[0]! < 0) return TUCK * outward
     let a = f, b = f
-    while (a >= 0 && holds[a]! < 0) a--
-    while (b < 5 && holds[b]! < 0) b++
+    while (a >= 0 && keyOf(a) < 0) a--
+    while (b < 5 && keyOf(b) < 0) b++
     if (a === f) return own(f)
+    if (a === 0 && turn >= 0) a = -1
     if (a >= 0 && b < 5) return mix(own(a), own(b), (f - a) / (b - a))
     return a >= 0 ? own(a) * .5 ** (f - a) : b < 5 ? own(b) * .5 ** (b - f) : 0
   }
@@ -252,8 +272,9 @@ function playingHand(figure: Bone, side: "L" | "R", presses: Float32Array) {
       goal.x = played.at - mid.x
       swift = mix(24, 16, smooth(.1, .7, Math.abs(goal.x - x.at)))
     }
+    const sharp = holds.findIndex(key => key >= 0 && isSharp(key))
+    const inward = ROUND * round.to((sharp >= 0 ? .1 : played.repeat ? .85 : .55) * (1 - square.at) * (1 - .9 * turned.at), 9, dt)
     if (pressing) {
-      const sharp = holds.findIndex(key => key >= 0 && isSharp(key))
       goal.z = sharp < 0 ? 0 : SHARP_TOUCH - tips[sharp]!.z
     }
     if (played.struck !== struck) {
@@ -263,7 +284,7 @@ function playingHand(figure: Bone, side: "L" | "R", presses: Float32Array) {
     }
     x.to(goal.x, swift, dt)
     z.to(goal.z, 24, dt)
-    const far = Math.hypot(goal.x - x.at, goal.z - z.at), hop = Math.min(.028, far * .35)
+    const far = Math.hypot(goal.x - x.at, goal.z - z.at), crossing = turned.to(played.turn < 0 ? 0 : 1, 16, dt), hop = Math.min(.028, far * .35) * (1 - .8 * crossing)
     // The wrist gives a little as the note lands and eases back after it. It never bounces.
     bob.to(pressing ? -.002 : 0, pressing ? 18 : 6, dt)
     lively.to(pressing || time - lifted < 1.2 ? 1 : 0, 6, dt)
@@ -281,13 +302,13 @@ function playingHand(figure: Bone, side: "L" | "R", presses: Float32Array) {
     hint.lerpVectors(low, over, raised.to(Math.max(crossed, past * .7), 12, dt))
 
     // Move the hand, then turn it some of the way with the arm about the fingertip that plays.
-    pivot.set(pivotX.to(tips[last]!.x - wrist.x, 20, dt), mid.y - wrist.y, pivotZ.to(tips[last]!.z - wrist.z, 20, dt))
+    pivot.set(pivotX.to(tips[last]!.x - wrist.x, 20, dt) + aside[last]!.at * crossing, mid.y - wrist.y, pivotZ.to(tips[last]!.z - wrist.z, 20, dt) + inward)
     at.copy(wrist)
     at.x += x.at
-    at.z += z.at
+    at.z += z.at - inward
     // A chord squares the hand to the keys, the more the wider it is.
     const outer = holds.findLastIndex(key => key >= 0), wide = outer < 0 ? 0 : (outer - holds.findIndex(key => key >= 0)) / 4
-    place.setFromAxisAngle(UP, clamp(-.5 * (bearing(at) - bearing(wrist)), -.5, .5) * (1 - .85 * square.to(wide, 22, dt)))
+    place.setFromAxisAngle(UP, clamp(-.5 * (bearing(at) - bearing(wrist)), -.5, .5) * (1 - .85 * square.to(wide, 22, dt)) + TURN * outward * crossing)
       .multiply(pitch.setFromAxisAngle(X, -(bob.at + rise.at) / .17)).multiply(tilt.setFromAxisAngle(Z, -roll.at))
     at.add(pivot).sub(touch.copy(pivot).applyQuaternion(place))
     at.y = wrist.y + bob.at + rise.at + hop * .8 + (tips[last]!.x - mid.x) * Math.sin(roll.at) * .7
@@ -297,21 +318,25 @@ function playingHand(figure: Bone, side: "L" | "R", presses: Float32Array) {
 
     for (const [f, tip] of tips.entries()) {
       const key = holds[f]!
+      if (key < 0 || key !== was[f]) landed[f] = false
       if (key >= 0) was[f] = key
       touch.copy(tip)
-      touch.x += aside[f]!.to(reachOf(f, holds), 26, dt)
+      touch.x += aside[f]!.to(reachOf(f, played), 26, dt)
+      touch.z += inward
       touch.sub(wrist).applyQuaternion(place).add(at)
       const off = middles[was[f]!]! - touch.x
-      const near = closes[f]!.to(key >= 0 ? 1 - smooth(.004, .03, far) : 0, key >= 0 ? 60 : 14, dt) * (1 - smooth(.02, .05, Math.abs(off)))
+      const near = closes[f]!.to(key >= 0 ? landed[f] ? 1 : 1 - smooth(.004, .03, far) : 0, key >= 0 ? 60 : 14, dt) * (1 - smooth(.02, .05, Math.abs(off)))
+      if (key >= 0 && near > .97) landed[f] = true
       if (near > 0) {
         touch.x += off * near
         // Anywhere along the key will do, short of its ends.
-        const [deep, front] = isSharp(was[f]!) ? [.05, .095] : [sharpFront + .009, .157]
+        const [deep, front] = isSharp(was[f]!) ? [.05, .095] : [sharpFront - .008, .157]
         touch.z += (clamp(touch.z, deep, front) - touch.z) * near
+        touch.x += between[was[f]!]! * smooth(sharpFront + .009, sharpFront, touch.z) * near
       }
       if (key >= 0) {
         const top = tops[key]! - dipAt(key, touch.z, presses, time) + thick[f]!
-        touch.y = Math.max(high[f]!.to(top + hop, 95, dt), top)
+        touch.y = Math.max(high[f]!.to(top + hop * (landed[f] ? smooth(.02, .05, Math.abs(off)) : 1), 95, dt), top)
       } else {
         // A finger without a key hovers. It dips with the wrist and lifts as the forearm rolls away from it.
         const beside = Math.abs(f - last) === 1 ? .6 : 1, returning = f === last ? .004 * Math.exp(-Math.max(0, time - lifted) * 5) : 0

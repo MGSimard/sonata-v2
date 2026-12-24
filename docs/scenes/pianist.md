@@ -117,6 +117,12 @@ He keeps one finish everywhere and each Scene has its own lights on him. Porcela
   - A hand in the middle of something costs more to pull away. That sends the left hand over the right for a high note while the melody goes on.
   - What two hands can't reach is left out, inner notes first. The key still goes down by itself.
   - Pricing each fingering and taking the cheapest is the method of [Zhu et al.](https://www.cs.ucdavis.edu/~neff/papers/cav1477.pdf). They plan one hand at a time from a known score.
+- **The shape of the hand.** He was posed with curled fingers, and every movement used to bend as little away from that as it could, so he always played with a claw. Now the hand sits further back and lower and the long fingers reach in between the sharps. It opens on sharps, wide chords and crossings, and rounds for a repeated note. The numbers come from [15 real pianists](../research/pianist-hand-shape.md#6-measured-real-hands-against-ours). The owner asked for this and approved it on 24 December 2026.
+- **Thumb under, fingers over.** In a line of single notes, the thumb passes under the finger that just played, or a finger passes over the thumb.
+  - The finger it crosses at stays on its key while the hand turns 14° and passes. Once that key is free and 0.14 s have passed, the hand opens over its new place.
+  - The next note is planned as if the hand were open already. Without that, scales of more than seven notes a second went thumb, finger, thumb, finger.
+  - A run that goes on past the ring finger prefers the thumb to the little finger. In a run the thumb goes a little way under before it is needed.
+  - The cost of a crossing and the turn of the wrist are from Zhu et al., sections 3.1.3 and 4.2. They know the next notes and Sonata doesn't, so he goes by the direction of the run. The distances are from the real pianists.
 - **The fingertip** rides the key's real travel. The other fingers hover 7 mm over whatever is under them, sharps included.
 - **The hand** can only start when the note does. It arrives within 0.1 to 0.2 s, so on a big jump the key goes down before he gets there.
 - **Restraint.** The wrist gives about 3 mm into a note and eases back. The owner rejected a bounce when a key is let go and a wobble on landing. No finger joint turns faster than 14 radians a second, or it snaps.
@@ -124,12 +130,13 @@ He keeps one finish everywhere and each Scene has its own lights on him. Porcela
 - **The body.** He leans up to 7° for the outer octaves, looks towards the hand that played last and sways slightly.
 - **The pedal.** The foot rocks on its heel and the sole follows the pedal's real travel of about 10 mm.
 - **The skeleton.** `export` binds him as he sits, because blending the joints pinches a forearm that turns over a quarter of the way.
-- **Checking it.** The scripts in `phases/12/` run from the repository with the dev server on 5199. `fingering.mjs` prints who plays what and needs no server. `chords.mjs` measures the landings, `smooth.mjs` finds snaps, `foot.mjs` follows the pedal and `play.mjs` films a phrase. `phases/13/shots.mjs` photographs him in every Scene.
+- **Checking it.** The scripts in `phases/12/` run from the repository with the dev server on 5199. `fingering.mjs` prints who plays what and needs no server. `chords.mjs` measures the landings, `smooth.mjs` finds snaps, `foot.mjs` follows the pedal and `play.mjs` films a phrase. `phases/13/shots.mjs` photographs him in every Scene. `phases/15/` compares his hands with real pianists and takes close pictures of them. `arrive.mjs` there counts fingers that aren't on their key 0.15 s after a note: 8.4% over the first two minutes of 40 pieces, against 8.6% before the hands were reshaped. Use all 40. Five pieces gave 6.5% against 5.6%, because one early choice changes which hand plays a whole passage. `scales.mjs` prints the fingers for scales at four speeds.
 
 ## Still rough
 
 - The little finger can land up to about a centimetre off the middle of its key on an octave with sharps.
-- The thumb never passes under. Zhu et al. describe how it could.
+- The thumb goes under less often than a real pianist's, and fingers go over it more often: 195 and 1,301 times in 40 pieces, where real pianists did it 547 and 720 times. Ours are counted from his fingering and theirs from the filmed hands, so only the direction is sure. The thumb can only prepare for a note it knows is coming.
+- A line that rises five notes and turns back passes the thumb under for the fifth. A pianist who knows the piece would use the little finger.
 
 ## Ideas, not started
 
