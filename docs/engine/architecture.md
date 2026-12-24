@@ -22,7 +22,7 @@ The engine owns the passes, depth, order, pipelines, kept pictures, resizing, gl
 - **Depth first in every view, then shade only what shows.** A surface opts out with `apart: "alone"`: the rocks, the mirrored piano, and whatever moves over a kept picture. The depth pass keeps the order in which a Scene lists things, so list what hides the most first.
 - **A parked view is kept.** What never moves is averaged over 24 frames once, and only what moves is drawn over it. What lies under a moving reflection stays out: Winter's ice and After Hours' window.
 - **When only the light changes, kept pictures are mixed.** The engine keeps up to three, each in one fixed light, and draws one of them in each frame. Awake and parked, After Hours went from 5.35 to 2.28 ms and Winter from 6.17 to 3.81.
-- **The depth of a kept picture gets a frame of its own,** shared by the fixed lights, so settling costs 4 to 5.2 ms a frame instead of 5 to 7.3.
+- **The depth of a kept picture gets a frame of its own,** shared by the fixed lights, so settling costs 4 to 5.2 ms a frame instead of 5 to 7.3. The first frame after the camera stops draws both, unless another picture can stand in. Without that, the view from the last stop flashed for a frame.
 - **A model is drawn with only as many triangles as can be seen.** A background thread makes versions that are off by at most 0.5, 1, 2, 4 and 8 mm (`detail.ts`), and the engine takes the coarsest one that is off by at most half a pixel. The piano went from 799,000 triangles to 187,000 in Horizon, 201,000 in Winter and 473,000 in After Hours.
 - **What polished things mirror is photographed by one shared photographer** (`photo.ts`).
 

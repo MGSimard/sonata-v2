@@ -291,7 +291,8 @@ export class Plain extends Picture {
         drawDepth(on, batches)
         on.end()
         held.turn = turn
-        return
+        // Without a first picture or a stand-in, what was kept shows the view from before the camera moved.
+        if (turn || kept.standIn) return
       }
       const on = this.pass(open, depthOf(depth, "load"), seen.view, this.#lights[light])
       drawShown(on, batches)
