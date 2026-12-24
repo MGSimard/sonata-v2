@@ -28,7 +28,7 @@ youtube: https://www.youtube.com/watch?v=Dk0yOmTl4WI
 {[2y]od} 6 - [9uf] - 6 - [370rua] - - - [yd] - - -
 {[6t]uos} 0 - [epd] y t e [5ra] - 9 - [wts] - - -
 {[4o]sh} 8 - [qpj] - e - [wts] - q - 0 - w -
-{[4t]os} 8 - [qyod] - 8 - [5ra] - 9 - [wwyo] - 9 -
+{[4t]os} 8 - [qyod] - 8 - [5ra] - 9 - [wyo] - 9 -
 [3ra] - 5 - [7ts] - 0 - [wetup] - - -
 {[9i]psg} q - y - e - {[0o]adh} w - u - t -
 [6psfj] - 8 0 e t u p s f j l x b m x b

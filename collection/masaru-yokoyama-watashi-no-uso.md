@@ -6,7 +6,7 @@ transpose: 0
 youtube: https://www.youtube.com/watch?v=IqkZZZ6X8mQ
 ---
 [ij] f
-[id] [f d S d]
+[id] fdSd
 [uh] k
 [pl] t y u
 [2t] 6 9 q e t
