@@ -5,16 +5,16 @@ year: 2015
 transpose: 5
 youtube: https://www.youtube.com/watch?v=YHLTL55a2RQ
 ---
-u i o s| o s d
+u i o s - o s d
 f s o g s o y t
-[qrsf] d f j| j f d
-[waf] d f k| [tk] [yf] [od]
-[od] s d h| h d s
-[eya] s d h [wt] d||
+[qrsf] d f j - j f d
+[waf] d f k - [tk] [yf] [od]
+[od] s d h - h d s
+[eya] s d h [wt] d - -
 [esf] d f j u j f d
-[wyaf] d f k| k [ol] h
-[yz] l k l| [ok] [ph] [ad]
-[sz] x| x a| zzzz
+[wyaf] d f k - k [ol] h
+[yz] l k l - [ok] [ph] [ad]
+[sz] x - x a - zzzz
 [4sf]8[9d]w[rf]w[9j]tw9[rj]w[9f]w[9d]8
 [5af]8[9d]w[rf]w[9k]tw9[rk]w[9f]w[9d]8
 [3od]8[9s]w[rd]w[9h]tw9[rh]w[9d]w[9s]8
@@ -23,14 +23,14 @@ f s o g s o y t
 [5af]8[9d]w[rf]w[9k]tw9[rk]w[9l]w[9h]8
 [3hz]8[9l]w[rk]w[9l]tw9[rk]w[9h]w[9d]8
 [6dz]8[9x]wrw[9x]tw9rw9w98
-[468etu]|||
-[579wru]|||
-[379wry]|||
-[580wtu]| |[80wtuo]| |
-[48qtip]| |4| |
-[59wyoa]| |5| |
-[379ryo]| |[59wyod]| |
-[60wupf]| |[58w]| |
+[468etu] - - -
+[579wru] - - -
+[379wry] - - -
+[580wtu] - [80wtuo] -
+[48qtip] - 4 -
+[59wyoa] - 5 -
+[379ryo] - [59wyod] -
+[60wupf] - [58w] -
 [qpsf]tyoaoysoyaoyoyt
 [woaf]tyoaoysoyaoyoyt
 [0oad]tyoaoysoyaoyoyt

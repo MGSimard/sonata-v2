@@ -20,7 +20,7 @@ _s _1   Stray notes start with _ and are shown underlined (CTRL + the key)
 
 a s d   The passage's normal step
 asd     Faster than the normal step
-a | s   Each | is one silent step
+a - s   Each - is one silent step
 
 A tied group usually fills one step. A run played in even timing stays one string.
 A line ends where a measure ends. Follow the score's lines when they end with the

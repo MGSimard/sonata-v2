@@ -8,7 +8,7 @@ const WAYS = [
   ["asd", "Quicker"],
   ["[asd]", "Together"],
   ["{asd}", "Roll"],
-  ["a | s", "Pause"],
+  ["a - s", "Pause"],
 ] as const
 
 export const HowToPlay = (props: { sonata: Sonata }) => (

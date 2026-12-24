@@ -26,15 +26,14 @@ youtube: https://www.youtube.com/watch?v=zO_532nbu0c
 [4rtus] a p [rtu] [etu] [etu]
 [3eru] a [WO] [@Qr]
 [29qt] e [29qr] t
-[qrWT] y [W40ryu] i
+[qWrT] y [40Wryu] i
 [30rtI] o [0eyp] [qEY] o [qEY]
-[6ioTP] [ET60u] i 5 o
-[rtu$QO] O p [rtua] p [etu] O p a
-[O4qtus] [yO] [ti] [Wy]
+[6TioP] [60ETu] i 5 o
+[$QrtuO] O p [rtua] p [etu] O p a
+[4qtuOs] [yO] [ti] [Wy]
 [7u] e o
 [eyi] 3 [37eru] W
-[6rtu]
-[rtu] [etu] [etu]
+[6rtu] [rtu] [etu] [etu]
 [5rtu] [rtu] [etu] [etu]
 [4rtu] [rtu] [etu] [etu]
 [3eru] [eru] [Wru] [Wru] k l x z
@@ -55,11 +54,11 @@ youtube: https://www.youtube.com/watch?v=zO_532nbu0c
 [4rtus] a p [rtu] [etu] [etu]
 [3eru] a [WO] [@Qr]
 [29qt] e [2qr] t
-[5qrWT] y [40wryu] i
+[5qWrT] y [40wryu] i
 [30rtuI] o [10eyp] [qEY] o [qEY]
-[T60wip] P [ET59up] i o
-[rtu$O] O p [rtua] p [etu] O p a
-[O4qtus] [yiO] [ti] y
+[60wTip] P [59ETup] i o
+[$rtuO] O p [rtua] p [etu] O p a
+[4qtuOs] [yiO] [ti] y
 [7u] e o
 [eyi] 3 [37eru] W
 a

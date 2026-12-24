@@ -5,58 +5,58 @@ year: 1995
 transpose: -1
 youtube:
 ---
-[shf]gfd [sig] f d s|
-[spi]dfd||
-p [spog]||[hda]||
-[to] u [of] s [ge] [tf] [ud] [so]
+[sfh]gfd [isg] f d s
+[ips]dfd - - - - - p
+[opsg] - - - [adh] - - -
+[to] u [of] s [eg] [tf] [ud] [os]
 [yh] i p d [wd] r y o
-[to] u [of] s [ge] [tf] [ud] [so]
+[to] u [of] s [eg] [tf] [ud] [os]
 [rh] u o a f a [oj] [uk]
-[le] t [uk] [oj] [rh] u [of] a
-[ji] p [sh] g [tf] u [od] a
-[se] [ta] [us] [of] [yd] I p s
+[el] t [uk] [oj] [rh] u [of] a
+[ij] p [sh] g [tf] u [od] a
+[es] [ta] [us] [of] [yd] I p s
 [ts] i p s d s a [oh]
-[ji] p [sh] [jg] [rh] y [od] [ga]
-[yg] i [sf] d [fS] d [dS] [pf]
-[yg] i [pf] d [ts] i [da] s
+[ij] p [sh] [gj] [rh] y [od] [ag]
+[yg] i [sf] d [Sf] d [Sd] [pf]
+[yg] i [pf] d [ts] i [ad] s
 [ts] u o s f s o u
-[to] [uo] [uof] [uo] [ge] [uof] [uod] [uso]
-[yh] [sp] [sp] [spgd] f [wg] [ofa] [pid] [uso]
-[to] [uo] [uof] [uo] [ge] [uof] [uod] [so]
-[uh] [oa] [oa] [oa] [sp] [sp] [jda] [kda]
-[le] [sp] [spk] [spj] [uh] [oa] [ofa] [oa]
-[qj] [pi] [pih] [pig] [tf] [uo] [rd] [oa]
-[se] [uoa] [uso] [uof] [yd] [pI] [pI] [spI]
-[ws] [ti] [pi] [sp] [da] [sp] [oa] [yoh]
-[ji] [sp] [sph] [spj] [oh] [da] [da] [gda]
-[tg] [ti] [fE] [uod] [eS] [uT] [udT] [ufT]
-[yg] [pi] [pif] [pid] [ws] [yi] [yid] [yi]
-[ts] [ut] [uo] [yi] [ut]| f
-[yg] [pi] [pif] [pid] [ws] [yi] [yid] [yi]
-[ts] [ut] [uo] [yi] [ut]||
-[to] u [of] s [ge] [tf] [ud] [so]
+[to] [uo] [uof] [uo] [eg] [uof] [uod] [uos]
+[yh] [ps] [ps] [psdg] f [wg] [oaf] [ipd] [uos]
+[to] [uo] [uof] [uo] [eg] [uof] [uod] [os]
+[uh] [oa] [oa] [oa] [ps] [ps] [adj] [adk]
+[el] [ps] [psk] [psj] [uh] [oa] [oaf] [oa]
+[qj] [ip] [iph] [ipg] [tf] [uo] [rd] [oa]
+[es] [uoa] [uos] [uof] [yd] [Ip] [Ip] [Ips]
+[ws] [ti] [ip] [ps] [ad] [ps] [oa] [yoh]
+[ij] [ps] [psh] [psj] [oh] [ad] [ad] [adg]
+[tg] [ti] [Ef] [uod] [eS] [Tu] [Tud] [Tuf]
+[yg] [ip] [ipf] [ipd] [ws] [yi] [yid] [yi]
+[ts] [tu] [uo] [yi] [tu] - - f
+[yg] [ip] [ipf] [ipd] [ws] [yi] [yid] [yi]
+[ts] [tu] [uo] [yi] [tu] - - -
+[to] u [of] s [eg] [tf] [ud] [os]
 [yh] i p d [wd] r y o
-[to] u [of] s [ge] [tf] [ud] [so]
+[to] u [of] s [eg] [tf] [ud] [os]
 [rh] u o a f a [oj] [uk]
-[le] t [uk] [oj] [rh] u [of] a
-[ji] p [sh] g [tf] u [od] a
-[se] [ta] [us] [of] [yd] I p s
+[el] t [uk] [oj] [rh] u [of] a
+[ij] p [sh] g [tf] u [od] a
+[es] [ta] [us] [of] [yd] I p s
 [ts] i p s d s a [oh]
-[ji] p [sh] [jg] [rh] y [od] [ga]
-[yg] i [sf] d [fS] d [dS] [pf]
-[yg] i [pf] d [ts] i [da] s
+[ij] p [sh] [gj] [rh] y [od] [ag]
+[yg] i [sf] d [Sf] d [Sd] [pf]
+[yg] i [pf] d [ts] i [ad] s
 [ts] u o s f s o u
-[to] [uo] [uof] [uo] [ge] [uof] [uod] [uso]
-[yh] [sp] [sp] [spgd] f [wg] [ofa] [pid] [uso]
-[to] [uo] [uof] [uo] [ge] [uof] [uod] [so]
-[uh] [oa] [oa] [oa] [sp] [sp] [jda] [kda]
-[le] [sp] [spk] [spj] [uh] [oa] [ofa] [oa]
-[qj] [pi] [pih] [pig] [tf] [uo] [rd] [oa]
-[se] [uoa] [uso] [uof] [yd] [pI] [pI] [spI]
-[ws] [ti] [pi] [sp] [da] [sp] [oa] [yoh]
-[ji] [sp] [sph] [spj] [oh] [da] [da] [gda]
-[tg] [ti] [fE] [uod] [eS] [uT] [udT] [ufT]
-[yg] [pi] [pif] [pid] [ws] [yi] [yid] [yi]
-[ts] [ut] [uo] [yi] [ut]| f
-[yg] [pi] [pif] [pid] [ws] [yi] [yid] [yi]
-[ts] [ut] [uo] [yi] [ut]
+[to] [uo] [uof] [uo] [eg] [uof] [uod] [uos]
+[yh] [ps] [ps] [psdg] f [wg] [oaf] [ipd] [uos]
+[to] [uo] [uof] [uo] [eg] [uof] [uod] [os]
+[uh] [oa] [oa] [oa] [ps] [ps] [adj] [adk]
+[el] [ps] [psk] [psj] [uh] [oa] [oaf] [oa]
+[qj] [ip] [iph] [ipg] [tf] [uo] [rd] [oa]
+[es] [uoa] [uos] [uof] [yd] [Ip] [Ip] [Ips]
+[ws] [ti] [ip] [ps] [ad] [ps] [oa] [yoh]
+[ij] [ps] [psh] [psj] [oh] [ad] [ad] [adg]
+[tg] [ti] [Ef] [uod] [eS] [Tu] [Tud] [Tuf]
+[yg] [ip] [ipf] [ipd] [ws] [yi] [yid] [yi]
+[ts] [tu] [uo] [yi] [tu] - - f
+[yg] [ip] [ipf] [ipd] [ws] [yi] [yid] [yi]
+[ts] [tu] [uo] [yi] [tu]

@@ -49,7 +49,7 @@ it("uses the QWERTY letter for a key the browser doesn't name", () => {
 })
 
 it("writes a Sheet in the player's own letters", () => {
-  const notes = "[qE] a|W {8z} 1 ^ _w"
-  expect(inLayout(notes, keyNamesFor("AZERTY"))).toBe("[aE] q|Z {8w} 1 ^ _z")
+  const notes = "[qE] a-W {8z} 1 ^ _w"
+  expect(inLayout(notes, keyNamesFor("AZERTY"))).toBe("[aE] q-Z {8w} 1 ^ _z")
   expect(inLayout(notes, keyNamesFor("QWERTY"))).toBe(notes)
 })

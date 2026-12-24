@@ -17,7 +17,7 @@ u w [to] u t [7wy]
 [6t] 0 e u t i
 [5o] 9 w [ti] q [ry]
 [10t] 5 [0u] [15sf] [os]
-[uo]||[tf] o o
+[uo] - - [tf] o o
 [1tu] 5 0 [0u] w [tu]
 [3ro] 8 w t r o
 [4p] 8 [wp] [qi] w [ep]
@@ -37,8 +37,8 @@ u w [to] u t [7wy]
 [0o] w t [0t] w [7r]
 [60s] e p [0sf] [tps] [ps]
 [60u] [ep] s [0a] e [rp]
-[3wa] 7 [wr] [0o] u r|
-[7r] [wu] [0o] [wu] [0oa]
+[3wa] 7 [wr] [0o] u r
+- [7r] [wu] [0o] [wu] [0oa]
 [2id] [6y] [qi] p i y
 e y i [ep] y [ip]
 [6s] [3t] [8u] p u t
@@ -54,7 +54,7 @@ w t u [0s] w t
 [5d] 9 r y 9 o
 4 9 w [qo] r [wy]
 [3of] 8 w u t o
-[4t] 8 w [qd] y|
+[4t] 8 w [qd] y -
 [5s] 0 w t 0 t
 [59s] waq s d
 [1s] 5 [0tu] [0o] [wu] t

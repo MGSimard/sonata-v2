@@ -5,42 +5,30 @@ year: 2015
 transpose: 3
 youtube: https://www.youtube.com/watch?v=Dk0yOmTl4WI
 ---
-[utse]||d||
-[wuta]||s||
-[utqh]||g||p|||
-[tqge]||f||
-[qea8]||s||
-[d975]||f||[raW0]|||
-[utse]||d||
-[wuta]||s||
-[utqh]||j||[wuts]|||
-[tsqe]|||
-[ywra]||o||
-[utea]||s||p|||
-[s860]||w|p f q||0 f h s
-[a850]||[s8]||[d9]||0||
-[a860]||w|p f e||[rf] d s
-[a8]||[ws8]||
-[wtd]||[wut]||
-[s860]||w|p f q||0 f h s
-[a850]||[sr]||[wd]||9||
-[p864]|6|[f8]|6|
-[wf0]||d s [f730]|||
-{[730]ru}|||
-{[t6]uos} 0|[yed]|y t
-[ra5]|9|[wts]||
-{[o4]sh} 8|[qig]|8|[upe]|||
-{[i4]psg} 8|[uqf]||
-[ra1]|5|[ts8]||
-{[y2]od} 6|[uf9]|6|
-[ura730]||[yd]||
-{[t6]uos} 0|[ped] y t e
-[ra5]|9|[wts]||
-{[o4]sh} 8|[qpj]|e|
-[wts]|q|0|w|
-{[t4]os} 8|[yqod]|8|
-[ra5]|9|[ywwo]|9|
-[ra3]|5|[ts7]|0|[wutpe]|||
-{[i9]psg} q|y|e|
-{[o0]adh} w|u|t|
-[spjf6]|8 0 e t u p s f j l x b m x b
+[etus] - d - [wtua] - s -
+[qtuh] - g - p - - -
+[qetg] - f - [8qea] - s -
+[579d] - f - [0Wra] - - -
+[etus] - d - [wtua] - s -
+[qtuh] - j - [wtus] - - -
+[qets] - - - [wrya] - o -
+[etua] - s - p - - -
+[680s] - - - w - p f q - - - 0 f h s
+[580a] - - - [8s] - - - [9d] - - - 0 - - -
+[680a] - - - w - p f e - - - [rf] d s
+[8a] - - - [8ws] - - - [wtd] - - - [wtu] - - -
+[680s] - - - w - p f q - - - 0 f h s
+[580a] - - - [rs] - - - [wd] - - - 9 - - -
+[468p]-6-[8f]-6-[0wf]--d s
+[370f] - - -
+{[370]ru} - - -
+{[6t]uos} 0 - [eyd] - y t [5ra] - 9 - [wts] - - -
+{[4o]sh} 8 - [qig] - 8 - [eup] - - -
+{[4i]psg} 8 - [quf] - - - [1ra] - 5 - [8ts] - - -
+{[2y]od} 6 - [9uf] - 6 - [370rua] - - - [yd] - - -
+{[6t]uos} 0 - [epd] y t e [5ra] - 9 - [wts] - - -
+{[4o]sh} 8 - [qpj] - e - [wts] - q - 0 - w -
+{[4t]os} 8 - [qyod] - 8 - [5ra] - 9 - [wwyo] - 9 -
+[3ra] - 5 - [7ts] - 0 - [wetup] - - -
+{[9i]psg} q - y - e - {[0o]adh} w - u - t -
+[6psfj] - 8 0 e t u p s f j l x b m x b

@@ -5,63 +5,64 @@ year: 2001
 transpose: 0
 youtube: https://www.youtube.com/watch?v=Eu9nPPJhcn4
 ---
-[10] 5 [u8] 5 [y9] 5 [t0] 5
-[w3] 7 [o0] 7 [QI] 7 [wu] 7
-[e4] 8 [uq] 8 [yw] 8 [te] 8
-[10] 5 [w8] 5 [t0] 5 [y7] w
-[t60] 0 [se] 0 [ra] 0 [ut] 0
-[w3] 7 [o0] 7 [QI] 7 [wr] 7
-[10] 5 [u8] 5 [y9] 5 [t0] 5
-[te5] 5 [wr9] 5 [e8] 5 [w7] 5
-[q2] 6 [i9] 6 [u0] 6 [qe] 6
-[q^] 4 [uo^] 4 [yi8] 4 [qE9] 4
-[qe2] 6 [i9] 6 [u2] [y6] [yu9] [i6]
-[tp5] 2 [ro5] 2 [ie5] 2 [wo7] 2
-[w10] 5 [u8] 5 y 5 [w0] 5
-[w30] 7 [o0] 7 I 7 [wr] 7
-[w10] 5 [u8] 5 y 5 [w0] 5
-[w30] 7 [o0] 7 I 7 [wr] 7
-[qe2] 6 [o9] 6 [u2] 6 [qe] 6
-[qe5] 2 [o6] 2 [wr5] 2 [oh7] 2
-[sl1] 5 [ka0] w [sl1] 5 [uf8] w
-[oh3] 7 Q w 3 7 [oh0] w
-[pj4] 8 [woh] e [pj4] 8 [tsq] e
-[uf1] 5 8 w [yd7] 5 [ka9] w
-[sl6] 6 [ka9] 6 [sl0] 6 [uf8] 6
-[oh3] 7 Q 7 w 7 [h0] 7
-[ig2] 6 [uf9] 6 [yd2] 6 [tsq] 6
-[uf5] 5 0 5 5 5 0 5
-[yd5] 5 7 5 [oha9] 5
-[slf1] 5 [kda0] w [slf1] 5 [uof0] w
-[oha3] 7 Q w 3 7 [oha0] w
-[spj4] 8 [woha] e [spj4] 8 [tsqp] e
-[uof1] 5 8 w [yod7] 5 [kda9] w
-[slf6] 6 [kda9] 6 [slf0] 6 [usf8] 6
-[oha3] 7 Q 7 w 7 [oh0] 7
-[ig2] 6 [uf0] q [yd2] 6 [ts9] q
-[ig^] ^ [uqf] y [yd^] ^ [tsq] E
-[ig5] 5 [uf9] w [yd5] 5 w [ts]
-[us1] 8 w t w|d|
-[oa3] 7 0 r 0|o|
-[us1] 8 w t w|d|
-[oa3] 7 0 r 0|o|
-[us1] 8 w t w|d|
-[oa3] 7 0 r 0|o|
-[us1] 5 [u8] 5 [y9] 5 [t0] 5
-[w3] 7 [o0] 7 [QI] 7 [wu] 7
-[e4] 8 [uq] 8 [yw] 8 [te] 8
-[10] 5 [w8] 5 [t0] 5 [y7] w
-[t60] 0 [se] 0 [ra] 0 [ut] 0
-[w3] 7 [o0] 7 [QI] 7 [wr] 7
-[10] 5 [u8] 5 [y9] 5 [t0] 5
-[te5] 5 [wr9] 5 [e8] 5 [w7] 5
-[q2] 6 [i9] 6 [u0] 6 [qe] 6
-[q^] 4 [uo^] 4 [yi8] 4 [qE9] 4
-[qe2] 6 [i9] 6 [u2] [y6] [yu9] [i6]
-[tp5] 2 [ro5] 2 [ie5] 2 [wo7] 2
-[w10] 5 [u8] 5 y 5 [w0] 5
-[w30] 7 [o0] 7 I 7 [wr] 7
-[qe2] 6 [p9] 6 [o0] 6 [i9] 6
-[wr5] 9 [wo] 9 [ie] 9 [wr] 9
-[qe2] 6 [i9] 6 [u0] 6 [qe] 6
-[w5] 2 [u5] 2 [w7] 2 [q5] 2 [10]
+[10] 5 [8u] 5 [9y] 5 [0t] 5
+[3w] 7 [0o] 7 [QI] 7 [wu] 7
+[4e] 8 [qu] 8 [wy] 8 [et] 8
+[10] 5 [8w] 5 [0t] 5 [7y] w
+[60t] 0 [es] 0 [ra] 0 [tu] 0
+[3w] 7 [0o] 7 [QI] 7 [wr] 7
+[10] 5 [8u] 5 [9y] 5 [0t] 5
+[5et] 5 [9wr] 5 [8e] 5 [7w] 5
+[2q] 6 [9i] 6 [0u] 6 [qe] 6
+[^q] 4 [^uo] 4 [8yi] 4 [9qE] 4
+[2qe] 6 [9i] 6 [2u] [6y] [9yu] [6i]
+[5tp] 2 [5ro] 2 [5ei] 2 [7wo] 2
+[10w] 5 [8u] 5 y 5 [0w] 5
+[30w] 7 [0o] 7 I 7 [wr] 7
+[10w] 5 [8u] 5 y 5 [0w] 5
+[30w] 7 [0o] 7 I 7 [wr] 7
+[2qe] 6 [9o] 6 [2u] 6 [qe] 6
+[5qe] 2 [6o] 2 [5wr] 2 [7oh] 2
+[1sl] 5 [0ak] w [1sl] 5 [8uf] w
+[3oh] 7 Q w 3 7 [0oh] w
+[4pj] 8 [woh] e [4pj] 8 [qts] e
+[1uf] 5 8 w [7yd] 5 [9ak] w
+[6sl] 6 [9ak] 6 [0sl] 6 [8uf] 6
+[3oh] 7 Q 7 w 7 [0h] 7
+[2ig] 6 [9uf] 6 [2yd] 6 [qts] 6
+[5uf] 5 0 5 5 5 0 5
+[5yd] 5 7 5 [9oah] 5
+[1sfl] 5 [0adk] w [1sfl] 5 [0uof] w
+[3oah] 7 Q w 3 7 [0oah] w
+[4psj] 8 [woah] e [4psj] 8 [qtps] e
+[1uof] 5 8 w [7yod] 5 [9adk] w
+[6sfl] 6 [9adk] 6 [0sfl] 6 [8usf] 6
+[3oah] 7 Q 7 w 7 [0oh] 7
+[2ig] 6 [0uf] q [2yd] 6 [9ts] q
+[^ig] ^ [quf] y [^yd] ^ [qts] E
+[5ig] 5 [9uf] w [5yd] 5 w [ts]
+[1us] 8 w t w - d -
+[3oa] 7 0 r 0 - o -
+[1us] 8 w t w - d -
+[3oa] 7 0 r 0 - o -
+[1us] 8 w t w - d -
+[3oa] 7 0 r 0 - o -
+[1us] 5 [8u] 5 [9y] 5 [0t] 5
+[3w] 7 [0o] 7 [QI] 7 [wu] 7
+[4e] 8 [qu] 8 [wy] 8 [et] 8
+[10] 5 [8w] 5 [0t] 5 [7y] w
+[60t] 0 [es] 0 [ra] 0 [tu] 0
+[3w] 7 [0o] 7 [QI] 7 [wr] 7
+[10] 5 [8u] 5 [9y] 5 [0t] 5
+[5et] 5 [9wr] 5 [8e] 5 [7w] 5
+[2q] 6 [9i] 6 [0u] 6 [qe] 6
+[^q] 4 [^uo] 4 [8yi] 4 [9qE] 4
+[2qe] 6 [9i] 6 [2u] [6y] [9yu] [6i]
+[5tp] 2 [5ro] 2 [5ei] 2 [7wo] 2
+[10w] 5 [8u] 5 y 5 [0w] 5
+[30w] 7 [0o] 7 I 7 [wr] 7
+[2qe] 6 [9p] 6 [0o] 6 [9i] 6
+[5wr] 9 [wo] 9 [ei] 9 [wr] 9
+[2qe] 6 [9i] 6 [0u] 6 [qe] 6
+[5w] 2 [5u] 2 [7w] 2 [5q] 2
+[10]

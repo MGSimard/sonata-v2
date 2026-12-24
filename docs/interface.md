@@ -43,7 +43,7 @@ Controls that affect the piano go on the Overlay piano. The others go in the top
 
 ### How to play
 
-A callout at the top of Settings, always open, that says what a Sheet's marks mean: `a s d` Steady, `asd` Quicker, `[asd]` Together, `{asd}` Roll and `a | s` Pause. It's one small row on a wide screen.
+A callout at the top of Settings, always open, that says what a Sheet's marks mean: `a s d` Steady, `asd` Quicker, `[asd]` Together, `{asd}` Roll and `a - s` Pause. It's one small row on a wide screen.
 
 - It shows the player's own keyboard layout.
 - Sustain and Stray notes are left out because Control keys, further down, already lists them. Sharps are left out because a Sheet shows the character to type.

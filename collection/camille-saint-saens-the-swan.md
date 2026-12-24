@@ -27,9 +27,9 @@ youtube: https://www.youtube.com/watch?v=b44-5M4e9nI
 [8p] e i y [ea] [ys] [8d] [wf] [yg] [rh] [wj] [yk]
 [8x] w t w ^ w 6 0 T w 0 w
 [9x] e [iz] y [ej] y [9l] r [ik] y [rg] y
-[0j] t [oh] t [ws] t [eid]|f|s|
-[wf] t o u s o g|h|f|
-[wj] t p u s p [idj]|k|h|
-l|j|h|f|s|p|
-o|u|t|e|w|0|
+[0j] t [oh] t [ws] t [eid] - f - s -
+[wf] t o u s o g - h - f -
+[wj] t p u s p [idj] - k - h -
+l - j - h - f - s - p -
+o - u - t - e - w - 0 -
 8

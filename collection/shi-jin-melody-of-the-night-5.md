@@ -8,11 +8,11 @@ youtube: https://www.youtube.com/watch?v=AfaX0-mGiBg
 p a s f
 [4j] 8 w e [tp] a s f
 [5j] 9 e r [yz] l k l
-[6j] 0 r t u| |
+[6j] 0 r t u - - -
 6 0 r t [up] a s f
 [4j] 8 w e [tp] a s f
 [5j] 9 e r [yz] l k l
-[6j] 0 r t u| |
+[6j] 0 r t u - - -
 6 0 r t [uf] h [tj] x
 [4z] 8 w [ex] [tz] x [qz] l
 [5z] 9 w r [yz] [rx] [wv] x
@@ -20,7 +20,7 @@ p a s f
 [6l] 0 w e [tp] a s f
 [4j] 8 w [ex] [tjx] z [qx] z
 [5k] 9 w r [yz] l k l
-[6j] 0 r t u| |
+[6j] 0 r t u - - -
 6 0 r t [up] a s f
 [4j] 8 w e [tp] a [qs] f
 [5j] 9 w r [yz] l [rk] l
@@ -52,7 +52,7 @@ p a s f
 [6l] 0 w e [ts] d [qf] j
 [4j] 8 w [ex] [tjx] z [qx] z
 [5k] 9 w r [yhz] l [rk] l
-[6j] 0 r t u||t
+[6j] 0 r t u - - t
 [6s] 0 [ra] t p a [rs] f
 [4j] 8 w e [tp] a [qs] f
 [5j] 9 w r [yz] l [rk] l
@@ -87,9 +87,9 @@ p a s f
 6 [0j] r t u r t u
 [6s] 0 [ra] t s d [rf] [sj]
 [4sj] 8 w [ejx] [tjx] z [qx] z
-[5k] 9 w r [yhz]||l
+[5k] 9 w r [yhz] - - l
 [6j] 0 r t u r t u
 [5s] 0 [wa] 0 o u y u
-[4e] 8 w e t| q e
-[5r]| [wt] 9 [ry] 9 u|
+[4e] 8 w e t - q e
+[5r] - [wt] 9 [ry] 9 u -
 [1e]6tup

@@ -5,91 +5,117 @@ year: 2007
 transpose: -4
 youtube: https://www.youtube.com/watch?v=NweUS90PRLQ
 ---
-j h l|l|z|z|x|l|h|
-j h l|l|z|z|x|l| |
-j h l|l|z|z|x|l|h|
-j h l|l|z|l
+j h l - l - z -
+z - x - l - h -
+j h l - l - z -
+z - x - l - - -
+j h l - l - z -
+z - x - l - h -
+j h l - l - z -
+l - - -
 
-[ji] h l|[pl]|z|[zu]|x|[pl]|h|
-[ji] h l|[pl]|z|[zu]|x|[za]| |
-[ji] h l|[pl]|z|[zu]|x|[pl]|h|
-[ji] h l|[pl]|z|[sl]| |[ha]| |
-[ji] h l|[pl]|z|[zu]|x|[pl]|h|
-[ji] h l|[pl]|z|[zu]|x|[za]| |
-[ji] h l|[pl]|z|[zu]|x|[pl]|h|
-[ji] h l|[pl]|z|[sl]| |[ha]| |
-[cP] x l j d l z j [sl]|h|[oj]|l|
-[pc] x l j s l z j [sl]|o|p|s|
-[cP] x l j d l z j [sl]|h|[oj]|l|
-[ph]||l g||g
-h g h g [zd7] h [ol] z
-[zq]|[tl] j [spi] l [zt] x
-[v0] z [xt]|[usol] h [tl] z
-[zq]|[tl] j [spi] z [tl] v
-[xe]|u|[zda] h [ol] z
-[zq]|[tl] j [spi] l [zt] x
-[v0] z [xt]|[usol]|[tk]|
-[j9] e y [ji] [wk] y [ol] [ka]
-8 l [uo] w [z7] h [ol] [za]
-[zq]|[tl] j [spi] l [zt] x
-[v0] z [xt]|[usol] h [tl] z
-[zq]|[tl] j [spi] z [tl] v
-[xpe]|[us]|[zra] h [yol] z
-[zq]|[tl] j [spi] l [zt] x
-[v0] z [xt]|[usol]|[tk]|
-[jg9]|y|[wkh]|[rl] k
-8 l w|[uso]| |
-[zi]psl j l [zs] l v x s|||
-[zu]osfl h l [zs] l v x d| |f| |
-[zi]sgl j l [zs] l v x d| |[sl]|z|
-[xle] u p u [zka] u d u
-[lje] u [pk] u [wj] u [ph] u
-[qd] [ts] [pi] [ts] [pd] [ts] [ih] [tf]
+[ij] h l - [pl] - z -
+[uz] - x - [pl] - h -
+[ij] h l - [pl] - z -
+[uz] - x - [az] - - -
+[ij] h l - [pl] - z -
+[uz] - x - [pl] - h -
+[ij] h l - [pl] - z -
+[sl] - - - [ah] - - -
+[ij] h l - [pl] - z -
+[uz] - x - [pl] - h -
+[ij] h l - [pl] - z -
+[uz] - x - [az] - - -
+[ij] h l - [pl] - z -
+[uz] - x - [pl] - h -
+[ij] h l - [pl] - z -
+[sl] - - - [ah] - - -
+[Pc] x l j d l z j
+[sl] - h - [oj] - l -
+[pc] x l j s l z j
+[sl] - o - p - s -
+[Pc] x l j d l z j
+[sl] - h - [oj] - l -
+[ph] - - l g - - g
+h g h g [7dz] h [ol] z
+[qz] - [tl] j [ips] l [tz] x
+[0v] z [tx] - [uosl] h [tl] z
+[qz] - [tl] j [ips] z [tl] v
+[ex] - u - [adz] h [ol] z
+[qz] - [tl] j [ips] l [tz] x
+[0v] z [tx] - [uosl] - [tk] -
+[9j] e y [ij] [wk] y [ol] [ak]
+8 l [uo] w [7z] h [ol] [az]
+[qz] - [tl] j [ips] l [tz] x
+[0v] z [tx] - [uosl] h [tl] z
+[qz] - [tl] j [ips] z [tl] v
+[epx] - [us] - [raz] h [yol] z
+[qz] - [tl] j [ips] l [tz] x
+[0v] z [tx] - [uosl] - [tk] -
+[9gj] - y - [whk] - [rl] k
+8 l w - [uos] - - -
+[iz]psl j l [sz] l v x
+s - - -
+[uz]osfl h l [sz] l v x
+d - - - f - - -
+[iz]sgl j l [sz] l v x
+d - - - [sl] - z -
+[elx] u p u [akz] u d u
+[ejl] u [pk] u [wj] u [ph] u
+[qd] [ts] [ip] [ts] [pd] [ts] [ih] [tf]
 q t i t p t i t
-[d0] [ts] [uo] [ts] [od] [ts] [uh] [tf]
-[d0] t u t [sof] t u t
-[qd] [ts] [pi] [ts] [pd] [ts] [ih] [tf]
-q t i t [sp] t i t
+[0d] [ts] [uo] [ts] [od] [ts] [uh] [tf]
+[0d] t u t [osf] t u t
+[qd] [ts] [ip] [ts] [pd] [ts] [ih] [tf]
+q t i t [ps] t i t
 [wd] y o a d o [yh] a
-[kd]|||hv|||
-[zk7] h l z
-[zq]|[tl] j [spi] l [zt] x
-[v0] z [xt]|[usol] h [tl] z
-[zq]|[tl] j [spi] z [tl] v
-[xlje]|u|[zrk] h [yl] z
-[zq]|[tl] j [spi] l [zt] x
-[v0] z [xt]|[usol]|[tk]|
-[j9] e y [ji] [wk] y [ol] [ka]
-8 l [uo] w [z7] h [ol] [za]
-[zq] t [li] [tj] [sp] [tl] [zi] [xt]
-[v0] [zt] [xu] t [sol] [uh] [ol] [zt]
-[zq] t [li] [tj] [sp] [zt] [li] [vt]
-[xe6] u [sp] u [zyr7] h [ol] [za]
-[zq] t [li] [tj] [sp] [tl] [zi] [xt]
-[v0] [zt] [xu] t [sol] u [ok] t
-[j9] e [ypi] e [wk] y [ol] [ka]
-8 l [uo] w [z7] h [ol] [za]
-[zq] t [li] [tj] [sp] [tl] [zi] [xt]
-[v0] [zt] [xu] t [sol] [uh] [ol] [zt]
-[zq] t [li] [tj] [sp] [zt] [li] [vt]
-[xe6]|t u [zr7] h [ol] [za]
-[zq] t [li] [tj] [sp] [tl] [zi] [xt]
-[v0] [zt] [xu] t [sol] u [ok] t
-[j9] e y [ji] [wk] y [ol] [ka]
-8 [wl] t u [z7] [wh] [rl] [zy]
-[zq] t [li] [tj] [sp] [tl] [zi] [xt]
-[v0] [zt] [xu] t [sol] [uh] [ol] [zt]
-[zq] t [li] [tj] [sp] [zt] [li] [vt]
-[xe6] u [sp] u [zr7] [yh] [ol] [za]
-[zq] t [li] [tj] [sp] [tl] [zi] [xt]
-[v0] [zt] [xu] t [sol] u [tk]|
-[j9] e [yi] e [wk] y [ol] [ka]
-[qb] [vt] [mi] o [pm]|z|
-z|x|m|v|
-j h l|l|z|z|x|l| |
-j h l|l|z|z|x|l|h|
-j h l|l|z|l|||
-j h l|l|z|z|x|l|h|
-j h l|l|z|z|x|l| |
-j h l|l|z|z|x|l|h|
-j h l|l|z|l
+[dk] - - -
+hv - - -
+[7kz] h l z
+[qz] - [tl] j [ips] l [tz] x
+[0v] z [tx] - [uosl] h [tl] z
+[qz] - [tl] j [ips] z [tl] v
+[ejlx] - u - [rkz] h [yl] z
+[qz] - [tl] j [ips] l [tz] x
+[0v] z [tx] - [uosl] - [tk] -
+[9j] e y [ij] [wk] y [ol] [ak]
+8 l [uo] w [7z] h [ol] [az]
+[qz] t [il] [tj] [ps] [tl] [iz] [tx]
+[0v] [tz] [ux] t [osl] [uh] [ol] [tz]
+[qz] t [il] [tj] [ps] [tz] [il] [tv]
+[6ex] u [ps] u [7ryz] h [ol] [az]
+[qz] t [il] [tj] [ps] [tl] [iz] [tx]
+[0v] [tz] [ux] t [osl] u [ok] t
+[9j] e [yip] e [wk] y [ol] [ak]
+8 l [uo] w [7z] h [ol] [az]
+[qz] t [il] [tj] [ps] [tl] [iz] [tx]
+[0v] [tz] [ux] t [osl] [uh] [ol] [tz]
+[qz] t [il] [tj] [ps] [tz] [il] [tv]
+[6ex] - t u [7rz] h [ol] [az]
+[qz] t [il] [tj] [ps] [tl] [iz] [tx]
+[0v] [tz] [ux] t [osl] u [ok] t
+[9j] e y [ij] [wk] y [ol] [ak]
+8 [wl] t u [7z] [wh] [rl] [yz]
+[qz] t [il] [tj] [ps] [tl] [iz] [tx]
+[0v] [tz] [ux] t [osl] [uh] [ol] [tz]
+[qz] t [il] [tj] [ps] [tz] [il] [tv]
+[6ex] u [ps] u [7rz] [yh] [ol] [az]
+[qz] t [il] [tj] [ps] [tl] [iz] [tx]
+[0v] [tz] [ux] t [osl] u [tk] -
+[9j] e [yi] e [wk] y [ol] [ak]
+[qb] [tv] [im] o [pm] - z -
+z - x - m - v -
+j h l - l - z -
+z - x - l - - -
+j h l - l - z -
+z - x - l - h -
+j h l - l - z -
+l - - -
+j h l - l - z -
+z - x - l - h -
+j h l - l - z -
+z - x - l - - -
+j h l - l - z -
+z - x - l - h -
+j h l - l - z -
+l
