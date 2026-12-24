@@ -13,6 +13,12 @@ See the [README](README.md) for how to use and extend this list.
 
 The help pages of forScore, Newzik, piaScore, Soundslice, MuseScore, Henle, OnSong, SongBook Pro, Ultimate Guitar, PromptSmart, Synthesia, flowkey, Tomplay and Metronaut are linked by topic (page turns, autoscroll, fitting, gestures) in `docs/research/sheet-reader-layout.md`.
 
+How far ahead players read, and how spacing helps, is in `docs/research/sheet-notation.md`:
+
+- [Perra et al., Review on Eye-Hand Span in Sight-Reading of Music](https://bop.unibe.ch/JEMR/article/download/7845/11197/34672) · reference · how far ahead players see. The PDF downloads.
+- [Stenberg and Cross, White spaces, music notation and the facilitation of sight-reading](https://pmc.ncbi.nlm.nih.gov/articles/PMC6439220) · reference · abstract only so far. PMC, Nature and Springer refuse automated access.
+- [LilyPond, horizontal spacing](https://lilypond.org/doc/v2.26/Documentation/notation/horizontal-spacing-overview) · reference · the rule engravers use for the room each note gets.
+
 How Virtual Piano, Perfect Piano, Online Piano, MidiToVirtualPianoMacro, midi-converter, shhh and roblox-piano-player write sharps and handle other keyboards is in `docs/research/keyboard-symbols.md`, with links.
 
 ## Web platform

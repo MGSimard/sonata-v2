@@ -115,12 +115,16 @@ Settled:
 - Transpose shows the Sheet's value, and pressing it sets the piano to it. There is no separate Apply button. A lamp beside it is hollow, then lit once the piano matches. It never hides or changes size, and no box goes around the number, which would look like a field to type in.
 - The notes run right up to the lines above and below them. The room at their start and end scrolls away with them.
 - The size of the notes is set under Display options in the reader.
+- Brackets, braces and pauses are at 38% of the notes' strength, so the keys stand out. High contrast mode shows them in full.
+- A gap comes after every four measures, counted in lines. A blank line in a Sheet starts the count over. A pickup isn't counted, nor is a later line written the same as it.
 - Notes show in the player's own keyboard layout, following Layout in Settings. Sharps on the number keys are `! @ $ % ^ * (` for everyone, because players know them that way: `docs/research/keyboard-symbols.md`.
 - Export saves the Sheet as it was written, in QWERTY. Notes can't be copied.
 
 Tried for sharps and not chosen: an arrow with the key, such as ⇧6, and guessing the symbol each keyboard types.
 
 Tried for the reader's columns and not chosen: a Pages count from 1 to 4 on the reader, shrinking the notes to fit, a dimmed next column always in view, following the notes played, one column that glides as the player plays, rows of columns stacked downward, and balanced columns that scroll down together.
+
+Tried for how the notes are drawn and not chosen: see `docs/research/sheet-notation.md`.
 
 Tried for the panel's layout and not chosen: see `docs/research/sheet-reader-header.md`.
 

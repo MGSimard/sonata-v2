@@ -1,6 +1,6 @@
 import { expect, it } from "vitest"
 import { sheetFromMarkdown } from "./markdown"
-import { creditOf, fileNameFor, readLine, readSheet, searchSheets, sheetFromJson, sheetToJson, songOf } from "./sheet"
+import { creditOf, fileNameFor, groupStarts, readLine, readSheet, searchSheets, sheetFromJson, sheetToJson, songOf } from "./sheet"
 
 const notes = "[TEMP160 | TRAN0]\n{[^g]jl} q  e\n\n\t_s v x_1 --"
 const full = { title: "Song", author: "Someone", year: 2015, transpose: -3, youtube: "https://youtu.be/abc?t=4", notes }
@@ -56,10 +56,24 @@ it("says what is wrong with Markdown details", () => {
 })
 
 it("marks Stray notes and leaves the rest of a line as written", () => {
-  const plain = (text: string) => ({ text, stray: false })
-  const stray = (text: string) => ({ text, stray: true })
-  expect(readLine("  [a_s_1]  S ^ _")).toEqual([plain("  [a"), stray("s"), stray("1"), plain("]  S ^ _")])
+  const keys = (text: string) => ({ text, kind: "keys" })
+  const stray = (text: string) => ({ text, kind: "stray" })
+  const mark = (text: string) => ({ text, kind: "mark" })
+  expect(readLine("  [a_s_1]  S ^ _")).toEqual([
+    keys("  "), mark("["), keys("a"), stray("s"), stray("1"), mark("]"), keys("  S ^ _"),
+  ])
+  expect(readLine("{[ad]g} - - s")).toEqual([mark("{["), keys("ad"), mark("]"), keys("g"), mark("} - -"), keys(" s")])
   expect(readLine("")).toEqual([])
+})
+
+it("groups measures in fours", () => {
+  const starts = (notes: string) => [...groupStarts(notes.split("\n"))]
+  const measure = "a s d f"
+  expect(starts(Array(9).fill(measure).join("\n"))).toEqual([4, 8])
+  expect(starts([measure, measure, "", ...Array(5).fill(measure)].join("\n"))).toEqual([7])
+  expect(starts(["l v", ...Array(5).fill(measure)].join("\n"))).toEqual([5])
+  expect(starts(["l v", measure, "l v", ...Array(4).fill(measure)].join("\n"))).toEqual([6])
+  expect(starts(["[ad] -", ...Array(4).fill(measure)].join("\n"))).toEqual([4])
 })
 
 it("names files after the title", () => {

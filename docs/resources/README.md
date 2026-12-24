@@ -55,6 +55,7 @@ Confirm a licence at its source before anything ships, because listings drift. S
 | Colours, type, sizing, icons, start screen | `DESIGN.md` |
 | How hands-busy readers avoid scrolling | `docs/research/sheet-reader-layout.md` |
 | How Sheets are written | `collection/_template.md`. Reasons and progress: `docs/sheets/README.md` |
+| How Sheets could be drawn instead of printed as written | `docs/research/sheet-notation.md` |
 | Piano scores found for the Presets: metre, measures, links | `docs/sheets/scores.md` |
 | ui-sdk components | `node_modules/@ui-sdk/solid/docs/` |
 | Icon files; logo construction | `docs/icons/`; `docs/logo.md` |

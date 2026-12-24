@@ -1561,6 +1561,12 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     break-inside: avoid;
+
+    &[data-group] { margin-top: 0.7lh; }
+  }
+
+  .mark {
+    color: color-mix(in srgb, currentColor 38%, transparent);
   }
 
   /* Shorter than its letter, so neighbours stay separate, and below every tail. */
