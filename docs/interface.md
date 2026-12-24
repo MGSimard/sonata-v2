@@ -8,7 +8,7 @@ The concept image set the style: thin borders, dark glass, restraint. It does no
 
 ### Glass
 
-The starting values. Some panels have their own, such as the Sheet reader's stronger blur.
+The starting values. Some panels have their own, such as the darker, more blurred glass of the Sheet reader and Settings, which keeps small text readable over a bright Scene.
 
 | Setting | Value |
 | --- | --- |
@@ -47,6 +47,7 @@ A callout at the top of Settings, always open, that says what a Sheet's marks me
 
 - It shows the player's own keyboard layout.
 - Sustain and Stray notes are left out because Control keys, further down, already lists them. Sharps are left out because a Sheet shows the character to type.
+- On phones, View and sound comes before Control keys, because few have a keyboard.
 - Which key to use for Stray notes in a window is under Stray notes in Control keys.
 - One or two words each. "Nearly together, in order" and "Wait a step" were too much.
 - Built and set aside for the columns: a list read downwards, words written the way they play (`s t e a d y`, `[together]`), a small piano roll in place of each word, and one `a s d` with a slider that closes it up from Pause to Together.
@@ -109,9 +110,10 @@ Settled:
 
 - The reader is a glass panel the player can move and resize anywhere on the screen. It first opens in the middle.
 - The reader picks the columns itself. In Auto, the default, it adds a column while the panel is wide enough to keep each one readable, then carries on to the right, turned one column at a time. A thin bar under the notes shows how much is in view, only while some is hidden. One column scrolls down instead. The choice is Columns, under Display options in the reader.
-- The title is a button with a small arrow. Pressing it opens the list of Sheets in place of the notes, and pressing it again goes back to where the player was. Dragging it moves the panel. There is no All Sheets button.
+- The title is a button with a small arrow. Pressing it opens the list of Sheets in place of the notes, and pressing it again goes back to where the player was. The search field takes the focus when the list opens this way, except on touch screens, where the on-screen keyboard would cover the list. Once something is typed, Enter opens the first Sheet found. Dragging it moves the panel. There is no All Sheets button.
 - What a song is from goes in the line under the title, not in it: "Clint Mansell · Mass Effect 3 · 2012".
 - Controls are grouped by when the player needs them. Transpose and Display options are set before playing, so they sit above the notes. Export, Pop out and YouTube are rarely needed, so they sit in the footer. Close is an X in the corner.
+- The piano's keys work in the pop-out too. If the browser blocks it, "Popups are blocked" shows beside the button.
 - Transpose shows the Sheet's value, and pressing it sets the piano to it. There is no separate Apply button. A lamp beside it is hollow, then lit once the piano matches. It never hides or changes size, and no box goes around the number, which would look like a field to type in.
 - The notes run right up to the lines above and below them. The room at their start and end scrolls away with them.
 - The size of the notes is set under Display options in the reader.

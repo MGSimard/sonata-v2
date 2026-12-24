@@ -147,6 +147,7 @@ beforeEach(() => {
     screen: { width: 1200, height: 800 },
   }
   for (const [name, value] of Object.entries(globals)) vi.stubGlobal(name, value)
+  vi.stubGlobal("window", globalThis)
 })
 
 afterEach(() => {

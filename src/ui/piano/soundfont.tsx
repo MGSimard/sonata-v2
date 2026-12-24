@@ -27,7 +27,7 @@ export function EdgeMenu(props: { sonata: Sonata }) {
       <Show when={failed()}>
         {(id) => (
           <p>
-            <span aria-hidden="true">{nameOf(id())} didn't load</span>
+            <span aria-hidden="true">{nameOf(id())} didn’t load</span>
             <Button class="again" onClick={() => choose(id())}>Try again</Button>
           </p>
         )}
@@ -52,7 +52,7 @@ export function EdgeMenu(props: { sonata: Sonata }) {
       </Menu>
       {/* For screen readers. */}
       <p class="unseen" role="status">
-        {failed() ? `${nameOf(failed()!)} didn't load.` : loading() ? `Loading ${nameOf(loading()!)}.` : ""}
+        {failed() ? `${nameOf(failed()!)} didn’t load.` : loading() ? `Loading ${nameOf(loading()!)}.` : ""}
       </p>
     </div>
   )

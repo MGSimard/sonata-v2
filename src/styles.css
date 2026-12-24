@@ -20,7 +20,6 @@
   --ui-ring: oklch(0.79 0.1 280 / 0.6);
   --ui-radius: 0.5rem;
   --ui-font-size: 0.875rem;
-  --glow: oklch(0.8 0.11 275);
 
   --font-serif: "Newsreader", ui-serif, Georgia, serif;
   --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
@@ -28,8 +27,7 @@
   --ui-font-sans: var(--font-sans);
   --ui-font-mono: var(--font-mono);
 
-  --focus-ring: var(--ui-foreground);
-  --focus-outline: 1px solid var(--focus-ring);
+  --focus-outline: 1px solid var(--blush);
   --focus-offset: 2px;
 
   --ease-out-quad: cubic-bezier(0.25, 0.46, 0.45, 0.94);
@@ -148,7 +146,7 @@
   /* ui-sdk's parts, in blush on glass. */
   .glass-ui {
     --ui-foreground: var(--blush);
-    --ui-muted-foreground: color-mix(in srgb, var(--blush) 62%, transparent);
+    --ui-muted-foreground: color-mix(in srgb, var(--blush) 70%, transparent);
     --ui-border: color-mix(in srgb, var(--blush) 20%, transparent);
     --ui-input: color-mix(in srgb, var(--blush) 28%, transparent);
     --ui-muted: color-mix(in srgb, var(--blush) 6%, transparent);
@@ -157,7 +155,6 @@
     --ui-primary-foreground: var(--navy);
     --ui-ring: color-mix(in srgb, var(--blush) 60%, transparent);
     --ui-font-size: 0.875rem;
-    --focus-ring: var(--blush);
 
     kbd {
       min-width: 1.5rem;
@@ -273,7 +270,6 @@
     letter-spacing: inherit;
     transition: background-color 150ms var(--ease-out-quad), scale 150ms var(--ease-out-quad);
 
-    &:focus-visible { outline: 2px solid white; outline-offset: 3px; }
     @media (hover: hover) {
       &:hover { background: rgb(241 213 212 / 0.1); }
     }
@@ -448,7 +444,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 1.5rem;
-    height: 3.5rem;
+    height: calc(3.5rem + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
     padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
     color: #f1d5d4;
     pointer-events: none;
@@ -507,10 +504,10 @@
     background: transparent;
     border: 0;
     box-shadow: none;
+    transition: background-color 150ms var(--ease-out-quad);
 
-    &:hover, &[data-open] {
-      background: rgb(241 213 212 / 0.1);
-    }
+    &[data-open] { background: rgb(241 213 212 / 0.1); }
+    @media (hover: hover) and (pointer: fine) { &:hover { background: rgb(241 213 212 / 0.1); } }
   }
 
   .brand {
@@ -576,6 +573,11 @@
           opacity: 0.1;
         }
       }
+
+      @media (pointer: coarse) {
+        width: 2.75rem;
+        height: 2.75rem;
+      }
     }
   }
 
@@ -591,7 +593,7 @@
       justify-content: flex-end;
       gap: 0.75rem;
       height: auto;
-      padding-block: 0.5rem;
+      padding-block: max(0.5rem, env(safe-area-inset-top)) 0.5rem;
     }
 
     .bar-scene {
@@ -631,7 +633,7 @@
 
   .readout {
     position: absolute;
-    top: 4rem;
+    top: calc(4rem + env(safe-area-inset-top));
     left: max(0.75rem, env(safe-area-inset-left));
     display: grid;
     grid-template-columns: auto auto;
@@ -649,7 +651,7 @@
 
     /* Below the stacked top bar. */
     @media (width < 46rem) {
-      top: 6.5rem;
+      top: calc(7.5rem + env(safe-area-inset-top));
     }
   }
 
@@ -666,6 +668,10 @@
     padding: 1.25rem 0.5rem 0 1.25rem;
     overflow: hidden;
     flex-direction: column;
+    /* The Sheet panel's glass. The clearer one leaves small text hard to read over a bright Scene. */
+    background: color-mix(in srgb, var(--navy) 63%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px) url(#sheet-tonemap);
 
     &[data-open] {
       display: flex;
@@ -684,9 +690,8 @@
     gap: 1rem;
     padding-inline-end: 0.75rem;
 
-    [data-slot="dialog-close"] {
-      margin: -0.25rem -0.25rem 0 0;
-    }
+    /* Only its icon takes up room, so it lines up with the controls below. */
+    [data-slot="dialog-close"] { margin: calc((1.5rem - var(--sheet-target)) / 2); }
   }
 
   .settings-scroll {
@@ -749,7 +754,7 @@
       font: 400 0.75rem/1.5 var(--font-sans);
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      opacity: 0.6;
+      opacity: 0.74;
     }
   }
 
@@ -759,6 +764,8 @@
     [data-slot="accordion-item"] {
       border-bottom: 0;
     }
+
+    [data-slot="accordion-trigger"] { font-weight: 300; }
   }
 
   /* A label on the left, its control on the right. */
@@ -783,7 +790,23 @@
       height: 2rem;
       background: color-mix(in srgb, var(--blush) 6%, transparent);
       font-weight: 300;
+      transition: background-color 150ms var(--ease-out-quad);
+
+      @media (hover: hover) and (pointer: fine) {
+        &:hover { background: color-mix(in srgb, var(--blush) 14%, transparent); }
+      }
     }
+
+    /* These are lower than the area that should take a press. */
+    [data-slot="select-trigger"]::before,
+    [data-slot="segmented-control-item"]::after,
+    &.switch-row::after {
+      content: "";
+      position: absolute;
+      inset: min(0px, calc((100% - var(--sheet-target)) / 2)) 0;
+    }
+
+    &.switch-row, [data-slot="select-trigger"] { position: relative; }
 
     [data-slot="segmented-control"] {
       flex: none;
@@ -860,6 +883,7 @@
   }
 
   .keycap {
+    position: relative;
     min-width: 2.5rem;
     height: 2rem;
     padding-inline: 0.625rem;
@@ -870,12 +894,23 @@
     color: var(--blush);
     font: 400 0.8125rem/1 var(--font-sans);
     cursor: pointer;
-    transition: background-color 150ms var(--ease-out-quad);
+    transition: background-color 150ms var(--ease-out-quad), scale 120ms var(--ease-out-cubic);
+
+    /* The press area meets the next row's halfway. */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.125rem 0;
+    }
 
     @media (hover: hover) and (pointer: fine) {
       &:hover {
         background: color-mix(in srgb, var(--blush) 14%, transparent);
       }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      &:active { scale: 0.96; }
     }
 
     &[data-waiting] {
@@ -889,7 +924,7 @@
   .binding small {
     display: block;
     font-size: 0.8125rem;
-    opacity: 0.74;
+    opacity: 0.8;
   }
 
   .bindings-foot {
@@ -902,6 +937,7 @@
     .setting:not(.switch-row, .binding) {
       flex-direction: column;
       align-items: stretch;
+      gap: 0.25rem;
     }
   }
 
@@ -1013,6 +1049,7 @@
     text-align: start;
     text-shadow: inherit;
     text-wrap: inherit;
+    --focus-offset: -2px;
     cursor: pointer;
     transition: background-color 150ms var(--ease-out-quad);
 
@@ -1025,8 +1062,8 @@
       translate: 0 -50%;
     }
 
-    &:focus-visible { outline: 2px solid white; outline-offset: -2px; }
     @media (hover: hover) and (pointer: fine) { &:hover { background: rgb(241 213 212 / 0.1); } }
+    &:active { background: rgb(241 213 212 / 0.18); }
   }
 
   .sheet-switch-end { white-space: nowrap; }
@@ -1049,7 +1086,9 @@
     margin: 0.25rem 0 0;
     font: 300 0.8125rem/1.4 var(--font-sans);
     letter-spacing: 0.009em;
-    opacity: 0.76;
+    opacity: 0.85;
+    /* The title's press area reaches under it. */
+    pointer-events: none;
   }
 
   .sheet-nav {
@@ -1096,6 +1135,7 @@
     letter-spacing: inherit;
     text-decoration: none;
     white-space: nowrap;
+    --focus-offset: -2px;
     cursor: pointer;
     opacity: 0.8;
     touch-action: manipulation;
@@ -1109,11 +1149,6 @@
     &:is(:disabled, [data-disabled]) {
       opacity: 0.35;
       cursor: default;
-    }
-
-    &:focus-visible {
-      outline: 1px solid var(--blush);
-      outline-offset: -2px;
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -1159,9 +1194,9 @@
     opacity: 0.8;
   }
 
-  :is(.sheet-transpose, .sheet-rows [data-slot="button"]) > .num {
-    font: 400 0.9375rem/1 var(--font-mono);
-    font-variant-numeric: tabular-nums;
+  .sheet-transpose > .num {
+    font-size: 0.9375rem;
+    line-height: 1;
   }
 
   .sheet-toolbar {
@@ -1171,7 +1206,7 @@
     gap: 0.25rem 0.75rem;
   }
 
-  :is(.sheet-panel, .sheet-popout) {
+  :is(.sheet-panel, .sheet-popout, .settings) {
     --sheet-target: 2.5rem;
     --sheet-rule: 1px solid rgb(241 213 212 / 0.15);
     -webkit-font-smoothing: antialiased;
@@ -1183,11 +1218,6 @@
     .sheet-btn {
       min-width: var(--sheet-target);
       height: var(--sheet-target);
-
-      &:focus-visible {
-        outline: 2px solid white;
-        outline-offset: -2px;
-      }
 
       @media (prefers-reduced-motion: no-preference) {
         &:active { scale: 0.96; }
@@ -1278,6 +1308,10 @@
     margin-bottom: -0.5rem;
     justify-content: flex-end;
     gap: 0.25rem;
+
+    /* The last icon lines up with the ones above it. Its button lies over the corner that resizes the panel. */
+    .sheet-reader > & { z-index: 2; }
+    > :nth-last-child(1 of .sheet-icon) { margin-inline-end: -0.5rem; }
   }
 
   .visually-hidden {
@@ -1306,14 +1340,10 @@
     }
   }
 
-@media (pointer: coarse) {
-    .sheet-btn {
-      height: 2.5rem;
-      min-width: 2.5rem;
-    }
-
-    .sheet-icon {
-      width: 2.5rem;
+  @media (pointer: coarse) {
+    .sheet-btn, .keycap {
+      height: 2.75rem;
+      min-width: 2.75rem;
     }
   }
 
@@ -1354,14 +1384,7 @@
   }
 
   .sheet-tools {
-    &:empty {
-      display: none;
-    }
-
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem 0.75rem;
 
     [data-slot="input"] {
       flex: 1;
@@ -1371,14 +1394,21 @@
       font-size: 1rem;
       min-width: 9rem;
       width: auto;
+      /* The ring takes the border's place. */
+      --focus-offset: -1px;
+
+      /* The browser's own is a heavy white X. */
+      &::-webkit-search-cancel-button {
+        -webkit-appearance: none;
+        appearance: none;
+        width: var(--sheet-target);
+        height: calc(var(--sheet-target) - 0.25rem);
+        margin-inline-end: -0.625rem;
+        background: currentColor;
+        mask: var(--ui-icon-x) center / 1.25rem no-repeat;
+        cursor: pointer;
+      }
     }
-
-  }
-
-  .sheet-tool {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
   }
 
   .sheet-list,
@@ -1387,7 +1417,7 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: 0.75rem;
   }
 
   /* The notes run right up to both lines. Their room is inside, so it scrolls away with them. */
@@ -1420,8 +1450,8 @@
   @container (height < 18rem) {
     .sheet-title {
       /* Room for its button, which the cut-off would clip. */
-      margin: -0.25rem -0.5rem;
-      padding: 0.25rem 0.5rem;
+      margin: -0.75rem -0.5rem;
+      padding: 0.75rem 0.5rem;
       font-size: 1.125rem;
       white-space: nowrap;
       overflow: hidden;
@@ -1433,6 +1463,9 @@
     }
 
     .sheet-reader {
+      /* Room for Display options, which reaches past the edge. */
+      margin-inline: -0.5rem;
+      padding-inline: 0.5rem;
       overflow-y: auto;
       scrollbar-width: thin;
 
@@ -1508,6 +1541,7 @@
       text-align: start;
       white-space: normal;
       overflow-wrap: anywhere;
+      --focus-offset: -2px;
       transition: background-color 150ms var(--ease-out-quad);
 
       @media (hover: hover) {
@@ -1515,15 +1549,17 @@
       }
 
       &:active { background: rgb(241 213 212 / 0.12); }
-      &:focus-visible { outline: 2px solid white; outline-offset: -2px; }
 
       small {
         display: block;
         font: 300 0.8125rem/1.5 var(--font-sans);
-        opacity: 0.74;
+        opacity: 0.85;
       }
 
       > small { flex: none; font-variant-numeric: tabular-nums; }
+
+      /* The lighter row would leave them hard to read. */
+      &:is(:hover, :active) small { opacity: 1; }
     }
   }
 
@@ -1571,36 +1607,6 @@
   .stray {
     background: linear-gradient(currentColor, currentColor) center bottom / 76% 1px no-repeat;
     padding-bottom: 2px;
-  }
-
-  .sheet-details {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-
-    & > [data-slot="field"] {
-      flex: 1 1 11rem;
-    }
-
-    & > .sheet-year,
-    & > .sheet-transpose {
-      flex: 0 1 8.5rem;
-    }
-  }
-
-  .sheet-write {
-    flex: 1;
-    min-height: 9rem;
-
-    [data-slot="textarea"] {
-      flex: 1;
-      resize: none;
-      font-family: var(--ui-font-mono);
-      font-variant-ligatures: none;
-      font-variant-numeric: slashed-zero;
-      text-wrap: wrap;
-      line-height: 1.6;
-    }
   }
 
   [data-slot="floating-panel-handle"] {
@@ -1651,18 +1657,26 @@
   button[data-resize-handle="se"]::after {
     content: "";
     position: absolute;
-    right: 0.5rem;
-    bottom: 0.5rem;
+    inset: auto 0.5rem 0.5rem auto;
     width: 0.5rem;
     height: 0.5rem;
+    /* ui-sdk would stretch and centre it on touch screens. */
+    min-width: 0;
+    min-height: 0;
+    translate: none;
     border: solid rgb(241 213 212 / 0.4);
     border-width: 0 1px 1px 0;
   }
 
+  /* Whole inside the panel, which is as wide as a phone's screen. The buttons beside it move over. */
   @media (pointer: coarse) {
-    .sheet-tools [data-slot="input"] {
-      font-size: 1rem;
+    [data-slot="floating-panel-handle"][data-resize-handle="se"] {
+      inset: auto 0 0 auto;
+      width: 2.75rem;
+      height: 2.75rem;
     }
+
+    .sheet-panel .sheet-foot { z-index: 1; padding-inline-end: 2.25rem; }
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -36,7 +36,7 @@ Sonata has one look in every Scene. The only exception is the small object that 
 
 | Typeface | Use |
 | --- | --- |
-| Serif: Newsreader | Sheet titles |
+| Serif: Newsreader | The open Sheet's title |
 | Sans: Figtree | Labels and regular text, dates included |
 | Mono: Fira Code | Sheet notes, and interface numbers such as Transpose and Volume, with tabular numbers and a slashed zero |
 
@@ -46,14 +46,14 @@ Stray notes are underlined.
 
 | Text | Typeface | Size | Weight | Letter spacing | Line height |
 | --- | --- | --- | --- | --- | --- |
-| Open Sheet's title | Newsreader | `1.25rem` | 300 | `0.014em` | 1.2 |
-| Titles in the Sheet list | Newsreader | `1rem` | 300 | `0.014em` | |
+| Open Sheet's title | Newsreader | `1.375rem` | 300 | `0.014em` | 1.2 |
+| Titles in the Sheet list | Figtree | `0.9375rem` | 400 | `0.009em` | 1.4 |
 | Labels | Figtree | `0.875rem` | 300 | `0.009em` | 1.5 |
-| Author and year | Figtree | `0.75rem` | 300 | `0.009em` | 1.5 |
+| Author and year | Figtree | `0.8125rem` | 300 | `0.009em` | 1.5 |
 | Sheet notes | Fira Code | `1rem` | 400 | 0 | 1.5 |
 | Numbers | Fira Code | `0.875rem` | 400 | 0 | |
 
-Author and year are at 55% opacity. Text on glass has a 20% shadow.
+Author and year are at 85% opacity. Text on glass has a 20% shadow.
 
 ## Sizing
 
@@ -154,6 +154,7 @@ Use the files in `docs/icons/` as they are. Before drawing or changing one, load
 
 - Leave out what the player can see or work out. Never explain how to play a piano.
 - An error says what didn't work, in one short sentence, right where the player acted. Never guess at the cause. Give advice only when the fix is outside Sonata, such as allowing popups.
+- Write curly apostrophes and quotes (’ “ ”), not straight ones.
 
 ## Start screen
 

@@ -25,7 +25,7 @@ export function StartScreen(props: { sonata: Sonata; onHowToPlay: () => void }) 
           when={sonata.stage() !== "failed"}
           fallback={
             <div class="start-failed">
-              <p class="start-message" role="alert">The piano didn't load.</p>
+              <p class="start-message" role="alert">The piano didn’t load.</p>
               <Button class="again" onClick={() => void sonata.load()}>Try again</Button>
             </div>
           }

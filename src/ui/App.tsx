@@ -81,7 +81,7 @@ export function App(props: { sonata: Sonata }) {
           <Loading class="notice" label="Loading the scene" value={null} />
         </Show>
         <Show when={props.sonata.sceneFailed()}>
-          <p class="notice">The 3D view isn't available.</p>
+          <p class="notice">The 3D view isn’t available.</p>
         </Show>
         <Show when={sheets.panelOpen()}>
           <SheetPanel sonata={props.sonata} sheets={sheets} />

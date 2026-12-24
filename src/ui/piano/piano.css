@@ -96,7 +96,8 @@ body:not(:has(.piano)) .floor {
   letter-spacing: 0.009em;
   text-shadow: 0 0 0.5rem var(--halo), 0 0 0.25rem var(--halo);
 }
-.num { font: 400 0.875rem/1.5 var(--font-mono); letter-spacing: 0; font-variant-numeric: tabular-nums slashed-zero; }
+/* Not the font shorthand: Chrome would leave it empty in the copy the pop-out gets, as it holds a variable and font-variant-numeric follows. */
+.num { font-family: var(--font-mono); font-size: 0.875rem; font-weight: 400; line-height: 1.5; letter-spacing: 0; font-variant-numeric: tabular-nums slashed-zero; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Keys */

@@ -186,7 +186,7 @@ export function SheetReader(props: Props & { hidden?: boolean }) {
           aria-label={
             matches()
               ? `Transpose ${signed(props.sheet.transpose)}, set on the piano`
-              : `Set the piano's Transpose to ${signed(props.sheet.transpose)}`
+              : `Set the piano’s Transpose to ${signed(props.sheet.transpose)}`
           }
           onClick={() => props.sonata.change({ transpose: props.sheet.transpose })}
         >
@@ -239,6 +239,9 @@ export function SheetReader(props: Props & { hidden?: boolean }) {
           <span class="sheet-where" aria-hidden="true">
             <span style={{ width: `${(columns() / where().total) * 100}%`, left: `${(where().first / where().total) * 100}%` }} />
           </span>
+        </Show>
+        <Show when={props.sheets.blocked()}>
+          <p role="alert">Popups are blocked</p>
         </Show>
         <SheetActions {...props} />
       </div>

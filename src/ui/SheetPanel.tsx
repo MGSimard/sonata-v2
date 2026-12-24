@@ -1,5 +1,5 @@
 import { Button } from "@ui-sdk/solid/button"
-import { For, Show, createSignal, onSettled } from "solid-js"
+import { For, Show, createSignal, flush, onSettled } from "solid-js"
 import close from "../../docs/icons/close.svg?raw"
 import { centredBox, fitBox, type Area } from "../sheets/panel-box"
 import { creditOf, songOf, type StoredSheet } from "../sheets/sheet"
@@ -19,12 +19,38 @@ const DRAG = 4
 /** A glass panel the player can move and resize anywhere on the screen. It first opens in the middle. */
 export function SheetPanel(props: { sonata: Sonata; sheets: Sheets }) {
   let space!: HTMLDivElement
+  let search!: HTMLInputElement
+  let title: HTMLButtonElement | undefined
+  let barHeight = 0
   const [area, setArea] = createSignal<Area | null>(null)
   const current = () => props.sheets.current()
   const listing = () => props.sheets.view() === "list" || !current()
 
+  function openList() {
+    props.sheets.list()
+    // On a touch screen, the on-screen keyboard would cover the list.
+    if (matchMedia("(pointer: coarse)").matches) return
+    flush()
+    search.focus()
+  }
+
+  function choose(id: string) {
+    props.sheets.open(id)
+    flush()
+    title?.focus()
+  }
+
+  function closePanel(event: MouseEvent) {
+    props.sheets.openPanel(false)
+    // The keyboard's clicks have no detail.
+    if (!event.detail) document.querySelector<HTMLElement>('[data-name="sheets"]')?.focus()
+  }
+
   onSettled(() => {
-    const measure = () => setArea({ width: space.clientWidth, height: space.clientHeight })
+    const measure = () => {
+      barHeight = document.querySelector<HTMLElement>(".bar")?.offsetHeight ?? 0
+      setArea({ width: space.clientWidth, height: space.clientHeight })
+    }
     const resized = new ResizeObserver(measure)
     resized.observe(space)
     measure()
@@ -36,9 +62,9 @@ export function SheetPanel(props: { sonata: Sonata; sheets: Sheets }) {
       <Show when={area()}>
         {(area) => (
           <FloatingPanel
-            class="sheet-panel"
+            class="sheet-panel glass-ui"
             aria-label="Sheets"
-            box={fitBox(props.sonata.settings().sheetBox ?? centredBox(area()), area())}
+            box={fitBox(props.sonata.settings().sheetBox ?? centredBox(area(), barHeight), area())}
             area={area()}
             onBoxChange={(next) => props.sonata.change({ sheetBox: next })}
           >
@@ -50,9 +76,10 @@ export function SheetPanel(props: { sonata: Sonata; sheets: Sheets }) {
                     <>
                       <h2 class="sheet-title">
                         <TitleButton
+                          ref={(button) => (title = button)}
                           title={songOf(sheet())}
                           open={listing()}
-                          onPress={() => (listing() ? props.sheets.open(sheet().id) : props.sheets.list())}
+                          onPress={() => (listing() ? props.sheets.open(sheet().id) : openList())}
                         />
                       </h2>
                       <Credit sheet={sheet()} />
@@ -63,7 +90,7 @@ export function SheetPanel(props: { sonata: Sonata; sheets: Sheets }) {
               <div class="sheet-nav">
                 <Tip label="Close Sheets">
                   {(trigger) => (
-                    <Button {...trigger} class="sheet-btn sheet-icon" onClick={() => props.sheets.openPanel(false)}>
+                    <Button {...trigger} class="sheet-btn sheet-icon" onClick={closePanel}>
                       <span class="icon" aria-hidden="true" innerHTML={close} />
                     </Button>
                   )}
@@ -72,7 +99,7 @@ export function SheetPanel(props: { sonata: Sonata; sheets: Sheets }) {
             </FloatingPanelBar>
 
             <Show when={listing()}>
-              <SheetList sheets={props.sheets} />
+              <SheetList sheets={props.sheets} onChoose={choose} searchRef={(input) => (search = input)} />
             </Show>
             {/* Hidden rather than gone while the list is open, so the notes keep their place. */}
             <Show when={!props.sheets.popout() && current()}>
@@ -92,11 +119,12 @@ export function SheetPanel(props: { sonata: Sonata; sheets: Sheets }) {
 }
 
 /** Opens the list of Sheets and closes it again. */
-function TitleButton(props: { title: string; open: boolean; onPress: () => void }) {
+function TitleButton(props: { title: string; open: boolean; onPress: () => void; ref: (button: HTMLButtonElement) => void }) {
   const lastSpace = () => props.title.lastIndexOf(" ") + 1
   let from = { x: 0, y: 0 }
   return (
     <FloatingPanelButton
+      ref={props.ref}
       class="sheet-switch"
       aria-expanded={props.open ? "true" : "false"}
       onPointerDown={(event: PointerEvent) => (from = { x: event.clientX, y: event.clientY })}

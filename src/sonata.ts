@@ -215,6 +215,8 @@ export function createSonata() {
       covered = on
       allowPlaying()
     },
+    /** Plays from another window's keyboard too. */
+    listenTo: (view: Window) => listenToKeyboard(engine, view),
     press: (source: string, note: number, time: number) => engine.pointerDown(source, note, time),
     release: (source: string, time: number) => engine.pointerUp(source, time),
     onPlaying: (listener: (event: PlayingEvent) => void) => engine.on(listener),

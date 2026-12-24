@@ -33,7 +33,7 @@
 [data-slot="select-item-indicator"]::before,
 .sheet-arrow, [data-matches] > .lamp,
 :is([data-slot="number-input-decrement"], [data-slot="number-input-increment"])::before,
-.dot {
+.dot, [data-slot="input"]::-webkit-search-cancel-button {
   background-color: var(--icon, ButtonText);
 }
 

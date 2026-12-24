@@ -16,8 +16,6 @@ if (import.meta.hot) {
   })
 }
 
-const BLOCKED = "Your browser blocked the window. Allow popups for this site, then try again."
-
 function download(sheet: Sheet) {
   const url = URL.createObjectURL(new Blob([sheetToJson(sheet)], { type: "application/json" }))
   const link = document.createElement("a")
@@ -28,8 +26,9 @@ function download(sheet: Sheet) {
 }
 
 /** The Presets and the one being read. */
-export function createSheets(sonata: Pick<Sonata, "settings" | "change">) {
+export function createSheets(sonata: Pick<Sonata, "settings" | "change" | "listenTo">) {
   const [popout, setPopout] = createSignal<Window | null>(null)
+  const [blocked, setBlocked] = createSignal(false)
 
   const find = (id: string | null) => presets().find((sheet) => sheet.id === id) ?? null
 
@@ -43,24 +42,30 @@ export function createSheets(sonata: Pick<Sonata, "settings" | "change">) {
     open(id: string) {
       sonata.change({ sheet: id })
       setView("read")
+      setBlocked(false)
     },
 
     /** The window the Sheet is being read in, if it isn't in the panel. */
     popout,
+    /** The browser refused to open that window. */
+    blocked,
     popOut() {
       const opened = openPopout(() => {
         setPopout(null)
         if (view() === "list" && find(sonata.settings().sheet)) setView("read")
         sonata.change({ sheetsOpen: true })
       })
-      if (opened) setPopout(opened)
-      else alert(BLOCKED)
+      setBlocked(!opened)
+      if (!opened) return
+      sonata.listenTo(opened)
+      setPopout(opened)
     },
 
     /** The panel steps aside while its Sheet is in a window, until another is wanted. */
     panelOpen: () => sonata.settings().sheetsOpen && !(popout() && view() === "read"),
     openPanel(open: boolean) {
       if (open && popout() && view() === "read") setView("list")
+      setBlocked(false)
       sonata.change({ sheetsOpen: open })
     },
 

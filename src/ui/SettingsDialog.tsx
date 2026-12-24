@@ -5,7 +5,7 @@ import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } fro
 import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from "@ui-sdk/solid/select"
 import { Switch, SwitchThumb } from "@ui-sdk/solid/switch"
 import { Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger } from "@ui-sdk/solid/accordion"
-import { For, createEffect, createSignal } from "solid-js"
+import { For, Show, createEffect, createSignal } from "solid-js"
 import { DEFAULT_BINDINGS, canBind, rebind, type Control } from "../engine/engine"
 import type { Quality } from "../graphics/protocol"
 import { LAYOUTS, nameOfKey } from "../input/layouts"
@@ -95,40 +95,15 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
             </Field>
           </section>
 
+          {/* Few phones have a keyboard, so there these come first. */}
+          <Show when={props.sonata.phone}><ViewAndSound sonata={props.sonata} /></Show>
+
           <section class="settings-group" aria-labelledby="settings-keys">
             <h3 id="settings-keys">Control keys</h3>
             <Bindings sonata={props.sonata} open={props.open} />
           </section>
 
-          <section class="settings-group" aria-labelledby="settings-view">
-            <h3 id="settings-view">View and sound</h3>
-            <Field class="setting">
-              <div class="setting-text">
-                <FieldLabel>Graphics</FieldLabel>
-              </div>
-              <SegmentedControl
-                value={settings().quality}
-                onValueChange={(quality) => quality && props.sonata.change({ quality: quality as Quality })}
-              >
-                <SegmentedControlIndicator />
-                <SegmentedControlItem value="low">Low</SegmentedControlItem>
-                <SegmentedControlItem value="medium">Medium</SegmentedControlItem>
-                <SegmentedControlItem value="high">High</SegmentedControlItem>
-              </SegmentedControl>
-            </Field>
-            <label class="setting switch-row">
-              Ambience audio
-              <Switch checked={settings().ambience} onCheckedChange={(ambience) => props.sonata.change({ ambience })}>
-                <SwitchThumb />
-              </Switch>
-            </label>
-            <label class="setting switch-row">
-              Show performance
-              <Switch checked={settings().readout} onCheckedChange={(readout) => props.sonata.change({ readout })}>
-                <SwitchThumb />
-              </Switch>
-            </label>
-          </section>
+          <Show when={!props.sonata.phone}><ViewAndSound sonata={props.sonata} /></Show>
 
           <Accordion class="settings-credits">
             <AccordionItem value="credits">
@@ -142,10 +117,45 @@ export function SettingsDialog(props: { sonata: Sonata; open: boolean; onOpenCha
   )
 }
 
+function ViewAndSound(props: { sonata: Sonata }) {
+  const settings = () => props.sonata.settings()
+  return (
+    <section class="settings-group" aria-labelledby="settings-view">
+      <h3 id="settings-view">View and sound</h3>
+      <Field class="setting">
+        <div class="setting-text">
+          <FieldLabel>Graphics</FieldLabel>
+        </div>
+        <SegmentedControl
+          value={settings().quality}
+          onValueChange={(quality) => quality && props.sonata.change({ quality: quality as Quality })}
+        >
+          <SegmentedControlIndicator />
+          <SegmentedControlItem value="low">Low</SegmentedControlItem>
+          <SegmentedControlItem value="medium">Medium</SegmentedControlItem>
+          <SegmentedControlItem value="high">High</SegmentedControlItem>
+        </SegmentedControl>
+      </Field>
+      <label class="setting switch-row">
+        Ambience audio
+        <Switch checked={settings().ambience} onCheckedChange={(ambience) => props.sonata.change({ ambience })}>
+          <SwitchThumb />
+        </Switch>
+      </label>
+      <label class="setting switch-row">
+        Show performance
+        <Switch checked={settings().readout} onCheckedChange={(readout) => props.sonata.change({ readout })}>
+          <SwitchThumb />
+        </Switch>
+      </label>
+    </section>
+  )
+}
+
 function Bindings(props: { sonata: Sonata; open: boolean }) {
   const [waiting, setWaiting] = createSignal<Control | null>(null)
   const [refused, setRefused] = createSignal(false)
-  const prompt = () => (refused() ? "That key is taken" : "Press a key…")
+  const prompt = () => (refused() ? "Can’t use that" : "Press a key…")
   const bindings = () => props.sonata.settings().bindings
   const nameFor = (control: Control) => nameOfKey(bindings()[control], props.sonata.keyNames())
 

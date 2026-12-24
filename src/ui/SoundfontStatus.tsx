@@ -14,7 +14,7 @@ export function SoundfontStatus(props: { sonata: Sonata }) {
       <Show when={props.sonata.switchFailed()}>
         {(id) => (
           <div class="low-line" role="alert">
-            <p>{SOUNDFONTS[id()].name} didn't load.</p>
+            <p>{SOUNDFONTS[id()].name} didn’t load.</p>
             <div>
               <Button class="again" onClick={() => void props.sonata.chooseSoundfont(id())}>Try again</Button>
               <Button class="again" onClick={() => props.sonata.dismissSwitchFailure()}>Dismiss</Button>

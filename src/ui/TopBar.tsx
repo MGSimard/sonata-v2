@@ -28,6 +28,7 @@ export function TopBar(props: { sonata: Sonata; sheets: Sheets; onSettings: () =
           {(trigger) => (
             <Toggle
               {...trigger}
+              data-name="sheets"
               pressed={props.sheets.panelOpen()}
               onPressedChange={(open) => props.sheets.openPanel(open)}
             >
