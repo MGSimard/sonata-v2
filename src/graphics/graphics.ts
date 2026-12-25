@@ -1,7 +1,7 @@
 import type { PlayingEvent } from "../engine/engine"
 import type { Moment } from "../audio/ambience"
 import type { Ears } from "../audio/hearing"
-import { enterFirstPerson, firstPersonView, followPointers, orbitView, rigFor, startCamera } from "./camera"
+import { cameraFixed, enterFirstPerson, firstPersonView, followPointers, orbitView, rigFor, startCamera } from "./camera"
 import type { CameraPlace, FromWorker, GraphicsReadout, Quality, SceneId, ToWorker } from "./protocol"
 import GraphicsWorker from "../render/worker?worker"
 
@@ -47,7 +47,7 @@ export class Graphics {
     const canvas = this.#canvas ??= this.#open()
     canvas.style.opacity = "0"
     this.#stopFollowing?.()
-    this.#stopFollowing = followPointers(canvas, (update) => this.#moveCamera(update), rigFor(this.#scene))
+    this.#stopFollowing = cameraFixed(this.#scene) ? undefined : followPointers(canvas, (update) => this.#moveCamera(update), rigFor(this.#scene))
     this.#post({ type: "scene", turn: ++this.#turn, scene: this.#scene, quality: this.#quality, size: this.#size(), camera: this.#camera })
   }
 
@@ -119,6 +119,7 @@ export class Graphics {
   }
 
   setFirstPerson(firstPerson: boolean) {
+    if (cameraFixed(this.#scene)) return
     this.#moveCamera((camera) => (firstPerson ? enterFirstPerson(camera) : startCamera(this.#scene)))
   }
 

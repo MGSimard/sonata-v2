@@ -11,6 +11,7 @@ import PRIME from "./shaders/prime.wgsl?raw"
 import RELIT from "./shaders/relit.wgsl?raw"
 import SETTLE from "./shaders/settle.wgsl?raw"
 import SILK from "./shaders/silk.wgsl?raw"
+import POSED from "./shaders/posed.wgsl?raw"
 import SOLID from "./shaders/solid.wgsl?raw"
 import SOLID_HORIZON from "./shaders/solid-horizon.wgsl?raw"
 import SPARKS from "./shaders/sparks.wgsl?raw"
@@ -45,7 +46,7 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout, tree:
   const woodIn = floats({ sizes: [3] }, { sizes: [3] }, { sizes: [3] }, { sizes: [1] })
   const sprayIn: GPUVertexBufferLayout[] = [{ arrayStride: 4, stepMode: "instance", attributes: [{ shaderLocation: 0, offset: 0, format: "uint32" }] }]
 
-  const solid = code(BRONZE, LAMPLIGHT, OUTDOORS, SOLID_HORIZON, SOLID), wood = code(tree.code)
+  const solid = code(BRONZE, LAMPLIGHT, OUTDOORS, SOLID_HORIZON, POSED, SOLID), wood = code(tree.code)
   const piano = { module: solid, group: groups.solid, vertex: "solid", buffers: solidIn, closed: true } satisfies SurfaceLook
   /** Everything that stands in a view. The moving camera also `sways` the tree. The mirrored piano hides too little of itself to draw its depth first. */
   const seen = (look: Look, { sways = false, mirrored = false }) => {

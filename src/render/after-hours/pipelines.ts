@@ -2,6 +2,7 @@ import { glowPipes } from "../glow"
 import { HDR, type Gpu } from "../gpu"
 import { solidIn, solidLayout } from "../instrument"
 import BRONZE from "../shaders/bronze.wgsl?raw"
+import POSED from "../shaders/posed.wgsl?raw"
 import SOLID from "../shaders/solid.wgsl?raw"
 import { photoPipes } from "../photo"
 import { stillPipes } from "../picture"
@@ -44,7 +45,7 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
     gather: device.createBindGroupLayout({ entries: [{ binding: 0, visibility: 4, ...sampled("cube") }, { binding: 1, ...written(HDR) }] }),
     field: device.createBindGroupLayout({ entries: [{ binding: 0, ...written("rgba8unorm") }] }),
   }
-  const surfaces = code(SURFACES, FINISHES), solid = code(BRONZE, SOLID_ROOM, SOLID), bakes = code(BAKES), stems = code(`const SPARKS = ${SPARKS}u;`, STEMS)
+  const surfaces = code(SURFACES, FINISHES), solid = code(BRONZE, SOLID_ROOM, POSED, SOLID), bakes = code(BAKES), stems = code(`const SPARKS = ${SPARKS}u;`, STEMS)
   const buffers: GPUVertexBufferLayout[] = [
     ...floats({ sizes: [3] }), { arrayStride: 8, attributes: [{ shaderLocation: 1, offset: 0, format: "snorm16x4" }] }, { arrayStride: 12, attributes: [{ shaderLocation: 2, offset: 0, format: "float32x2" }, { shaderLocation: 5, offset: 8, format: "unorm16x2" }] },
     { arrayStride: 16, attributes: [{ shaderLocation: 3, offset: 0, format: "float32x4" }] }, { arrayStride: 16, attributes: [{ shaderLocation: 4, offset: 0, format: "float32x4" }] },

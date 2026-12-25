@@ -20,6 +20,12 @@ See the [README](README.md) for how to use and extend this list.
 - [OpenGameArt](https://opengameart.org/) · CC0 or CC BY per item · music, loops and effects.
 - [ChipTone](https://sfbgames.itch.io/chiptone) · free tool, CC0 output · browser effects generator for UI, retro and quick prototypes.
 
+## Sound design references
+
+- [Gris, by its sound designer Rubén Rincón](https://medium.com/@rubenrincon/gris-eng-873e9a3fa374) · reading only · ambience muted when a colour returns, few sounds at once, wide loudness range, the singer's voice in the creatures. Used for Answering Hills' sound.
+- [Gris, Nomada Studio interview](https://specialreservegames.com/blog/nomada-gris-b42a06/) · reading only · the composer linked certain chords to colours. Blocks scripts, but the Wayback Machine has it.
+- [Gris, Berlinist interview](https://gamemusic.net/?p=20097) · reading only · much of the ambient score came from one Yamaha VSS-33 keyboard.
+
 ## Acoustics
 
 Ring times, absorption coefficients and listening-room standards, each with its source, are in `docs/research/after-hours-acoustics.md`. The two tools worth reaching for again:

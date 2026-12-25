@@ -38,6 +38,8 @@ const OPEN: Rig = { centre: [0, 0.7, 0], aim: [0, 0.7, -0.8], nearest: 3, farthe
 /** In the listening room the eye circles the keyboard end, where the keyframe is aimed, and stays inside the room. */
 const LISTENING_ROOM: Rig = { centre: PIVOT, aim: PIVOT, nearest: 1.6, farthest: 6, exit: 2.4, reach, lowest }
 
+/** A picture has nothing to walk around. */
+export const cameraFixed = (scene: SceneId) => scene === "print"
 export const rigFor = (scene: SceneId): Rig => (scene === "after-hours" ? LISTENING_ROOM : OPEN)
 /**
  * How far a seated player can comfortably turn their head: 80° to each side and 60° up.

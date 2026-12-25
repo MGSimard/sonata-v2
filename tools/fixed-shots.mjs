@@ -93,4 +93,4 @@ async function shoot(scene) {
   }
   await page.close()
 }
-try { for (const scene of scenes.length ? scenes : ["horizon", "winter", "after-hours"]) await shoot(scene) } finally { await browser.close() }
+try { for (const scene of scenes.length ? scenes : ["horizon", "winter", "after-hours", "print"]) await shoot(scene) } finally { await browser.close() }

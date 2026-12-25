@@ -29,11 +29,12 @@ export async function collect(root: string) {
   }
   try {
     const { treeShader } = await load("/src/render/tree.ts")
-    const horizon = await load("/src/render/pipelines.ts"), winter = await load("/src/render/winter/pipelines.ts"), room = await load("/src/render/after-hours/pipelines.ts")
+    const horizon = await load("/src/render/pipelines.ts"), winter = await load("/src/render/winter/pipelines.ts"), room = await load("/src/render/after-hours/pipelines.ts"), print = await load("/src/render/print/pipelines.ts")
     const tree = treeShader(gpu, blossom())
     for (const petals of [260, 620, 1100]) await horizon.buildPipelines(gpu, {}, tree, petals)
     await winter.buildPipelines(gpu, {})
     await room.buildPipelines(gpu, {})
+    await print.buildPipelines(gpu, {})
     const text = async (path: string) => (await load(`/src/render/shaders/${path}.wgsl?raw`)).default as string, frame = await text("frame"), common = await text("common")
     const key = await load("/src/render/webgl/key.ts") as typeof Key
     // What to watch for changes.

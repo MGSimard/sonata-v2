@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { chromium } from "playwright-core"
 
 const { URL: url = "http://localhost:5311", PASSES = process.env.AGAINST ? "0" : "1", AGAINST, FOLDER, VIEW, CAPPED, SAVE, ONLY, WITHOUT } = process.env
-const available = ["horizon", "winter", "after-hours"], scenes = process.argv.slice(2)
+const available = ["horizon", "winter", "after-hours", "print"], scenes = process.argv.slice(2)
 if (scenes.some(scene => !available.includes(scene))) throw Error(`Choose from ${available.join(", ")}`)
 
 /** Runs in the drawing worker before anything else. */

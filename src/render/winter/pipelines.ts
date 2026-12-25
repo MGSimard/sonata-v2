@@ -6,6 +6,7 @@ import { solidIn, solidLayout } from "../instrument"
 import BRONZE from "../shaders/bronze.wgsl?raw"
 import LAMPLIGHT from "../shaders/lamplight.wgsl?raw"
 import OUTDOORS from "../shaders/outdoors.wgsl?raw"
+import POSED from "../shaders/posed.wgsl?raw"
 import SOLID from "../shaders/solid.wgsl?raw"
 import { photoPipes } from "../photo"
 import { stillPipes } from "../picture"
@@ -72,7 +73,7 @@ export async function buildPipelines(gpu: Gpu, common: GPUBindGroupLayout) {
     { arrayStride: 32, stepMode: "instance", attributes: [{ shaderLocation: 3, offset: 0, format: "float32x4" }, { shaderLocation: 4, offset: 16, format: "float32x4" }] },
   ]
   const mixed: GPUColorTargetState[] = [{ format: HDR, blend: BLEND.over }], lights: GPUColorTargetState[] = [{ format: HDR, blend: BLEND.add }], aurora = code(AURORA)
-  const solid = code(BRONZE, LAMPLIGHT, OUTDOORS, SOLID_WINTER, SOLID), rock = code(ROCKS), spruce = code(FOREST_LIGHT, SPRUCE), cards = code(FOREST_LIGHT, CARDS), ground = code(GROUND), sky = code(SKY)
+  const solid = code(BRONZE, LAMPLIGHT, OUTDOORS, SOLID_WINTER, POSED, SOLID), rock = code(ROCKS), spruce = code(FOREST_LIGHT, SPRUCE), cards = code(FOREST_LIGHT, CARDS), ground = code(GROUND), sky = code(SKY)
   const lantern = code(LANTERN), flakes = code(FLAKES), shadows = code(SHADOWS)
 
   const clear = { targets: mixed, depthStencil: behind, multisample }, lit = { module: lantern, vertex: "lantern", buffers: placed, closed: true }

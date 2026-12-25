@@ -7,6 +7,7 @@ import { openAfterHours } from "./after-hours/after-hours"
 import { openGpu } from "./gpu"
 import { openHorizon } from "./horizon"
 import { Instrument } from "./instrument"
+import { openPrint } from "./print/print"
 import type { SceneView } from "./view"
 import { openWinter } from "./winter/winter"
 import { loadWorld } from "./world"
@@ -22,7 +23,7 @@ const send = (message: FromWorker) => postMessage(message)
 const fail = (error: unknown) => send({ type: "failed", reason: String(error) })
 const slowest1Percent = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) * 0.99)] ?? 0
 
-const OPEN = { horizon: openHorizon, winter: openWinter, "after-hours": openAfterHours }
+const OPEN = { horizon: openHorizon, winter: openWinter, "after-hours": openAfterHours, print: openPrint }
 
 type Start = Extract<ToWorker, { type: "start" }>
 type Stop = Extract<ToWorker, { type: "stop" }>

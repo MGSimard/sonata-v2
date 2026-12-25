@@ -90,7 +90,7 @@ export class Audio {
 
   /** The sounds of the Scene itself. They share the piano's volume. */
   ambience() {
-    return new Ambience(this.#context, this.#master)
+    return new Ambience(this.#context, this.#master, { string: (note) => this.#string(note) })
   }
 
   cancelLoad() {
@@ -200,6 +200,13 @@ export class Audio {
     }
     this.#limiter = limiter
     this.#master.connect(limiter).connect(this.#context.destination)
+  }
+
+  /** The recording a note is played from, and the note it sounds at its own speed. */
+  #string(note: number) {
+    const [from, cents] = SOUNDFONTS[this.#soundfont].manifest.keys[Math.round(note)] as [number, number, number]
+    const recording = this.#recordings.get(from)
+    return recording && { buffer: recording.buffer, note: from - cents / 100 }
   }
 
   #strike(note: number) {

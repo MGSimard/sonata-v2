@@ -1,6 +1,7 @@
 import type { Tint } from "../graphics/palette"
 import { hear, type Ears } from "./hearing"
 import { NightRain } from "./night-rain"
+import { PrintAir, type Piano, type PrintMoment } from "./print-air"
 import { bubble, openSpace, pink, rustle } from "./textures"
 import { WinterAir } from "./winter-air"
 
@@ -12,6 +13,7 @@ import { WinterAir } from "./winter-air"
 export type Moment =
   | { kind: "after-hours"; rain: number; stems: Tint }
   | { kind: "winter"; calm: boolean }
+  | { kind: "print"; moment: PrintMoment }
   | { kind: "fuse" } | { kind: "wake" } | { kind: "dawn" }
   | (Place & { kind: "surface" })
   | (Place & { kind: "leave" })
@@ -52,6 +54,7 @@ interface Sound { at: number; rate: number; gain: number; pan?: number; dark?: n
 export class Ambience {
   readonly winter: WinterAir
   readonly rain: NightRain
+  readonly print: PrintAir
   #context: BaseAudioContext
   #out: GainNode
   /** The player's own switch. */
@@ -81,7 +84,7 @@ export class Ambience {
   #played: number[] = []
   #night = false
 
-  constructor(context: BaseAudioContext, output: AudioNode) {
+  constructor(context: BaseAudioContext, output: AudioNode, piano: Piano) {
     this.#context = context
     this.#out = new GainNode(context, { gain: 0 })
     this.#switch = { gain: new GainNode(context, { gain: 0 }), to: output, on: false }
@@ -103,6 +106,7 @@ export class Ambience {
     this.#pink = pink(context, 13)
     this.winter = new WinterAir(context, output, this.#pink)
     this.rain = new NightRain(context, output)
+    this.print = new PrintAir(context, output, this.#pink, piano)
     // Low bubbles swell into being; a drop's bubble rings at once, higher, and closes faster.
     this.#glug = bubble(context, { pitch: 340, decay: 0.055, rise: 0.16, attack: 0.016 })
     this.#drop = bubble(context, { pitch: 1000, decay: 0.03, rise: 0.12, attack: 0.0015 })
@@ -162,6 +166,7 @@ export class Ambience {
   resetScene() {
     this.#night = false
     this.winter.calm = true
+    this.print.reset()
     this.#hush(1, this.#context.currentTime, 0.1)
   }
 
@@ -183,6 +188,7 @@ export class Ambience {
   play(frequency: number) {
     const now = this.#context.currentTime
     this.#lastNote = now
+    this.print.play(frequency)
     this.#played = [...this.#played.slice(-11), frequency]
     for (const tone of this.#tones) tone.gain.cancelScheduledValues(now).setTargetAtTime(0, now, 0.25)
     this.#tones.clear()
@@ -195,6 +201,7 @@ export class Ambience {
     const playing = this.#context.currentTime - this.#lastNote < 2.5
     this.winter.update(playing)
     this.rain.update(playing)
+    this.print.update()
     if (!this.#switch.on) return
     const now = this.#context.currentTime, until = now + AHEAD
     const { y } = this.#ears
@@ -308,6 +315,7 @@ export class Ambience {
       this.rain.intensity = moment.rain
       return
     }
+    if (moment.kind === "print") return this.print.handle(moment.moment)
     if (moment.kind === "winter") {
       this.winter.calm = moment.calm
       return

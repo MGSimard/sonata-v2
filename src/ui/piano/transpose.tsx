@@ -2,6 +2,7 @@ import { Slider, SliderControl, SliderThumb, SliderTrack } from "@ui-sdk/solid/s
 import { createEffect, onSettled, untrack } from "solid-js"
 import { LOWEST_NOTE, MAX_TRANSPOSE, MIN_TRANSPOSE, isSharp } from "../../engine/keymap"
 import type { Sonata } from "../../sonata"
+import { cloud } from "./cloud"
 import { createGrab, scroll, type Amount } from "./dial"
 import { createLoop, fit, move, rem, spring, still, tuned } from "./motion"
 import { musicNote } from "./music-note"
@@ -99,7 +100,7 @@ export function Transpose(props: { sonata: Sonata }) {
     }
   })
   createEffect(() => props.sonata.settings().scene, (scene) => {
-    object = scene === "winter" ? snowflake() : scene === "after-hours" ? musicNote(props.sonata.stemColour) : petal()
+    object = scene === "winter" ? snowflake() : scene === "after-hours" ? musicNote(props.sonata.stemColour) : scene === "print" ? cloud() : petal()
     wake()
   })
   createEffect(() => props.sonata.stemColour(), () => wake())

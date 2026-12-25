@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { chromium } from "playwright-core"
 const [port = 5312] = process.argv.slice(2)
-const names = { horizon: "Infinite Horizon", winter: "Winter Clearing", "after-hours": "After Hours" }
+const names = { horizon: "Infinite Horizon", winter: "Winter Clearing", "after-hours": "After Hours", print: "Answering Hills" }
 async function visit(scene, profile, change) {
   const context = await chromium.launchPersistentContext(profile, { channel: "chrome", viewport: { width: 2560, height: 1440 }, args: ["--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] }), page = await context.newPage()
   page.on("console", message => { if (message.type() === "error" || message.text().includes("stopped")) console.log("  !", message.text().slice(0, 300)) })
@@ -48,7 +48,7 @@ async function visit(scene, profile, change) {
   if (change) await page.waitForTimeout(5000)
   await context.close()
 }
-for (const [scene, ...change] of [["horizon", "winter", "after-hours", "horizon", "winter"], ["winter"], ["after-hours"]]) {
+for (const [scene, ...change] of [["horizon", "winter", "after-hours", "horizon", "winter"], ["winter"], ["after-hours"], ["print", "horizon", "print"]]) {
   const profile = mkdtempSync(join(tmpdir(), "sonata-"))
   await visit(scene, profile, change)
   await visit(scene, profile)

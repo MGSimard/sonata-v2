@@ -35,6 +35,7 @@ export function createSonata() {
     ambience.setOn(current.ambience && current.scene === "horizon")
     ambience.winter.setOn(current.ambience && current.scene === "winter")
     ambience.rain.setOn(current.ambience && current.scene === "after-hours")
+    ambience.print.setOn(current.ambience && current.scene === "print")
     // The room shapes the piano itself, so it stays when the ambience is off.
     audio.room.setOn(current.scene === "after-hours")
   }

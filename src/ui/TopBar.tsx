@@ -8,6 +8,7 @@ import overlayPiano from "../../docs/icons/overlay-piano.svg?raw"
 import settings from "../../docs/icons/settings.svg?raw"
 import sheets from "../../docs/icons/sheets.svg?raw"
 import lockup from "../../docs/logo-lockup.svg?raw"
+import { cameraFixed } from "../graphics/camera"
 import type { Sheets } from "../sheets/sheets"
 import type { Sonata } from "../sonata"
 import { ScenePicker } from "./ScenePicker"
@@ -48,17 +49,19 @@ export function TopBar(props: { sonata: Sonata; sheets: Sheets; onSettings: () =
               </Toggle>
             )}
           </Tip>
-          <Tip label="First person" side="bottom">
-            {(trigger) => (
-              <Toggle
-                {...trigger}
-                pressed={props.sonata.firstPerson()}
-                onPressedChange={(on) => props.sonata.setFirstPerson(on)}
-              >
-                <Icon svg={camera} />
-              </Toggle>
-            )}
-          </Tip>
+          <Show when={!cameraFixed(props.sonata.settings().scene)}>
+            <Tip label="First person" side="bottom">
+              {(trigger) => (
+                <Toggle
+                  {...trigger}
+                  pressed={props.sonata.firstPerson()}
+                  onPressedChange={(on) => props.sonata.setFirstPerson(on)}
+                >
+                  <Icon svg={camera} />
+                </Toggle>
+              )}
+            </Tip>
+          </Show>
         </Show>
         <Show when={props.sonata.canFullscreen}>
           <Tip label="Fullscreen" side="bottom">

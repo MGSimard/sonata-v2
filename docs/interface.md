@@ -81,7 +81,7 @@ Settled:
 - There is no row of controls above the keys.
 - Transpose is one small object resting on the top edge of the glass, over the middle of the keys in reach. Sliding it along the piano lifts it, and it settles on another key. Notes played close by stir it. It takes no height of its own.
 - The number shows above the object while Transpose isn't 0. The word "Transpose" shows only while the object is pointed at, held or focused.
-- The object depends on the Scene, and is always something that would float if dropped. In Infinite Horizon it is a petal, in Winter Clearing a snowflake, and in After Hours a music note. Its place, size, motion and number stay the same in every Scene, and its colours come from the palette. The music note is the exception: it takes the colour of After Hours' Stems, silver blue at night and gold at sunrise.
+- The object depends on the Scene, and is always something that would float if dropped. In Infinite Horizon it is a petal, in Winter Clearing a snowflake, in After Hours a music note, and in Answering Hills a scrap of cloud. Its place, size, motion and number stay the same in every Scene, and its colours come from the palette. The music note is the exception: it takes the colour of After Hours' Stems, silver blue at night and gold at sunrise.
 - Soundfont is its name alone, always showing at the right end of the glass's top edge. Pressing it opens a menu upwards with the four names and a line describing each.
 - While a Soundfont loads, the background behind its name fills from left to right, then fades away. There is no percentage. If it fails, a message and "Try again" show beside the name of the one still in use. While the piano is hidden, both show on a line near the bottom of the screen instead, where the failure can also be dismissed.
 - A navy shade rises from the glass's top edge, so the object shows on a bright Scene.
@@ -137,6 +137,6 @@ Some players replace every site's colours with their own, through what Windows 1
 - Naturals take the background colour and sharps the text colour, so in dark themes the sharps are white. Pressed keys then stand out most: 14.4:1 in Windows 10's Black theme, against 1.5:1 with white naturals.
 - The highlight colour never marks anything alone, because in some themes it is close to the background and in others to the text. A ring goes with it.
 - The start screen is a solid column with the Scene on both sides. Straight on the Scene, the logo is too faint in light themes.
-- The petal, the snowflake and the music note are plain shapes with an edge.
+- The petal, the snowflake, the music note and the cloud are plain shapes with an edge.
 
 To see it, open Chrome's DevTools, go to Rendering and set "Emulate CSS media feature forced-colors" to active.
