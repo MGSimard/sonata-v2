@@ -1,6 +1,6 @@
 # Sonata pianist
 
-An original male mannequin with no hair or clothing, built from scratch for Sonata with no third-party assets. The [Pianist](../../GLOSSARY.md) is the player's own body and plays in all three Scenes. The owner approved the whole design on 22 December 2026.
+An original male mannequin with no hair or clothing, built from scratch for Sonata with no third-party assets. The [Pianist](../../GLOSSARY.md) is the player's own body and plays in every Scene. The owner approved the whole design on 22 December 2026.
 
 | What | Where |
 | --- | --- |

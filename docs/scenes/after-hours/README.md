@@ -2,7 +2,7 @@
 
 **What draws someone here?** The pleasure of playing alone late at night in a room full of music. The records are within reach, the headphones are down, and the only person here is at the piano. The small strip of blue beyond the curtains makes the hour legible. Deep shadows separate the pools of light.
 
-The owner approved the design in December 2026. The [performance pass](https://github.com/MGSimard/sonata-v2/issues/13) is underway. The lighting and model compression changes are in place. Shader compilation and the whole-game review remain open.
+The owner approved the design in December 2026. Its own [performance pass](https://github.com/MGSimard/sonata-v2/issues/13) was dropped, because [the engine](../../engine/README.md) took over the speed work for every Scene.
 
 The starting reference is [Variant C · The Listening Room](baseline/Variant%20C%20-%20The%20Listening%20Room.png). In its upper-left frame the player sits left of centre. A low ceiling curves over the raised lid. The shaded lamp and leather seat gather around the player on the left. The cove leads the eye along the lacquer to the records on the right. The sheet's plan suggested a footprint and its grey study the massing. Dimensions, the piano's angle, clearances, the player's view, sound and key reactions were all resolved in 3D. The `baseline/` folder holds the reference, the [original phase list](baseline/Workflow.md) and every comparison. Git ignores it, so it exists only on the owner's machine.
 

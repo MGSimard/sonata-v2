@@ -13,7 +13,7 @@ It began as [issue #20](https://github.com/MGSimard/sonata-v2/issues/20), closed
 
 ## Where it stands
 
-**The engine is whole and its push is closed.** The owner approved the result on 23 December 2026. It draws all three Scenes, and Three.js and the old renderer are gone from the project. It went live on 23 December 2026 as `5f9096a` on `master`, with the WebGL2 fallback. The code is `src/render/`. The last version of the old app is `bae9e80`.
+**The engine is whole and its push is closed.** The owner approved the result on 23 December 2026. It draws every Scene, and Three.js and the old renderer are gone from the project. It went live on 23 December 2026 as `5f9096a` on `master`, with the WebGL2 fallback. The code is `src/render/`. The last version of the old app is `bae9e80`.
 
 **Next action:** clean up the other work that is still open, and get the engine stable. The WebGL2 fallback is done: the owner tried it on 23 December 2026, and it works, looks good and is faster than the old app. See [Browsers without WebGPU](#browsers-without-webgpu).
 
@@ -78,9 +78,9 @@ If Horizon's tree changes, the engine needs its own way to retake the six pictur
 
 ## Browsers without WebGPU
 
-All three Scenes draw in WebGL2 since 23 December 2026. The owner tried it that day and it works for them.
+Every Scene has a WebGL2 version. The owner tried the first three on 23 December 2026 and they work for them.
 
-**How it works.** `src/render/webgl/` stands in for the part of WebGPU that the engine uses, under 40 calls, so the engine and its Scenes run on it unchanged. `openGpu` loads it only in Firefox and when the browser offers no WebGPU card. A new Scene needs nothing of its own.
+**How it works.** `src/render/webgl/` stands in for the part of WebGPU that the engine uses, under 40 calls, so the engine and its Scenes run on it unchanged. `openGpu` loads it only in Firefox and when the browser offers no WebGPU card. A new Scene only has to be listed in `tools/webgl/collect.ts`.
 
 - **Shaders** are translated by every build and by the dev server, through a Vite plugin (`tools/webgl/shaders.ts`), so they can't go out of date. It collects every shader the Scenes ask for, rewrites what WebGL2 lacks (`tools/webgl/adapt.ts`) and has naga translate the rest. naga is a 1.3 MB WebAssembly file that never reaches visitors, and Rust is only needed to change it. A shader without a WebGL2 version stops the build and fails a test, and so do two shaders that differ only in a number. It adds about 3 s to a build.
 - **Storage buffers** become pictures of whole numbers. **Multisampled pictures** arrive already averaged. **Sample masks** become an alpha that the card turns into samples. **Compute** draws into slices, except the blossom's sort, which runs on the CPU.

@@ -6,7 +6,7 @@ Read on 23 December 2026. Where the measures in each Preset come from.
 - **Counted**: no score reached that part. The lines add up to whole measures in our own notes, and nothing more backs them.
 - **Open**: not proven. The lines were left as they were.
 
-L is a line of notes in the file as it was on 23 December 2026, and blank lines count. Every Sheet had one measure per line then, unless it says otherwise. The owner is [making the lines longer](README.md#how-many-measures-to-a-line), and the numbers stay findable in Git, in `a74a586`.
+L is a line of notes in the file as it was on 23 December 2026, and blank lines count. Every Sheet had one measure per line then, unless it says otherwise. The owner is [making the lines longer](README.md#how-many-measures-to-a-line), and the numbers stay findable in Git, in `476daf4`.
 
 ## Classical and modern piano
 
@@ -28,7 +28,7 @@ L is a line of notes in the file as it was on 23 December 2026, and blank lines 
 
 ## Film and games
 
-**Mice on Venus.** 4/4, C major. [Sheet Music Direct](https://www.sheetmusicdirect.com/se/ID_No/539099/Product.aspx), all seen. Ours starts at the score's measure 7 and has no measures 9–10. No rhythm written.
+**Mice on Venus.** 4/4, C major. Rewritten from the recording on 25 December 2026, so this is about the Sheet before that. [Sheet Music Direct](https://www.sheetmusicdirect.com/se/ID_No/539099/Product.aspx), all seen. It started at the score's measure 7 and had no measures 9–10. No rhythm written.
 
 **Wet Hands.** 4/4, A major. [flat.io](https://flat.io/score/60612c2d0d4e115a29925b08), all seen. It has an extra measure of one beat after L14.
 
@@ -72,7 +72,7 @@ L is a line of notes in the file as it was on 23 December 2026, and blank lines 
 
 **Lit.** 3/4, E major. [Everyone Piano](https://www.everyonepiano.com/Music-7951-Lit-A-Silent-Voice-OST.html), all seen. L17 is one free measure.
 
-**Again.** 4/4, G♭ major. [Everyone Piano](https://www.everyonepiano.com/Music-5945-Again-Agein-Your-Lie-in-April-OST.html). L1–54 seen, L55–58 counted.
+**Again.** 4/4, G♭ major. Rewritten from the recording on 24 December 2026, so this is about the Sheet before that. [Everyone Piano](https://www.everyonepiano.com/Music-5945-Again-Agein-Your-Lie-in-April-OST.html). L1–54 seen, L55–58 counted.
 
 **Watashi no Uso.** 3/4. [AniMuffin](https://ichigos.com/sheets/870#s4398), all 80 measures seen. No rhythm written.
 

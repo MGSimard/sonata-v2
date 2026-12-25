@@ -2,7 +2,7 @@
 
 The brief for [issue #28](https://github.com/MGSimard/sonata-v2/issues/28). The rules are in [`collection/_template.md`](../../collection/_template.md), agreed with the owner on 23 December 2026. This page keeps the reasons and the findings.
 
-**Now:** the Presets were cut to one measure per line on 23 December 2026, except the lines [scores.md](scores.md) calls open. The owner is [making the lines longer](#how-many-measures-to-a-line), Sheet by Sheet. Every key and tied group is the owner's own. Changed: the line breaks, the order inside chords, four brackets, and the pauses a score proves wrong (see [Pauses](#pauses)).
+**Now:** the Presets were cut to one measure per line on 23 December 2026, except the lines [scores.md](scores.md) calls open. The owner is [making the lines longer](#how-many-measures-to-a-line), Sheet by Sheet. Every key and tied group is the owner's own, except in *Again* and *Mice on Venus*, which were rewritten from their recordings on 24 and 25 December. Changed: the line breaks, the order inside chords, four brackets, and the pauses a score proves wrong (see [Pauses](#pauses)).
 
 The owner had the lines, the pauses and the `-` pushed to `master` on 23 December 2026. Every push to `master` goes live.
 
@@ -48,7 +48,7 @@ The owner asked for the pauses to be checked against the scores and adjusted whe
 
 **The owner sets this in the files, by feel.** Leave the lines alone. A Sheet the owner hasn't reached yet still has one measure per line.
 
-*Alicia* and *If I Am With You* are the owner's own transcriptions. On 24 December 2026 they asked for both back as they were before the cut into measures (`ccef671`), so their lines, chord order and `--` stay as the owner wrote them.
+*Alicia* and *If I Am With You* are the owner's own transcriptions. On 24 December 2026 they asked for both back as they were before the cut into measures (`ccef671`), so their lines and chord order stay as the owner wrote them.
 
 They asked on 24 December 2026, because a new line every measure made the eyes dart. What was measured for it:
 
