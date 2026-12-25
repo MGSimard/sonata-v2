@@ -56,7 +56,8 @@ class AfterHours implements Scene {
   #flying = 0
   #dawn = -1
   #cast = false
-  #rain = -1
+  /** How far the sun had risen when the page last heard of it. */
+  #told = -1
   #last = 0
 
   constructor(gpu: Gpu, layout: GPUBindGroupLayout, built: Built, room: Room, piano: Instrument) {
@@ -131,10 +132,10 @@ class AfterHours implements Scene {
   update(time: number, { firstPerson }: Sight) {
     const song = this.#song
     song.update(time)
-    const dawn = song.light, rain = Math.round(100 * (1 - smooth(0, .85, dawn))) / 100
-    if (rain !== this.#rain) {
-      this.#rain = rain
-      this.onMoment({ kind: "after-hours", rain })
+    const dawn = song.light, told = Math.round(200 * dawn) / 200
+    if (told !== this.#told) {
+      this.#told = told
+      this.onMoment({ kind: "after-hours", rain: 1 - smooth(0, .85, told), stems: song.colour })
     }
     this.#squint(dawn, Math.max(0, time - this.#last))
     this.#last = time

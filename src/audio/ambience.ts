@@ -1,3 +1,4 @@
+import type { Tint } from "../graphics/palette"
 import { hear, type Ears } from "./hearing"
 import { NightRain } from "./night-rain"
 import { bubble, openSpace, pink, rustle } from "./textures"
@@ -9,7 +10,7 @@ import { WinterAir } from "./winter-air"
 
 /** Something that happened in the Scene. Places are in metres, on the water. */
 export type Moment =
-  | { kind: "after-hours"; rain: number }
+  | { kind: "after-hours"; rain: number; stems: Tint }
   | { kind: "winter"; calm: boolean }
   | { kind: "fuse" } | { kind: "wake" } | { kind: "dawn" }
   | (Place & { kind: "surface" })

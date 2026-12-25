@@ -62,7 +62,7 @@ The owner asked for notes closer to Rousseau's piano videos. Compare the frames 
 - **Timing.** It rises at 22 cm a second. While the key is down the foot stays on it, so the length shows how long the key was held. A tap still leaves a short block. Lifting the finger frees the whole bar, even with the pedal down. It climbs unchanged and breaks up from the top between 0.95 m and 1.45 m above the keys.
 - **Strike.** A white-hot flare with a short glint along the keys marks where the note leaves the key, strongest at the strike. Sparks fly off as the key lands, then rise from the held key in a curling wisp.
 - **The key.** The pressed key lights up from its far end and keeps the glow to itself, with little spread to its neighbours, because a pressed key sits lower than them. Compare [at night](baseline/comparisons/27-keys-night.png) and [at sunrise](baseline/comparisons/27-keys-dawn.png).
-- **Colour.** Silver blue at night, gold during awakening. Both are solid.
+- **Colour.** Silver blue at night, gold during awakening. Both are solid. Transpose's music note on the Overlay piano changes with them.
 
 ## Awakening
 

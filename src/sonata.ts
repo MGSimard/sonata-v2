@@ -3,6 +3,7 @@ import { Audio, type AudioReadout } from "./audio/audio"
 import type { SoundfontId } from "./audio/soundfonts"
 import { PlayingEngine, type PlayingEvent, type PlayingSettings } from "./engine/engine"
 import { Graphics } from "./graphics/graphics"
+import type { Tint } from "./graphics/palette"
 import type { GraphicsReadout } from "./graphics/protocol"
 import { canFullscreen, enterFullscreen, isFullscreen, leaveFullscreen } from "./input/fullscreen"
 import { listenToKeyboard } from "./input/keyboard"
@@ -40,7 +41,10 @@ export function createSonata() {
   setAmbience()
   ambience.move(graphics.ears())
   graphics.onMove = (ears) => ambience.move(ears)
-  graphics.onMoment = (moment) => ambience.handle(moment)
+  graphics.onMoment = (moment) => {
+    ambience.handle(moment)
+    if (moment.kind === "after-hours") setStemColour(moment.stems)
+  }
 
   const [settings, setSettings] = createSignal(current)
   const [stage, setStage] = createSignal<Stage>("loading")
@@ -51,6 +55,8 @@ export function createSonata() {
   const [sustain, setSustain] = createSignal(false)
   const [fullscreen, setFullscreen] = createSignal(false)
   const [firstPerson, setFirstPerson] = createSignal(false)
+  /** After Hours' Stems turn from silver blue to gold as the sun rises. Null until that Scene has been shown. */
+  const [stemColour, setStemColour] = createSignal<Tint | null>(null)
   const [sceneFailed, setSceneFailed] = createSignal(false)
   const [sceneLoading, setSceneLoading] = createSignal(true)
   const [sceneBuilding, setSceneBuilding] = createSignal(false)
@@ -200,7 +206,7 @@ export function createSonata() {
   }
 
   return {
-    container, phone, settings, stage, progress, sustain, fullscreen, firstPerson, sceneFailed, sceneLoading, sceneBuilding, keyNames, readout,
+    container, phone, settings, stage, progress, sustain, fullscreen, firstPerson, stemColour, sceneFailed, sceneLoading, sceneBuilding, keyNames, readout,
     detectsLayout: () => detected() !== null,
     canFullscreen: canFullscreen(),
     begin, load, play, change, chooseSoundfont, switchingTo, switchFailed,

@@ -4,6 +4,7 @@ import { LOWEST_NOTE, MAX_TRANSPOSE, MIN_TRANSPOSE, isSharp } from "../../engine
 import type { Sonata } from "../../sonata"
 import { createGrab, scroll, type Amount } from "./dial"
 import { createLoop, fit, move, rem, spring, still, tuned } from "./motion"
+import { musicNote } from "./music-note"
 import { petal } from "./petal"
 import { snowflake } from "./snowflake"
 import { signed } from "./text"
@@ -98,9 +99,10 @@ export function Transpose(props: { sonata: Sonata }) {
     }
   })
   createEffect(() => props.sonata.settings().scene, (scene) => {
-    object = scene === "winter" ? snowflake() : petal()
+    object = scene === "winter" ? snowflake() : scene === "after-hours" ? musicNote(props.sonata.stemColour) : petal()
     wake()
   })
+  createEffect(() => props.sonata.stemColour(), () => wake())
   createEffect(() => !!grab.held(), () => wake())
   const pointed = (event: PointerEvent) => {
     if (still.matches || event.pointerType !== "mouse" || grab.held()) return
