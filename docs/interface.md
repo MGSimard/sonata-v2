@@ -116,6 +116,7 @@ Settled:
 - The piano's keys work in the pop-out too. If the browser blocks it, "Popups are blocked" shows beside the button.
 - Transpose shows the Sheet's value, and pressing it sets the piano to it. There is no separate Apply button. A lamp beside it is hollow, then lit once the piano matches. It never hides or changes size, and no box goes around the number, which would look like a field to type in.
 - The notes run right up to the lines above and below them. The room at their start and end scrolls away with them.
+- Lines break exactly where the Sheet's file breaks them, and only wrap when the panel is too narrow. The panel and the pop-out open wide enough for 86 characters, about two long measures, because a new line every measure made the eyes dart.
 - The size of the notes is set under Display options in the reader.
 - Brackets, braces and pauses are at 38% of the notes' strength, so the keys stand out. High contrast mode shows them in full.
 - Notes show in the player's own keyboard layout, following Layout in Settings. Sharps on the number keys are `! @ $ % ^ * (` for everyone, because players know them that way: `docs/research/keyboard-symbols.md`.

@@ -1,4 +1,4 @@
-const WIDTH = 760
+const WIDTH = 880
 const HEIGHT = 900
 
 /** Opens an empty window that looks like Sonata, or returns null if the browser blocks it. */

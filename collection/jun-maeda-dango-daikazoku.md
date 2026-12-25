@@ -5,39 +5,25 @@ year: 2007
 transpose: -4
 youtube: https://www.youtube.com/watch?v=NweUS90PRLQ
 ---
-j h l - l - z -
-z - x - l - h -
-j h l - l - z -
-z - x - l - - -
-j h l - l - z -
-z - x - l - h -
-j h l - l - z -
-l - - -
+j h l - l - z - z - x - l - h -
+j h l - l - z - z - x - l - - -
+j h l - l - z - z - x - l - h -
+j h l - l - z - l - - -
 
-[ij] h l - [pl] - z -
-[uz] - x - [pl] - h -
-[ij] h l - [pl] - z -
-[uz] - x - [az] - - -
-[ij] h l - [pl] - z -
-[uz] - x - [pl] - h -
-[ij] h l - [pl] - z -
-[sl] - - - [ah] - - -
-[ij] h l - [pl] - z -
-[uz] - x - [pl] - h -
-[ij] h l - [pl] - z -
-[uz] - x - [az] - - -
-[ij] h l - [pl] - z -
-[uz] - x - [pl] - h -
-[ij] h l - [pl] - z -
-[sl] - - - [ah] - - -
-[Pc] x l j d l z j
-[sl] - h - [oj] - l -
-[pc] x l j s l z j
-[sl] - o - p - s -
-[Pc] x l j d l z j
-[sl] - h - [oj] - l -
-[ph] - - l g - - g
-h g h g [7dz] h [ol] z
+[ij] h l - [pl] - z - [uz] - x - [pl] - h -
+[ij] h l - [pl] - z - [uz] - x - [az] - - -
+[ij] h l - [pl] - z - [uz] - x - [pl] - h -
+[ij] h l - [pl] - z - [sl] - - - [ah] - - -
+[ij] h l - [pl] - z - [uz] - x - [pl] - h -
+[ij] h l - [pl] - z - [uz] - x - [az] - - -
+[ij] h l - [pl] - z - [uz] - x - [pl] - h -
+[ij] h l - [pl] - z - [sl] - - - [ah] - - -
+[Pc] x l j d l z j [sl] - h - [oj] - l -
+[pc] x l j s l z j [sl] - o - p - s -
+[Pc] x l j d l z j [sl] - h - [oj] - l -
+[ph] - - l g - -
+
+g h g h g [7dz] h [ol] z
 [qz] - [tl] j [ips] l [tz] x
 [0v] z [tx] - [uosl] h [tl] z
 [qz] - [tl] j [ips] z [tl] v
@@ -54,12 +40,9 @@ h g h g [7dz] h [ol] z
 [0v] z [tx] - [uosl] - [tk] -
 [9gj] - y - [whk] - [rl] k
 8 l w - [uos] - - -
-[iz]psl j l [sz] l v x
-s - - -
-[uz]osfl h l [sz] l v x
-d - - - f - - -
-[iz]sgl j l [sz] l v x
-d - - - [sl] - z -
+{[iz]psl} j l [sz] l v x s - - -
+{[uz]osfl} h l [sz] l v x d - - - f - - -
+{[iz]sgl} j l [sz] l v x d - - - [sl] - z -
 [elx] u p u [akz] u d u
 [ejl] u [pk] u [wj] u [ph] u
 [qd] [ts] [ip] [ts] [pd] [ts] [ih] [tf]
@@ -71,6 +54,7 @@ q t i t [ps] t i t
 [wd] y o a d o [yh] a
 [dk] - - -
 hv - - -
+
 [7kz] h l z
 [qz] - [tl] j [ips] l [tz] x
 [0v] z [tx] - [uosl] h [tl] z
@@ -105,17 +89,10 @@ hv - - -
 [9j] e [yi] e [wk] y [ol] [ak]
 [qb] [tv] [im] o [pm] - z -
 z - x - m - v -
-j h l - l - z -
-z - x - l - - -
-j h l - l - z -
-z - x - l - h -
-j h l - l - z -
-l - - -
-j h l - l - z -
-z - x - l - h -
-j h l - l - z -
-z - x - l - - -
-j h l - l - z -
-z - x - l - h -
-j h l - l - z -
-l
+j h l - l - z - z - x - l - - -
+j h l - l - z - z - x - l - h -
+j h l - l - z - l - - -
+j h l - l - z - z - x - l - h -
+j h l - l - z - z - x - l - - -
+j h l - l - z - z - x - l - h -
+j h l - l - z - l

@@ -23,7 +23,7 @@ import { Tip } from "./Tip"
 const MAX_COLUMNS = 4
 /** Narrowest a column may get, in characters, before Auto stops adding columns. */
 const MIN_COLUMN_CH = 18
-const MAX_COLUMN_CH = 32
+const MAX_COLUMN_CH = 86
 /** Lines of the last page that stay in view on the next one. */
 const KEPT_LINES = 2
 /** How far a wheel turns, in pixels, to move one page. */

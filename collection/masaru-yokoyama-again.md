@@ -13,7 +13,6 @@ f s o g s o y t
 [eya] s d h [wt] d - -
 [qpf] d f j u j f d
 [wyf] d f k - k [ol] h
-
 [0yz] l k l - [ok] [ph] [ad]
 [esz] x - x [ta] - zzzz
 

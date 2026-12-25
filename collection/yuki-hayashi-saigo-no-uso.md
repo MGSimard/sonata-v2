@@ -5,14 +5,11 @@ year: 2015
 transpose: 3
 youtube: https://www.youtube.com/watch?v=Dk0yOmTl4WI
 ---
-[etus] - d - [wtua] - s -
-[qtuh] - g - p - - -
-[qetg] - f - [8qea] - s -
-[579d] - f - [W0ra] - - -
-[etus] - d - [wtua] - s -
-[qtuh] - j - [wtus] - - -
-[qets] - - - [wrya] - o -
-[etua] - s - p - - -
+[etus] - d - [wtua] - s - [qtuh] - g - p - - -
+[qetg] - f - [8qea] - s - [579d] - f - [W0ra] - - -
+[etus] - d - [wtua] - s - [qtuh] - j - [wtus] - - -
+[qets] - - - [wrya] - o - [etua] - s - p - - -
+
 [680s] - - - w - p f q - - - 0 f h s
 [580a] - - - [8s] - - - [9d] - - - 0 - - -
 [680a] - - - w - p f e - - - [rf] d s

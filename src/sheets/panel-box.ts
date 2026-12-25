@@ -22,9 +22,9 @@ export function firstBox(area: Area): Box {
   return { x: area.width - width - MARGIN, y: 0, width, height: area.height - MARGIN }
 }
 
-/** In the middle of the screen, or lower to clear the top bar, until the player moves it. */
+/** In the middle of the screen, or lower to clear the top bar, until the player moves it. Wide enough for a line of 86 characters. */
 export function centredBox(area: Area, barHeight: number): Box {
-  const width = Math.min(Math.max(area.width * 0.42, 420), 640, area.width)
+  const width = Math.min(Math.max(area.width * 0.46, 420), 880, area.width)
   const height = Math.min(area.height * 0.7, 640)
   return { x: Math.round((area.width - width) / 2), y: Math.max(Math.round((area.height - height) / 2), barHeight), width, height }
 }

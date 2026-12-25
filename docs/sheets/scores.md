@@ -6,11 +6,9 @@ Read on 23 December 2026. Where the measures in each Preset come from.
 - **Counted**: no score reached that part. The lines add up to whole measures in our own notes, and nothing more backs them.
 - **Open**: not proven. The lines were left as they were.
 
-L is a line of notes in today's file, and blank lines count. Every Sheet has one measure per line unless it says otherwise.
+L is a line of notes in the file as it was on 23 December 2026, and blank lines count. Every Sheet had one measure per line then, unless it says otherwise. The owner is [making the lines longer](README.md#how-many-measures-to-a-line), and the numbers stay findable in Git, in `a74a586`.
 
 ## Classical and modern piano
-
-**O Holy Night.** 6/8, F major. [Ffrench's own arrangement](https://www.sheetmusicdirect.com/se/ID_No/475218/Product.aspx) has L1–20, and the [carol](https://www.everyonepiano.com/Music-1540.html) has the measures up to L78. L79–81, the ending, counted. L12 has five notes on purpose: its last two are two in the time of three.
 
 **Song for Sienna.** 6/8. [Everyone Piano](https://www.everyonepiano.com/Music-14910.html), all 36 measures seen.
 

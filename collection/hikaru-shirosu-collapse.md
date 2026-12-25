@@ -5,21 +5,15 @@ year: 2020
 transpose: 3
 youtube: https://www.youtube.com/watch?v=qIjjc6pLadY
 ---
-[ef] [tu] [tua]s
-[wh] [tu] [tua]s
-[qk] [tu]l[tuh]f
-[0d] [ry]h[ryf]a
-[9p] [et]u[eti]f
-[0d] [ry]o[ryp]h
-[qf] [tu]p[tua]f
-[wd] [ry] [ryf]
-[ej] [tu] [tuk]l
-[wv] [tu] [tuk]l
-[qn] [tu]m[tuv]x
-[0z] [ry]v[ryx]k
-[9j] [et]f[etg]x
-[0z] [ry] [ryk]
-[ej] [tu] [tu]
+[ef] [tu] 
+[tua]s[wh] [tu] [tua]s[qk]
+[tu]l[tuh]f[0d] [ry]h[ryf]a[9p]
+[et]u[eti]f[0d] [ry]o[ryp]h[qf]
+[tu]p[tua]f[wd] [ry] [ryf]
+[ej] [tu]
+[tuk]l[wv] [tu] [tuk]l[qn]
+[tu]m[tuv]x[0z] [ry]v[ryx]k[9j]
+[et]f[etg]x[0z] [ry] [ryk] [ej] [tu] [tu]
 0 [wr] 0
 6 [80] [80]
 3 [57] 3
