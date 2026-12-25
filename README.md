@@ -37,7 +37,7 @@ Vite and TypeScript. The interface is Solid 2 with ui-sdk. Audio runs on the nat
 
 The code is under the [MIT licence](LICENSE).
 
-The sounds, models and fonts are by other people and keep their own licences:
+The sounds and models are by other people and keep their own licences:
 
 | Asset | Source | Licence |
 | --- | --- | --- |
@@ -45,6 +45,5 @@ The sounds, models and fonts are by other people and keep their own licences:
 | Bright sound | Steinway B from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | CC0 1.0 |
 | Felt sound | [Fuchs & Möhr Felt Piano](https://www.polyphone.io/en/soundfonts/pianos/683-fuchs-mohr-felt-piano) by Tom Guder | Public domain |
 | Grand piano | [Open Grand](https://github.com/o-zhu/open_grand) by Oliver Zhu and Open Grand contributors | [MIT](public/piano/Open-Grand-LICENSE.txt) |
-| Fonts | Figtree, Fira Code and Newsreader | SIL Open Font License 1.1 |
 
 The songs in [`collection/`](collection/) are keyboard arrangements of music by their credited composers, who hold the rights to the original works.
