@@ -176,8 +176,6 @@ Firefox 162 only looks every 100 ms whether the card is done, which is where the
 ## Where the work lives
 
 - **The engine** is on `master` and live. Every push to `master` goes live.
-- **The prototype** is on the local branch `engine-prototype`, in the worktree that `git worktree list` shows. It is full of lab switches.
-- **The full notebook,** from before it was cut down, is on `engine-prototype` in `prototypes/notebook/`, with every measurement and rejected attempt.
 
 ## Pages
 

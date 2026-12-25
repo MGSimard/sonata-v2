@@ -1,6 +1,6 @@
 # Moving the camera
 
-Closed on 23 December 2026, when the owner chose to build the whole engine before optimizing any part. This page is the recipe for a moving frame and a list of dead ends. The full notes, with every measurement, are in `prototypes/camera/full-notes.md` on the `engine-prototype` branch.
+Closed on 23 December 2026, when the owner chose to build the whole engine before optimizing any part. This page is the recipe for a moving frame and a list of dead ends. The prototype and its full notes were deleted on 25 December 2026.
 
 All figures: Infinite Horizon, 2560x1440, RX 6600 XT, Chrome 159, 22 and 23 December 2026. The prototype's Pianist doesn't play yet, so his hands are missing from them.
 
@@ -22,11 +22,9 @@ GPU ms per moving frame, frame limit off:
 
 CPU: 0.25 to 0.57 ms, against 0.53 to 1.01 today. At the screen's own 165 Hz the prototype holds 165 everywhere, and today's app falls to between 97 and 138 while playing. It already held 165 before most of this work, so the later gains only matter once more shares the frame.
 
-To see it: `pnpm dev --port 5299` in the prototype's worktree, then `/prototypes/engine/?best`.
-
 ## The recipe
 
-Roughly in the order of what each saved. The code is in `prototypes/push/` unless named.
+Roughly in the order of what each saved.
 
 1. **Sort the blossom nearest first by the real eye**, with a counting sort on the card into 1,024 distance buckets, for the straight and the mirrored view: 0.03 ms, and the blossom under the crown went from 1.82 to 0.58 (`sort.js`).
 2. **One multisampled picture for everything near**, piano, player and tree, with the sway in the vertex shader. It saves the clears, copies and mixing between layers, 0.3 ms with the next one (`near.js`).
@@ -62,21 +60,6 @@ Roughly in the order of what each saved. The code is in `prototypes/push/` unles
 - Corners: about 4 triangles a nanosecond, whatever they carry.
 - Memory: reading one sample of a multisampled picture costs about as much as reading four.
 - The gaps between passes. The card's own resolve hides there, so timing passes alone misses it.
-
-## Measuring tools
-
-In the prototype's worktree, with its dev server running:
-
-| Command | What it does |
-| --- | --- |
-| `node prototypes/push/time.mjs "best" above,crown [every] [gaps] [awake\|playing]` | Times sets of switches from `sets.json`, about 1.6 s each. `every` prints each pass |
-| `node prototypes/push/same.mjs <folder> "a,b" <view> [awake]` | Draws the same instant under each set and prints how far apart they are, with a control |
-| `node prototypes/camera/baseline.mjs free` | Today's app and the prototype in nine situations. `capped` for the screen's own rate, `QUERY=best NAME=best` for the best set |
-| `node prototypes/camera/film.mjs <folder> crown turn keep=24` | Exact frames drawn mid-move, in both versions |
-| `OUT=<folder> node prototypes/push/halt.mjs best` | How a stop settles, frame by frame |
-| `node prototypes/push/first.mjs`, `load.mjs` | Stalls from shaders built late; where loading spends its time |
-
-They time the prototype and Horizon only. For the app itself, see [Measuring](push.md#measuring) on the push's page.
 
 ## What would reopen this
 

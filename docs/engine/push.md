@@ -97,6 +97,4 @@ Against `npx vite --port 5311`:
 - `AGAINST=<url> URL=<url> node tools/load-scenes.mjs <scene...>` times the first load with an empty shader cache. Single runs differ by up to a second.
 - `node tools/fixed-shots.mjs <folder> [scene...]` photographs 20 fixed instants with a frozen clock. Winter needs `WITHOUT=drifting,mirrored`, which leaves out its snowflakes. Horizon matches only while silent, because its creatures swim elsewhere in every run.
 
-`prototypes/notebook/compare/compare.sh` on `engine-prototype` serves two builds, runs a command against them and logs what else used the card.
-
 **How far to trust a number:** over a whole swing of the camera, clean runs of one build usually agree within 0.1 ms. Awake or waking they can differ by up to 0.5, so repeat those. Before 23 December 2026 the tool timed a quarter of the swing, and they differed by up to 13%. The owner's Chrome playing a video can turn 5.7 ms into 7.1, and the live site in a tab turned 7 into 18.
