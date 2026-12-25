@@ -2,7 +2,7 @@
 title: One Summer's Day (Spirited Away)
 author: Joe Hisaishi
 year: 2001
-transpose: 2
+transpose: 0
 youtube: https://www.youtube.com/watch?v=TK1Ij_-mank
 ---
 {[ih][sj]x} - - -

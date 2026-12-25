@@ -2,7 +2,7 @@
 title: Un Sospiro (Étude S. 144 No. 3)
 author: Franz Liszt
 year: 1849
-transpose: 0
+transpose: 1
 youtube: https://www.youtube.com/watch?v=L42sbnQxEmw
 ---
 1580wtuoutw0851580wtuoutw085

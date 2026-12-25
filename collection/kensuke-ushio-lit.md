@@ -2,7 +2,7 @@
 title: Lit (Koe no Katachi)
 author: Kensuke Ushio
 year: 2016
-transpose: -4
+transpose: 4
 youtube:
 ---
 [8u] w y w i u
