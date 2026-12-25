@@ -8,7 +8,7 @@ youtube: https://www.youtube.com/watch?v=Dk0yOmTl4WI
 [etus] - d - [wtua] - s -
 [qtuh] - g - p - - -
 [qetg] - f - [8qea] - s -
-[579d] - f - [0Wra] - - -
+[579d] - f - [W0ra] - - -
 [etus] - d - [wtua] - s -
 [qtuh] - j - [wtus] - - -
 [qets] - - - [wrya] - o -

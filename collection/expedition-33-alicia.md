@@ -32,14 +32,14 @@ x c [lx] [kz]
 [29pdg] [dz] [29gjzc] [jb]
 [18jlxb] [18] [HV] [jb]
 [7kzcn] 7 [jb]
-[30HkxV] a [30f] d
+[30kxHV] a [30f] d
 [6eps] [fx] [6ejlxb] [lm]
 [7rkzvn] [7r] [lm] [kn]
 [8tfhlx] d [8ts] [ahv]
-[WuOHV] [fx] [HV] [WuOjb] [kn] [lm]
+[uWOHV] [fx] [HV] [WOujb] [kn] [lm]
 [9eylcbm] j [9eypg] d
 [8etpf] j [8etpfj]
-[0ps] [0uOd] a
+[0ps] [O0ud] a
 
 [6ep] [us] [tp] [us] [tp] [ud] [pf] [ud] [pf] [ud] [pf]
 [es] [tp] [us] [tp] [us] [tp] [ud] [pf] [ud] [ts] [ua] [ps]
@@ -65,16 +65,16 @@ x c [lx] [kz]
 [29pdg] [dz] [29gjzc] [jb]
 [18jlxb] [18] [HV] [jb]
 [7kzcn] 7 [jb]
-[30HkxV] a [30f] d
+[30kxHV] a [30f] d
 [6eps] [fx] [6ejlxb] [lm]
 [7rkzvn] [7r] [lm] [kn]
 [8tfhlx] d [8ts] [ahv]
-[WuOHV] [fx] [HV] [WuOjb] [kn] [lm]
+[uWOHV] [fx] [HV] [WOujb] [kn] [lm]
 [9eylcbm] j [9eypg] d
 [8etpf] j [8etpfj]
-[0ps] [0uOd] a
+[0ps] [O0ud] a
 
 [qp] t i u p
-[9yis] [0uOd] a
+[9yis] [O0ud] a
 [6p] 0 r t u p a s
 [pfjk] l x b

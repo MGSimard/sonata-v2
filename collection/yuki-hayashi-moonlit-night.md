@@ -35,7 +35,7 @@ u r I r y - - -
 [8tf] o a o f o a o
 [8tf] o a o f o f G
 [7rh] I [pG] I d I o I
-[7rp] I [pd] I a I [iOa] d
+[7rp] I [pd] I a I [Oia] d
 [6es] u o u s u s d
 [6eD] Y I Y a Y G h
 [5wj] y h y [IG] y h y
@@ -43,38 +43,38 @@ u r I r y - - -
 [$Qk] T f u f T j [uk]
 [$Qh] t j u G t h u
 [(G] r I r f [rI] a I
-[7QaDk] - - -
+[QD7ak] - - -
 [uok] G h [ak] G h [uok] l k [uaj] h j
-[rIk] G h [rIk] G h [rIG] l k [rIj] h G
+[Irk] G h [Irk] G h [rIG] l k [Irj] h G
 [tuof] G h [tID] G h [roG] h j [roz] l k
-[etoh] G h [etoj] h j [rYIk] G k [rYID] j G
+[etoh] G h [etoj] h j [YIrk] G k [rYID] j G
 [ruok] G h [uoak] G h [ruok] l k [uoaj] h j
-[rIk] G h [rIk] G h [rIk] Z k [rIj] h G
+[Irk] G h [Irk] G h [Irk] Z k [Irj] h G
 [tuof] G h [tID] G h [ruoG] h k [tupx] z l
-[tupsk] j k [tupsl] - l [rIaz] l k [rIaj] k G
+[tupsk] j k [tupsl] - l [Iraz] l k [Iraj] k G
 3 - 3 - [3uoaf] - 3 -
 [3yad] - 3 - 3 - 3 -
-[3TaS] - 3 - 3 - 3 -
+[3aTS] - 3 - 3 - 3 -
 [3toas] - 3 - 3 - 3 -
-[3TaS] - 3 - 3 - [3S] j S
+[3aTS] - 3 - 3 - [3S] j S
 [3f] - 3 - 3 - 3 -
 [3toas] - 3 - 3 - [3a] s h
 [3f] - 3 - [3etp] - 3 -
 [3ruoa] - 3 - 3 - 3 -
 [3fhkx] - 3 - 3 - 3 -
 [3dkz] - 3 - 3 - 3 -
-[3ShkL] - 3 - 3 - 3 -
+[3hkSL] - 3 - 3 - 3 -
 [3tups] - 3 - 3 - [3a] s h
 [3d] - 3 - [3s] - 3 -
 [3afhk] a [3f] k [3psfj] p [3d] f
 [3oaf] - 3 - 3 - 3 -
 [uod] - - - s - - -
-[etIpG] - - - - - h -
-[wrIj] - - - h - - -
+[etpIG] - - - - - h -
+[Iwrj] - - - h - - -
 [wruaf] - - - - - k -
 [Qeuk] l j j k h h j G G h f
-[wEuf] G S P h G S - f -
-[0Qrf] - - - - - f D f
+[Ewuf] G S P h G S - f -
+[Q0rf] - - - - - f D f
 [7QG] - - G h - j -
 [3ah] [7G] [0d] [Qa] w r u r w Q 0 7
 3 7 0 [Qa] [wd] [rG] [uh] r [wk] Q [0G] 7
@@ -82,7 +82,7 @@ u r I r y - - -
 2 6 9 [0p] [Qd] [eG] [yh] e [Qj] 0 [9G] 6
 [1h] [5G] [8d] [0o] Q w t w Q 0 8 5
 1 5 8 [0o] [Qd] [wG] [th] w [Qj] 0 [8k] 5
-[7adG] $ 7 * 9 Q [rIad] Q 9 * 7 $
+[7adG] $ 7 * 9 Q [Irad] Q 9 * 7 $
 [7a] $ [7d] 9 [7G] $ [@YD] 7 [0IG] Q [pj] -
 [3ah] [7G] [0d] [Qa] w r [uo] r w [QI] [0o] [7p]
 [3o] 7 0 [Qa] [wd] [rG] [uh] r [wk] Q [0G] 7
@@ -90,11 +90,11 @@ u r I r y - - -
 [2y] 6 9 [0p] [Qd] [eG] [yh] e [Qj] 0 [9G] 6
 [1h] [5G] [8d] [0o] Q w t w Q [0o] [8p] [5a]
 [1f] 5 8 [0a] [Qd] [wG] [th] w [Qj] 0 [8k] 5
-[7adG] $ 7 * 9 Q [rIad] Q 9 * 7 [$a]p
+[7adG] $ 7 * 9 Q [Irad] Q 9 * 7 [$a]p
 [7a] $ [7d] 9 [7G] $ [@pj] 7 [0ak] Q [IG] -
 [uoax]hjkxhjkxhjkxhjk
 [uoax] - - - - k x C
-[yIpz]GhjzGhjzGhjzGhj
+[Iypz]GhjzGhjzGhjzGhj
 z - - - - - k z
 [Tuax]hjkxhjkxhjkxhjk
 [Tux] - - - k - x C
@@ -106,7 +106,7 @@ j - z - k - k z
 [wrux]hjkxhjkxhjkn -
 [Qeun] xbnlxbnlxbb n
 [Qeuv] - b - C - v -
-[(QrYGC] - - - [DZ] - - -
-[7Qrkn] - - -
+[r(QYGC] - - - [DZ] - - -
+[Q7rkn] - - -
 3 - v C [Qz] [rj] [yh] [Qz] jrGyf [Qh] Grdya
-[Qf] d [rp] I [ya] p u y I y e - [7Qey]
+[Qf] d [rp] I [ya] p u y I y e - [Q7ey]

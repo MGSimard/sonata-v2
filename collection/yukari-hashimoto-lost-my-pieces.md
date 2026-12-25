@@ -12,7 +12,7 @@ youtube: https://www.youtube.com/watch?v=Qb7TFqp6S7w
 [qpd] t y i a - d -
 [0h] r y u [od] - - -
 [7f] Q r I [aD] - - -
-[0Of] - r - u - O -
+[O0f] - r - u - O -
 [9p] e [ta] - [0s] t o -
 [qp] t [ia] - s - d -
 [ef] t u s j - - -
@@ -34,7 +34,7 @@ q t y o - - a -
 [qjz] - i - [dk] - z -
 [0v] - [uo] z [ad] - - -
 [7ux] - - - [DZ] I a -
-[0Hx] r u O f - g -
+[H0x] r u O f - g -
 [qh] [tj] [uh] l [pk] h d j
 [wh] r y o z - c -
 [exm] t [pvm] - [wzv] y [okz] -

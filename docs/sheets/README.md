@@ -8,19 +8,20 @@ The owner had the lines, the pauses and the `-` pushed to `master` on 23 Decembe
 
 ## Checking for slips
 
-Report only these, never rhythm: a bracket without its partner, a chord that isn't low to high, the same note twice in a chord, a chord of one note, a space inside `[]`, a character that isn't a key, and a leftover `|`. The last note of a roll may be lower than the first, because rolls are in playing order. `[s_s]` is not a double: one of them is a Stray note.
+Report only these, never rhythm: a bracket without its partner, a chord out of order (see [Chords end on their highest note](#behind-the-rules)), the same note twice in a chord, a chord of one note, a space inside `[]`, a character that isn't a key, and a leftover `|`. The last note of a roll may be lower than the first, because rolls are in playing order. `[s_s]` is not a double: one of them is a Stray note.
 
 ## Behind the rules
 
 - **Line breaks come from the music**, never from a number of characters or a line width. The owner was firm about this.
 - **An even run stays one string.** In *Time To Love*, `tx[zo]l[zs]lkv` is played in equal timing, so it isn't split into steps.
+- **Chords end on their highest note** ([issue #35](https://github.com/MGSimard/sonata-v2/issues/35)). Where low to high would alternate between naturals and sharps, they are grouped, each low to high, and the group with the highest note goes last: `[30HkxV]` is `[30kxHV]`, `[WuOjb]` is `[WOujb]`. The melody then sits at the end of every bracket, as in `[uWOHV] [fx] [HV] [WOujb] [kn] [lm]`. The rule was read from ten chords the owner regrouped by hand in *Alicia* and *If I Am With You*, and the owner chose it over always putting naturals first. A roll stays in playing order.
 - **`-` is a silent step.** The owner chose it over `|` on 23 December 2026. `|` is taller and looks like `l`, `1` and `i`, so it competed with the keys, more so once the pauses were corrected and there were more of them. It also means a measure line in printed music, while numbered notation already writes a held beat as `-`. Every `|` in the Sheets, the template and How to play became `-`, one for one.
 - **Measures inside a line aren't marked**, because the player knows the song and the line breaks already show the phrases. A wider gap could read as a pause, and a symbol is one more thing to read past.
 - **How to play in Settings shows these marks to players** ([issue #29](https://github.com/MGSimard/sonata-v2/issues/29)). A changed mark has to change there too, in `src/ui/HowToPlay.tsx`.
 
 ## Findings
 
-- **Chord order.** 1355 chords in 17 Sheets weren't low to high, mostly because the right hand was written before the left, as in `[spji]`. All are sorted now.
+- **Chord order.** 1355 chords in 17 Sheets weren't low to high, mostly because the right hand was written before the left, as in `[spji]`. All were sorted by pitch then. On 25 December 2026 the 41 that alternated between naturals and sharps were grouped too, and every Sheet follows the rule.
 - **Tied groups are part of the notes.** Agents never split or tie one. The owner said so on 23 December 2026, after an agent had rewritten them to match the scores.
 - **The scores show no swing behind the spaces around a pause.** `a-b` and `a- b` are the same wait. In *Dango Daikazoku*, `a- -b` was a half note (three silent steps) and `a--b` a dotted quarter (two). In other Sheets either one stood for a half note.
 - **How printed scores break lines.** They always break at a bar line. Bars per line ran from 2 to 11 in the scores seen. Where lines also ended with the phrase, there were nearly always 4 bars to a line. Where the count was something else, lines mostly cut across phrases. Dense music gets fewer: *Un Sospiro* and *The Swan* are printed 2 bars to a line.

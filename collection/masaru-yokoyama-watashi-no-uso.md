@@ -29,7 +29,7 @@ w y [wo] d [wh] k
 [3oh] 9 w [3a] 9 w
 [6ps] w t 6 [wd] [tf]
 [2g] f [6s] g [qf] s [tg] f [es] g [qf] s
-[5g] f [qs] g [tf] s [a%O] [tps] [yad]
+[5g] f [qs] g [tf] s [%Oa] [tps] [yad]
 [6pf] 0 t [rtp] e 6
 [5a] 9 w [5ps] [9ad] [wsf]
 
@@ -46,6 +46,6 @@ s 5 0 w y w u o [tf]
 [3l] w t o [4o] [th]
 [5rh] d [6ts] y u
 
-[i^] [qo] E u t i u t i u t i u t
+[^i] [qo] E u t i u t i u t i u t
 [is] u t i u t i u t i u t
-t w [wt] [yo] [sE]
+t w [wt] [yo] [Es]

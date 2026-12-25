@@ -14,7 +14,8 @@ Line breaks and spacing are kept exactly. Nothing here is treated as Markdown.
 a 1     Naturals are lowercase letters and digits
 S !     Sharps are capitals and ! @ $ % ^ * (
 _s _1   Stray notes start with _ and are shown underlined (CTRL + the key)
-[asd]   Chord, low to high
+[asd]   Chord, low to high. If naturals and sharps would alternate, group them and put
+        the highest note's group last: [qrWT] not [qWrT], [W0ra] not [0Wra]
 {asd}   Roll, in the order played. {[ad]gk} starts with two notes together
 {a s d} Slower roll
 

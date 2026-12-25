@@ -24,5 +24,5 @@ d s a s - - - pa
 [8d] [es] [ya] [os] - - - pa
 [9eios] s s s [ys] - - pa
 [0yuos] s s s [ta] s - pa
-[qtYos] s s s [is] h - gD
+[Yqtos] s s s [is] h - gD
 [wtyid]
