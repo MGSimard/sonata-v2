@@ -5,21 +5,17 @@ year: 2011
 transpose: 0
 youtube: https://www.youtube.com/watch?v=KdOD0fZs_XU
 ---
-[8x] z [whv]
-[egl] j [8x] z
-[ef]jl x [qgl] j
-[wadh] [wa] [5r]
-[efj] [gl]
-[whl] j [qgjl]
-[9gj] l [whk] h
-[9dg] [qe]
-[0wh] f [qs] d s
-[esf] g h [qf]
-[qd] sd [esf]
-[8h] f [5d] [0f]
-[80x] zl [wh] z
-[igl] j [8x] z
-[fjl] [gl]
-[whl] j [qgl]
-[9gj] l [whk] h
-[9dg] [qe]
+[tf] - - - t - - - [wp] - - - [tu] - - -
+[es] - - - [Ws] - - - [wp] - - - [Qs] - - -
+[qs] - - - [qp] - - - [0f] - - - [Wh] - z -
+
+[8osfx] - - z [1odhv] - - - [idjl] - - j [8osfx] - - z
+[6psfl] - - - [%yisl] - - - [5yisl] - j - [4etisl] - - -
+[4psfl] - x - [4yisl] - j - [5yodh] - - - [5ryo] - - -
+[6psfl] - - - [%yisl] - - - [5yisl] - j - [4etisl] - - -
+[29ej] - l - [5yk] - h - [9g] - - - [qe] - - -
+[10wuh] - f - [4s] - d - s[_e0tof] - g h [48ef] - - -
+[48od] - - - {sdf6} - - - [8h] - f - [5d] - [0f] -
+[8osfx] - - z lh[1odhv] - - -z [idjl] - - j [8osfx] - - z
+[6psfl] - - - [%yisl] - - - [5yisl] - j - [4etisl] - - -
+[29ej] - l - [%yx] - - v - - [10sx] - - - - - - [1wt] - - -
