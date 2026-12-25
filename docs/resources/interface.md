@@ -28,6 +28,7 @@ How Virtual Piano, Perfect Piano, Online Piano, MidiToVirtualPianoMacro, midi-co
 - [xkeyboard-config's US layouts](https://github.com/xkbcommon/libxkbcommon/blob/master/test/data/symbols/us) · reference · what every key types on Linux. Used for Colemak, which Windows doesn't ship.
 - [CSS Working Group drafts](https://drafts.csswg.org/) · specs · multi-column, fragmentation and `text-fit` were read for the sheet reader.
 - [Readium CSS](https://readium.org/css/docs/CSS04-multicolumn_layout.html) · reference · how e-readers choose one or two columns.
+- [Firefox's wheel events](https://github.com/mozilla-firefox/firefox/blob/main/dom/events/WheelEvent.cpp) · MPL 2.0 · why one notch comes as 6 lines on Windows' default of 3 (`mousewheel.system_scroll_override`), while `wheelDeltaY` stays at 120. Transpose and Volume count notches from it.
 
 ## Icons and type
 

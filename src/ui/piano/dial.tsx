@@ -17,13 +17,20 @@ export interface Amount {
 const set = (amount: Amount, value: number) =>
   amount.change(Math.min(amount.max, Math.max(amount.min, Math.round(value))))
 
+/**
+ * How many notches the wheel turned. Firefox gives lines, usually 6 to a notch, because it doubles Windows' own 3.
+ * wheelDeltaY is always 120 to a notch, but TypeScript leaves it out.
+ */
+const notches = (event: WheelEvent) =>
+  event.deltaMode === event.DOM_DELTA_PIXEL ? event.deltaY / 100 : -(event as WheelEvent & { wheelDeltaY: number }).wheelDeltaY / 120
+
 /** A trackpad's small movements add up to a notch. */
 export function scroll(amount: Amount) {
   let left = 0
   return (event: WheelEvent) => {
     if (event.ctrlKey) return
     event.preventDefault()
-    left += ((event.deltaMode === event.DOM_DELTA_PIXEL ? event.deltaY : event.deltaY * 100) / 100) * amount.notch
+    left += notches(event) * amount.notch
     const whole = Math.trunc(left)
     left -= whole
     if (whole) set(amount, amount.value() - whole)
