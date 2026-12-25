@@ -37,7 +37,7 @@ Vite and TypeScript. The interface is Solid 2 with ui-sdk. Audio runs on the nat
 
 The code is under the [MIT licence](LICENSE).
 
-The sounds and models are by other people and keep their own licences:
+The piano and its sounds are by other people and keep their own licences:
 
 | Asset | Source | Licence |
 | --- | --- | --- |
